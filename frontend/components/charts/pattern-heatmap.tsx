@@ -12,7 +12,7 @@ const DAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour)
 const HOUR_TICKS = [0, 6, 12, 18]
 export const MIN_RELIABLE_SAMPLES = 3
-const MIN_OPACITY = 0.35 // a free-flowing hour is still visibly coloured
+const MIN_OPACITY = 0.45 // a free-flowing hour is still visibly coloured
 const FADED_FACTOR = 0.35
 
 const GRID_STYLE = { gridTemplateColumns: "2.5rem repeat(24, minmax(0, 1fr))" }
@@ -30,13 +30,16 @@ function cellOpacity(cell: PatternCell): number {
 function HeatmapCell({ day, hour, cell }: { day: number; hour: number; cell?: PatternCell }) {
   if (!cell) {
     const text = `${DAY_LABELS[day]} ${hourLabel(hour)} · no data`
-    return <div className="h-5 rounded-[2px] sm:h-6 bg-muted" title={text} aria-label={text} />
+    return <div className="h-5 rounded-[3px] bg-muted sm:h-6" title={text} aria-label={text} />
   }
   const text = `${DAY_LABELS[day]} ${hourLabel(hour)} · avg ${formatPercent(cell.average_ratio)} · ${LEVELS[cell.level].label} · ${cell.samples} samples`
   return (
     <div
-      className="h-5 rounded-[2px] sm:h-6"
-      style={{ backgroundColor: LEVELS[cell.level].color, opacity: cellOpacity(cell) }}
+      className="h-5 rounded-[3px] sm:h-6"
+      style={{
+        backgroundColor: LEVELS[cell.level].color,
+        opacity: cellOpacity(cell),
+      }}
       title={text}
       aria-label={text}
     />
@@ -49,16 +52,16 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
   return (
     <div className="space-y-3">
       <div className="overflow-x-auto">
-        <div className="grid min-w-[480px] gap-[2px]" style={GRID_STYLE}>
+        <div className="grid min-w-[480px] gap-[3px]" style={GRID_STYLE}>
           <div />
           {HOURS.map((hour) => (
-            <div key={hour} className="text-[11px] font-semibold text-muted-foreground">
+            <div key={hour} className="readout text-[11px] text-muted-foreground">
               {HOUR_TICKS.includes(hour) ? hour : ""}
             </div>
           ))}
           {DAY_LABELS.map((dayLabel, day) => (
             <div key={dayLabel} className="contents">
-              <div className="self-center text-xs font-semibold text-muted-foreground">{dayLabel}</div>
+              <div className="self-center text-xs text-muted-foreground">{dayLabel}</div>
               {HOURS.map((hour) => (
                 <HeatmapCell key={hour} day={day} hour={hour} cell={cellByKey.get(`${day}-${hour}`)} />
               ))}

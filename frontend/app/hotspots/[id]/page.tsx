@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * hotspots/[id]/page.tsx: the Junction page. "Right now" panel, congestion
- * history, typical-week heatmap, and an honest "collecting data" card where the
+ * hotspots/[id]/page.tsx: the Junction page. Speed gauge, congestion history,
+ * typical-week heatmap, and an honest "collecting data" card where the
  * forecast will go in Phase 6.
  */
 
@@ -11,6 +11,7 @@ import Link from "next/link"
 import { ChevronLeft } from "lucide-react"
 import { HistoryPanel } from "@/components/charts/history-panel"
 import { PatternPanel } from "@/components/charts/pattern-panel"
+import { PageContainer } from "@/components/layout/page-container"
 import { CollectingDataCard } from "@/components/states/collecting-data-card"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
@@ -20,10 +21,7 @@ import { useHotspot } from "@/hooks/use-api"
 import { ApiError } from "@/lib/api"
 
 const backLink = (
-  <Link
-    href="/"
-    className="inline-flex items-center gap-1 text-sm font-semibold text-muted-foreground hover:text-foreground"
-  >
+  <Link href="/" className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
     <ChevronLeft className="size-4" aria-hidden />
     Live map
   </Link>
@@ -33,30 +31,41 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params)
   const { data, error, isLoading, mutate } = useHotspot(id)
 
-  if (isLoading) return <LoadingCard lines={4} />
-  if (error instanceof ApiError && error.status === 404) {
+  if (isLoading) {
     return (
-      <div className="space-y-4">
-        {backLink}
-        <EmptyCard title="Junction not found" message={`No monitored junction has the id "${id}". Pick one from the live map.`} />
-      </div>
+      <PageContainer className="grid gap-5 lg:grid-cols-[380px_1fr]">
+        <LoadingCard lines={6} />
+        <LoadingCard lines={8} />
+      </PageContainer>
     )
   }
-  if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
+  if (error instanceof ApiError && error.status === 404) {
+    return (
+      <PageContainer className="max-w-xl space-y-4">
+        {backLink}
+        <EmptyCard title="Junction not found" message={`No monitored junction has the id "${id}". Pick one from the live map.`} />
+      </PageContainer>
+    )
+  }
+  if (error || !data) {
+    return (
+      <PageContainer className="max-w-xl">
+        <ErrorCard error={error} onRetry={() => mutate()} />
+      </PageContainer>
+    )
+  }
 
   const { hotspot, latest } = data
   return (
-    <div className="space-y-8">
-      <div className="space-y-3">
+    <PageContainer className="space-y-8">
+      <div className="space-y-5 border-b border-border pb-8">
         {backLink}
-        <h1 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] text-balance sm:text-6xl">
-          {hotspot.name}
-        </h1>
-        <p className="max-w-2xl text-muted-foreground">
-          <strong className="font-semibold text-foreground">{hotspot.area}.</strong> {hotspot.road}
+        <h1 className="display text-[44px] text-balance sm:text-7xl">{hotspot.name}</h1>
+        <p className="max-w-2xl text-lg text-muted-foreground">
+          <span className="text-foreground">{hotspot.area}.</span> {hotspot.road}
         </p>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[360px_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
         <div className="space-y-5">
           <HotspotLiveCard latest={latest} />
           <CollectingDataCard />
@@ -64,6 +73,6 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
         <HistoryPanel id={id} />
       </div>
       <PatternPanel id={id} />
-    </div>
+    </PageContainer>
   )
 }
