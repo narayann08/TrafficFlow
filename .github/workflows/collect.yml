@@ -5,7 +5,10 @@ name: Collect traffic data
 
 on:
   schedule:
-    - cron: "*/30 * * * *"     # every 30 minutes (times are UTC; that's fine for a fixed interval)
+    # every 30 minutes, at :07 and :37 (UTC). GitHub delays or skips many runs
+    # scheduled exactly on :00 and :30, its busiest moments. Readings are still
+    # saved to the :00 / :30 slot they belong to (round_down_to_slot).
+    - cron: "7,37 * * * *"
   workflow_dispatch: {}         # adds a "Run workflow" button in the Actions tab
 
 concurrency:
