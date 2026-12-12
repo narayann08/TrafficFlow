@@ -1,0 +1,153 @@
+"""
+test_api_traffic.py: checks the live, history and pattern endpoints.
+
+Why it exists: sorting, freshness, IST conversion and averaging must stay correct,
+because the website trusts these numbers. Data is seeded in a fake MongoDB.
+"""
+
+from collections.abc import Callable
+from datetime import UTC, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from fastapi.testclient import TestClient
+
+from app.services import traffic_data
+from tests.conftest import HOTSPOT_ID, current_slot
+
+AddReading = Callable[..., datetime]
+
+
+def test_live_sorted_worst_first(client: TestClient, add_reading: AddReading) -> None:
+    add_reading("paldi-cross-roads", ratio=0.9, level="low")
+    add_reading("iskcon-cross-roads", ratio=0.3, level="heavy")
+    add_reading("shivranjani-cross-roads", ratio=0.6, level="normal")
+    body = client.get("/api/traffic/live").json()
+    ratios = [h["congestion_ratio"] for h in body["hotspots"]]
+    assert ratios == [0.3, 0.6, 0.9]
+    assert body["hotspots"][0]["id"] == "iskcon-cross-roads"
+    assert body["city"]["hotspots_reporting"] == 3
+    assert body["city"]["average_ratio"] == 0.6
+
+
+def test_live_city_average_ignores_stale_hotspots(
+    client: TestClient, add_reading: AddReading
+) -> None:
+    add_reading("paldi-cross-roads", ratio=0.8)
+    add_reading(
+        "iskcon-cross-roads", slot_time=current_slot() - timedelta(hours=5), ratio=0.1
+    )
+    body = client.get("/api/traffic/live").json()
+    assert len(body["hotspots"]) == 2  # the stale one is still listed ...
+    assert body["hotspots"][0]["is_stale"] is True
+    assert body["city"]["average_ratio"] == 0.8  # ... but not averaged
+    assert body["city"]["hotspots_reporting"] == 1
+
+
+def test_live_without_any_data(client: TestClient) -> None:
+    body = client.get("/api/traffic/live").json()
+    assert body["hotspots"] == []
+    assert body["updated_at"] is None
+    assert body["city"]["average_ratio"] is None
+    assert body["weather"] is None
+
+
+def test_live_includes_latest_weather(client: TestClient, fake_db: object) -> None:
+    fake_db["weather"].insert_many(
+        [
+            {"slot_time": current_slot() - timedelta(minutes=30), "temperature_c": 20,
+             "rain_mm": 1.0, "weather_code": 61},
+            {"slot_time": current_slot(), "temperature_c": 27.4,
+             "rain_mm": 0.0, "weather_code": 1},
+        ]
+    )  # fmt: skip
+    weather = client.get("/api/traffic/live").json()["weather"]
+    assert weather == {"temperature_c": 27.4, "rain_mm": 0.0, "weather_code": 1}
+
+
+def test_live_is_not_mistaken_for_a_hotspot_id(client: TestClient) -> None:
+    assert client.get("/api/traffic/live").status_code == 200
+
+
+def test_history_rejects_too_many_hours(client: TestClient) -> None:
+    response = client.get(f"/api/traffic/{HOTSPOT_ID}/history?hours=999")
+    assert response.status_code == 422
+    assert response.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_history_is_oldest_first(client: TestClient, seeded_db: object) -> None:
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/history?hours=24").json()
+    times = [point["slot_time"] for point in body["points"]]
+    assert len(times) == 4
+    assert times == sorted(times)
+    assert body["hours"] == 24
+    assert "local_time" in body["points"][0]
+
+
+def test_history_only_returns_the_requested_window(
+    client: TestClient, add_reading: AddReading
+) -> None:
+    add_reading(slot_time=current_slot())
+    add_reading(slot_time=current_slot() - timedelta(hours=10))
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/history?hours=6").json()
+    assert len(body["points"]) == 1
+
+
+def test_pattern_uses_ist_hours(client: TestClient, add_reading: AddReading) -> None:
+    # 03:30 UTC is 09:00 IST: the morning rush must land in hour 9, not hour 3.
+    moment = current_slot().replace(hour=3, minute=30) - timedelta(days=1)
+    add_reading(slot_time=moment, ratio=0.4, level="high")
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/pattern?weeks=1").json()
+    assert body["days_covered"] == 1
+    cell = body["cells"][0]
+    assert cell["hour"] == 9
+    assert cell["day_of_week"] == moment.astimezone(ZoneInfo("Asia/Kolkata")).weekday()
+    assert cell["average_ratio"] == 0.4
+    assert cell["samples"] == 1
+
+
+def test_pattern_averages_readings_in_the_same_cell(
+    client: TestClient, add_reading: AddReading
+) -> None:
+    base = current_slot().replace(hour=3, minute=30) - timedelta(days=1)  # 09:00 IST
+    add_reading(slot_time=base, ratio=0.4)
+    add_reading(slot_time=base + timedelta(minutes=30), ratio=0.6)  # 09:30 IST
+    add_reading(slot_time=base - timedelta(minutes=60), ratio=0.8)  # 08:00 IST
+    cells = client.get(f"/api/traffic/{HOTSPOT_ID}/pattern").json()["cells"]
+    by_hour = {cell["hour"]: cell for cell in cells}
+    assert set(by_hour) == {8, 9}
+    assert by_hour[9]["average_ratio"] == 0.5  # mean of 0.4 and 0.6
+    assert by_hour[9]["samples"] == 2
+    assert by_hour[8]["level"] == "low"
+
+
+def test_pattern_with_no_data_is_empty(client: TestClient) -> None:
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/pattern").json()
+    assert body["cells"] == []
+    assert body["days_covered"] == 0
+    assert body["weeks"] == 4
+
+
+def test_pattern_rejects_bad_weeks(client: TestClient) -> None:
+    assert client.get(f"/api/traffic/{HOTSPOT_ID}/pattern?weeks=abc").status_code == 422
+    assert client.get(f"/api/traffic/{HOTSPOT_ID}/pattern?weeks=13").status_code == 422
+
+
+def test_delay_minutes() -> None:
+    reading = {
+        "slot_time": datetime.now(UTC),
+        "current_speed_kmph": 20,
+        "free_flow_speed_kmph": 40,
+        "current_travel_time_s": 180,
+        "free_flow_travel_time_s": 90,
+        "congestion_ratio": 0.5,
+        "level": "high",
+        "confidence": 0.9,
+        "road_closure": False,
+    }
+    assert traffic_data.reading_to_latest(reading)["delay_min"] == 1.5  # (180-90)/60
+
+
+def test_local_time_is_ist() -> None:
+    assert (
+        traffic_data.to_local_hhmm(datetime(2027, 1, 20, 12, 30, tzinfo=UTC)) == "18:00"
+    )
