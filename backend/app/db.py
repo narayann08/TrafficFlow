@@ -36,6 +36,18 @@ def use_test_db(fake_database: Database) -> None:
     _database = fake_database
 
 
+def create_indexes() -> None:
+    """Create indexes once (safe to call many times: MongoDB ignores existing ones)."""
+    database = get_db()
+    # unique keys = the database itself refuses duplicate readings for a slot
+    database["readings"].create_index(
+        [("hotspot_id", 1), ("slot_time", 1)], unique=True
+    )
+    database["readings"].create_index("slot_time")
+    database["weather"].create_index("slot_time", unique=True)
+    database["collection_runs"].create_index("started_at")
+
+
 def ping() -> bool:
     """True if MongoDB answers within 5 seconds. Never raises."""
     try:
