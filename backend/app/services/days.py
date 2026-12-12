@@ -1,0 +1,51 @@
+"""
+days.py: answers "is this date special?": public holidays (holidays library)
+and local events from data/special_days.csv (Uttarayan, Navratri, matches...).
+
+Named days.py (not calendar.py) so it isn't confused with Python's built-in calendar module.
+"""
+
+import csv
+from datetime import date
+from functools import lru_cache
+from pathlib import Path
+
+import holidays
+
+SPECIAL_DAYS_FILE = Path(__file__).resolve().parents[2] / "data" / "special_days.csv"
+HOLIDAY_YEARS = range(2026, 2031)
+
+
+@lru_cache
+def _public_holidays() -> holidays.HolidayBase:
+    return holidays.country_holidays("IN", subdiv="GJ", years=HOLIDAY_YEARS)
+
+
+@lru_cache
+def _special_days() -> dict[date, dict]:
+    """date -> {"name": ..., "type": ...}. Rows with placeholder dates are skipped."""
+    result = {}
+    with open(SPECIAL_DAYS_FILE, encoding="utf-8") as file:
+        for row in csv.DictReader(file):
+            try:
+                day = date.fromisoformat(row["date"])
+            except ValueError:
+                continue  # e.g. "YYYY-MM-DD" placeholder
+            result[day] = {"name": row["name"], "type": row["type"]}
+    return result
+
+
+def is_public_holiday(day: date) -> bool:
+    """True if the day is a public holiday in Gujarat."""
+    return day in _public_holidays()
+
+
+def special_day_type(day: date) -> str:
+    """'festival', 'match', 'procession', 'other', or 'none'."""
+    return _special_days().get(day, {}).get("type", "none")
+
+
+def special_day_name(day: date) -> str | None:
+    """Name of the holiday or local event on this day, or None."""
+    holiday_name = _public_holidays().get(day)
+    return holiday_name or _special_days().get(day, {}).get("name")
