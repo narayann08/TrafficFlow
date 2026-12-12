@@ -1,19 +1,31 @@
-# Node
-node_modules/
-npm-debug.log
-yarn-error.log
+# --- Secrets (never commit) ---
+.env
+.env.*
+!.env.example
+!.env.local.example
 
-# Python
+# --- Python ---
 __pycache__/
 *.py[cod]
-*$py.class
+.venv/
 venv/
-.env
-.DS_Store
+.pytest_cache/
+.ruff_cache/
+.coverage
 
-# Additional ignores
-*.env
-*.env.local
- backend/.env
- frontend/.env.local
- ml/*.pkl
+# --- Node / Next.js ---
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+
+# --- ML artifacts (models live in MongoDB GridFS, never in git) ---
+*.joblib
+*.pkl
+
+# --- Data exports (never commit raw third-party data) ---
+backend/data_exports/
+
+# --- OS / editor ---
+.DS_Store
+Thumbs.db
