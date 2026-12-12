@@ -1,14 +1,14 @@
 "use client"
 
 /**
- * site-header.tsx: logo, the four main links and the live health badge.
- * On small screens the links move to a second row so nothing is hidden.
+ * site-header.tsx: the logo on the left, the four main links and the theme
+ * toggle on the right. On small screens the links move to a second, scrollable row.
  */
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Logo } from "@/components/brand/logo"
-import { HealthBadge } from "@/components/layout/health-badge"
+import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { cn } from "@/lib/utils"
 
 const NAV_LINKS = [
@@ -26,12 +26,15 @@ function isActive(pathname: string, href: string): boolean {
 export function SiteHeader() {
   const pathname = usePathname()
   return (
-    <header className="sticky top-0 z-50 border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-3 gap-y-1 px-4 py-3 md:gap-x-8 sm:px-6">
+    <header className="sticky top-0 z-[1100] border-b border-border bg-background/85 backdrop-blur-md">
+      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
         <Link href="/" aria-label="TrafficFlow home">
           <Logo />
         </Link>
-        <nav className="order-last -mx-2 flex w-full overflow-x-auto overflow-y-hidden md:order-none md:mr-auto md:w-auto md:overflow-visible" aria-label="Main">
+        <div className="ml-auto md:order-last md:ml-0">
+          <ThemeToggle />
+        </div>
+        <nav className="-mx-2 flex w-full gap-1 overflow-x-auto md:mx-0 md:ml-auto md:w-auto" aria-label="Main">
           {NAV_LINKS.map((link) => {
             const active = isActive(pathname, link.href)
             return (
@@ -40,17 +43,15 @@ export function SiteHeader() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "relative whitespace-nowrap px-2.5 py-2 text-[15px] font-semibold transition-colors",
-                  active ? "text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "whitespace-nowrap rounded-full px-3 py-1.5 text-[15px] transition-colors",
+                  active ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {link.label}
-                {active && <span className="absolute inset-x-2.5 bottom-0 h-[3px] rounded-full bg-foreground" />}
               </Link>
             )
           })}
         </nav>
-        <HealthBadge />
       </div>
     </header>
   )

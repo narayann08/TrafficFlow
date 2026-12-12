@@ -2,49 +2,120 @@
 @import 'tw-animate-css';
 
 /*
- * TrafficFlow design tokens.
- * Light "limestone and indigo ink" theme: the page stays quiet so the four
- * congestion colours (lib/levels.ts) are the only loud colours on screen.
+ * TrafficFlow design tokens: "signal lights". A calm editorial page (serif
+ * headlines, ink and paper) lit by the three traffic-signal colours, which are
+ * also the congestion levels: green = low, yellow = normal, orange/red = high
+ * and heavy. Dark ("night") is the default theme; light ("day") is its twin.
+ *
+ * Every colour is a CSS variable set twice (:root = light, .dark = dark), so
+ * components and lib/levels.ts never need to know which theme is on.
+ * Level colours pass WCAG AA as text on their own theme's background.
  */
 
-@theme {
-  --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
+@custom-variant dark (&:where(.dark, .dark *));
 
-  --color-background: #eef1f4; /* limestone page */
-  --color-foreground: #15204a; /* indigo ink */
-  --color-card: #ffffff;
-  --color-card-foreground: #15204a;
-  --color-popover: #ffffff;
-  --color-popover-foreground: #15204a;
-  --color-primary: #15204a;
-  --color-primary-foreground: #ffffff;
-  --color-secondary: #e3e7f6; /* indigo tint */
-  --color-secondary-foreground: #15204a;
-  --color-muted: #e6e9ef;
-  --color-muted-foreground: #5a6380; /* slate */
-  --color-accent: #e3e7f6;
-  --color-accent-foreground: #15204a;
-  --color-destructive: #c93a21;
-  --color-destructive-foreground: #ffffff;
-  --color-border: #d8dde6; /* hairline */
-  --color-input: #d8dde6;
-  --color-ring: #3b4fd1;
+:root {
+  --background: #fbfaf7; /* paper */
+  --foreground: #141413; /* ink */
+  --card: #ffffff;
+  --muted: #f3f1ec;
+  --muted-foreground: #6b6a65;
+  --secondary: #efede8;
+  --secondary-hover: #e4e1da;
+  --primary: #141413; /* buttons are ink */
+  --primary-foreground: #ffffff;
+  --accent: #6a4cff; /* violet, used sparingly */
+  --destructive: #be123c;
+  --warning: #a16207;
+  --border: #e6e3dc;
+  --border-strong: #d6d2c8;
+  --shadow: rgb(20 20 19 / 0.04);
 
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 16px;
+  --level-low: #15803d;
+  --level-normal: #a16207;
+  --level-high: #c2410c;
+  --level-heavy: #be123c;
+
+  --glow-strength: 22%;
+  --glow-base: #fbfaf7;
+  --glow-floor: #efece4;
+  --map-tiles: grayscale(1) contrast(0.92) brightness(1.04);
+}
+
+.dark {
+  --background: #0f0f0e;
+  --foreground: #f2f0ea;
+  --card: #181816;
+  --muted: #22211e;
+  --muted-foreground: #a3a097;
+  --secondary: #262522;
+  --secondary-hover: #32302c;
+  --primary: #f2f0ea;
+  --primary-foreground: #141413;
+  --accent: #9a86ff;
+  --destructive: #fb7185;
+  --warning: #facc15;
+  --border: #2c2b27;
+  --border-strong: #3d3b36;
+  --shadow: rgb(0 0 0 / 0.4);
+
+  --level-low: #4ade80;
+  --level-normal: #facc15;
+  --level-high: #fb923c;
+  --level-heavy: #fb7185;
+
+  --glow-strength: 30%;
+  --glow-base: #0f0f0e;
+  --glow-floor: #151513;
+  --map-tiles: grayscale(1) invert(1) brightness(0.82) contrast(0.92);
+}
+
+@theme inline {
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--foreground);
+  --color-popover: var(--card);
+  --color-popover-foreground: var(--foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-hover: var(--secondary-hover);
+  --color-secondary-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--primary-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--primary-foreground);
+  --color-warning: var(--warning);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-input: var(--border);
+  --color-ring: var(--accent);
+
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 20px;
 }
 
 @layer base {
   * {
     @apply border-border outline-ring/50;
   }
-  body {
-    font-feature-settings: "tnum" 1; /* aligned digits for speeds and times */
+  html {
+    color-scheme: light;
+  }
+  html.dark {
+    color-scheme: dark;
   }
   :focus-visible {
-    outline: 2px solid var(--color-ring);
+    outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   button,
@@ -53,20 +124,143 @@
   }
 }
 
-/* Grey map tiles so the coloured junction markers carry all the colour. */
-.leaflet-tile-pane {
-  filter: grayscale(1) contrast(0.92) brightness(1.04);
+@layer components {
+  /* Card with a hairline border, like a dashboard tile. */
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-xl);
+    box-shadow: 0 1px 2px var(--shadow);
+  }
+  .readout {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+  .display {
+    font-family: var(--font-serif);
+    font-weight: 400;
+    letter-spacing: -0.035em;
+    line-height: 0.98;
+  }
+  /* Green, yellow and red signal lights glowing behind the live "product frame". */
+  .glow-stage {
+    background:
+      radial-gradient(45% 55% at 12% 95%, color-mix(in srgb, var(--level-low) var(--glow-strength), transparent), transparent 70%),
+      radial-gradient(45% 55% at 50% 105%, color-mix(in srgb, var(--level-normal) var(--glow-strength), transparent), transparent 70%),
+      radial-gradient(45% 55% at 88% 95%, color-mix(in srgb, var(--level-heavy) var(--glow-strength), transparent), transparent 70%),
+      linear-gradient(180deg, var(--glow-base) 0%, var(--glow-floor) 100%);
+  }
+  /* Faint, blurred signal lights behind the hero headline, like lights at a junction. */
+  .hero-lights {
+    background:
+      radial-gradient(28% 38% at 18% 30%, color-mix(in srgb, var(--level-heavy) 12%, transparent), transparent 70%),
+      radial-gradient(28% 38% at 50% 12%, color-mix(in srgb, var(--level-normal) 10%, transparent), transparent 70%),
+      radial-gradient(28% 38% at 82% 30%, color-mix(in srgb, var(--level-low) 12%, transparent), transparent 70%);
+  }
+  /* Thin red | yellow | green stripe across the very top of every page. */
+  .signal-stripe {
+    height: 3px;
+    background: linear-gradient(
+      90deg,
+      var(--level-heavy) 0 33.33%,
+      var(--level-normal) 33.33% 66.66%,
+      var(--level-low) 66.66% 100%
+    );
+  }
 }
+
+/* ---- Map: OSM tiles softened to grey (inverted in dark mode) so the level colours stand out ---- */
 .leaflet-container {
+  background: var(--muted);
   font-family: var(--font-sans);
-  background: var(--color-muted);
+}
+.tf-paper-tiles {
+  filter: var(--map-tiles);
+}
+.leaflet-control-attribution {
+  background: color-mix(in srgb, var(--card) 85%, transparent) !important;
+  color: var(--muted-foreground) !important;
+}
+.leaflet-control-attribution a {
+  color: var(--foreground) !important;
+}
+/* .leaflet-container raises specificity: leaflet.css loads after this file. */
+.leaflet-container .leaflet-bar a,
+.leaflet-container .leaflet-bar a:hover {
+  background: var(--card);
+  color: var(--foreground);
+  border-color: var(--border);
+}
+.leaflet-popup-content-wrapper,
+.leaflet-popup-tip {
+  background: var(--card);
+  color: var(--foreground);
 }
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius-lg);
-  color: var(--color-foreground);
+  box-shadow: 0 12px 32px -12px rgb(20 20 19 / 0.35);
+}
+.leaflet-container a.leaflet-popup-close-button {
+  color: var(--muted-foreground);
 }
 
-/* The one load-time motion: speed bars grow to their value. */
+/* Junction marker: level-coloured dot with a ring; slow and jammed ones pulse. */
+.tf-marker {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 9999px;
+  background: var(--c);
+  border: 2.5px solid var(--card);
+  box-shadow: 0 2px 6px rgb(20 20 19 / 0.35);
+  transition: transform 200ms ease;
+}
+.tf-marker[data-focused="true"] {
+  transform: scale(1.5);
+}
+.tf-marker[data-stale="true"] {
+  opacity: 0.45;
+}
+.tf-marker[data-pulse="true"]::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 9999px;
+  border: 2px solid var(--c);
+  animation: tf-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+@keyframes tf-ping {
+  to {
+    transform: scale(2.6);
+    opacity: 0;
+  }
+}
+
+.leaflet-tooltip.tf-tooltip {
+  background: var(--primary);
+  color: var(--primary-foreground);
+  border: none;
+  border-radius: 8px;
+  box-shadow: 0 8px 24px -8px rgb(20 20 19 / 0.5);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+}
+.leaflet-tooltip-top.tf-tooltip::before {
+  border-top-color: var(--primary);
+}
+
+/* Theme switch: the toggle grows the new theme over the old one as a circle
+   (see components/layout/theme-toggle.tsx), so the default cross-fade is off. */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* The speed bars grow once when data arrives. */
 @keyframes bar-grow {
   from {
     transform: scaleX(0);
@@ -74,10 +268,12 @@
 }
 .animate-bar-grow {
   transform-origin: left;
-  animation: bar-grow 700ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: bar-grow 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
+
 @media (prefers-reduced-motion: reduce) {
-  .animate-bar-grow {
+  .animate-bar-grow,
+  .tf-marker[data-pulse="true"]::after {
     animation: none;
   }
 }

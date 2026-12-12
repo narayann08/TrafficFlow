@@ -18,13 +18,12 @@ export function CollectingDataCard() {
   const isReady = daysCollected >= minTrainingDays
 
   return (
-    <section className="space-y-4 rounded-xl border border-border bg-card p-5">
-      <div>
-        <h2 className="font-bold">Forecast</h2>
-        <p className="mt-1 text-sm text-muted-foreground">
-          {isReady
-            ? `Enough data collected (${daysCollected} days). Forecasts will appear here soon.`
-            : `Forecasts start after ${minTrainingDays} days of real data. Collecting data: ${daysCollected} of ${minTrainingDays} days.`}
+    <section className="panel space-y-4 p-5 sm:p-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-medium">Forecast</h2>
+        <p className="readout text-sm">
+          <span className="text-accent">{daysCollected}</span>
+          <span className="text-muted-foreground">/{minTrainingDays} days</span>
         </p>
       </div>
       <div
@@ -37,9 +36,17 @@ export function CollectingDataCard() {
         aria-label="Days of data collected"
       >
         {Array.from({ length: minTrainingDays }, (_, day) => (
-          <span key={day} className={`h-2 rounded-full ${day < daysCollected ? "bg-primary" : "bg-muted"}`} />
+          <span
+            key={day}
+            className={`h-1.5 rounded-full ${day < daysCollected ? "bg-accent" : "bg-muted"}`}
+          />
         ))}
       </div>
+      <p className="text-sm text-muted-foreground">
+        {isReady
+          ? `Enough data collected. Forecasts will appear here soon.`
+          : `Forecasts start after ${minTrainingDays} days of real data. Collecting data: ${daysCollected} of ${minTrainingDays} days.`}
+      </p>
     </section>
   )
 }

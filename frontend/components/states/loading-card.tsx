@@ -20,7 +20,7 @@ export function LoadingCard({ className, lines = 3 }: { className?: string; line
   }, [])
 
   return (
-    <div className={cn("rounded-xl border border-border bg-card p-5", className)} aria-busy="true">
+    <div className={cn("panel p-5", className)} aria-busy="true">
       <div className="space-y-3">
         {Array.from({ length: lines }, (_, index) => (
           <Skeleton key={index} className={cn("h-4 bg-muted", index === 0 ? "w-1/3" : "w-full")} />

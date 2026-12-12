@@ -1,30 +1,34 @@
 /**
- * logo.tsx: the TrafficFlow mark: a roundabout ("circle", as Ahmedabad names its
- * junctions) with four roads and one vehicle moving through it, plus the wordmark.
+ * logo.tsx: the TrafficFlow mark: a small traffic light (red, yellow, green
+ * lamps, the same colours as the congestion levels) next to the serif wordmark.
+ * The housing stays dark in both themes, like a real signal head.
  */
 
 import { cn } from "@/lib/utils"
 
-const FLOW_GREEN = "#16834a"
+// The dark theme's level colours: the lamps always look lit, in either theme.
+const LAMPS = [
+  { cy: 7.5, color: "#fb7185" },
+  { cy: 16, color: "#facc15" },
+  { cy: 24.5, color: "#4ade80" },
+]
 
 export function LogoMark({ className }: { className?: string }) {
   return (
-    <svg viewBox="0 0 32 32" className={cn("size-8", className)} aria-hidden>
-      <rect width="32" height="32" rx="8" fill="currentColor" />
-      <g stroke="#ffffff" strokeWidth="3" strokeLinecap="round" fill="none">
-        <path d="M16 3.5v5M16 23.5v5M3.5 16h5M23.5 16h5" />
-        <circle cx="16" cy="16" r="6.5" />
-      </g>
-      <circle cx="20.6" cy="11.4" r="2.6" fill={FLOW_GREEN} stroke="currentColor" strokeWidth="1.2" />
+    <svg viewBox="0 0 20 32" className={cn("h-7 w-[18px]", className)} aria-hidden>
+      <rect x="1" y="1" width="18" height="30" rx="6" fill="#1c1b19" className="stroke-border-strong" strokeWidth="1" />
+      {LAMPS.map((lamp) => (
+        <circle key={lamp.cy} cx="10" cy={lamp.cy} r="3.6" style={{ fill: lamp.color }} />
+      ))}
     </svg>
   )
 }
 
 export function Logo({ className }: { className?: string }) {
   return (
-    <span className={cn("flex items-center gap-2.5 text-foreground", className)}>
+    <span className={cn("flex items-center gap-2", className)}>
       <LogoMark />
-      <span className="text-lg font-extrabold tracking-[-0.03em] sm:text-xl">TrafficFlow</span>
+      <span className="font-serif text-[22px] leading-none tracking-[-0.03em]">TrafficFlow</span>
     </span>
   )
 }

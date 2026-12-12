@@ -4,7 +4,8 @@
  *
  * Why it exists: the map, list, badges and charts must all agree. The ratio
  * thresholds match backend/app/levels.py (ratio = current / free-flow speed).
- * Colours are tuned for the light theme; each has a text colour with enough contrast.
+ * Colours are CSS variables (app/globals.css) with a light and a dark value, each
+ * readable as text on its own theme (WCAG AA).
  */
 
 import type { Level } from "@/lib/types"
@@ -15,30 +16,27 @@ export interface LevelInfo {
   label: string
   description: string
   cityPhrase: string // finishes "Ahmedabad is ..."
-  color: string
-  textColor: string // readable text ON the colour
+  color: string // a CSS colour such as "var(--level-low)", usable in style props and SVG
+  pulse: boolean // slow and jammed junctions pulse on the map to draw the eye
   minRatio: number // the level applies from this ratio up to the next level's minRatio
 }
-
-const INK = "#15204a"
-const WHITE = "#ffffff"
 
 export const LEVELS: Record<Level, LevelInfo> = {
   low: {
     label: "Low", description: "Free flowing", cityPhrase: "moving freely",
-    color: "#16834a", textColor: WHITE, minRatio: 0.8,
+    color: "var(--level-low)", pulse: false, minRatio: 0.8,
   },
   normal: {
     label: "Normal", description: "Moderate", cityPhrase: "busy but moving",
-    color: "#e8a200", textColor: INK, minRatio: 0.6,
+    color: "var(--level-normal)", pulse: false, minRatio: 0.6,
   },
   high: {
     label: "High", description: "Slow", cityPhrase: "running slow",
-    color: "#c93a21", textColor: WHITE, minRatio: 0.4,
+    color: "var(--level-high)", pulse: true, minRatio: 0.4,
   },
   heavy: {
     label: "Heavy", description: "Jammed", cityPhrase: "jammed",
-    color: "#7f1d2d", textColor: WHITE, minRatio: 0,
+    color: "var(--level-heavy)", pulse: true, minRatio: 0,
   },
 }
 
@@ -49,4 +47,9 @@ export const LEVEL_ORDER: Level[] = ["low", "normal", "high", "heavy"]
 export function levelMaxRatio(level: Level): number {
   const index = LEVEL_ORDER.indexOf(level)
   return index === 0 ? 1 : LEVELS[LEVEL_ORDER[index - 1]].minRatio
+}
+
+/** A see-through version of a colour, e.g. tint(LEVELS.low.color, 8) for a badge background. */
+export function tint(color: string, percent: number): string {
+  return `color-mix(in srgb, ${color} ${percent}%, transparent)`
 }
