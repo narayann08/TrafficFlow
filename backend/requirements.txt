@@ -1,0 +1,24 @@
+# Versions are pinned so local, GitHub Actions and Render install exactly the same thing.
+# (A model saved with one scikit-learn version may not load with another.)
+# Python 3.12.
+
+# Web API
+fastapi==0.168.0
+uvicorn[standard]==0.56.0
+pydantic-settings==2.16.4
+# Database
+pymongo==4.20.3
+# Talking to TomTom / Open-Meteo
+requests==2.34.2
+# Data + ML
+pandas==3.1.2
+numpy==2.5.5
+scikit-learn==1.10.0
+joblib==1.6.0
+holidays==0.110
+# Testing + code quality
+pytest==9.2.0
+pytest-cov==7.1.0
+httpx==0.29.0
+mongomock==4.3.0
+ruff==0.17.7
