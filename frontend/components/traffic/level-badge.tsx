@@ -1,5 +1,5 @@
 /**
- * level-badge.tsx: coloured badge that always shows the level as text too
+ * level-badge.tsx: coloured pill that always shows the level as a word too
  * (never colour alone). Colours come from lib/levels.ts.
  */
 
@@ -10,10 +10,10 @@ export function LevelBadge({ level, className }: { level: Level; className?: str
   const { label, color, textColor } = LEVELS[level]
   return (
     <span
-      className={cn("inline-block rounded px-2 py-0.5 text-xs font-bold tracking-wide", className)}
+      className={cn("inline-flex items-center rounded-full px-2.5 py-0.5 text-[13px] font-bold leading-5", className)}
       style={{ backgroundColor: color, color: textColor }}
     >
-      {label.toUpperCase()}
+      {label}
     </span>
   )
 }

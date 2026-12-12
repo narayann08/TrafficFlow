@@ -23,8 +23,11 @@ import type { HistoryPoint } from "@/lib/types"
 
 const SLOT_MS = 30 * 60_000 // collection interval (COLLECT_INTERVAL_MIN = 30)
 const GAP_AFTER_MS = SLOT_MS * 1.5 // a longer jump between points means slots are missing
-const BAND_OPACITY = 0.12
+const BAND_OPACITY = 0.1
 const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
+const INK = "#15204a"
+const SLATE = "#5a6380"
+const HAIRLINE = "#d8dde6"
 
 interface ChartPoint {
   time: number // ms since epoch (UTC)
@@ -50,7 +53,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   const point = payload?.[0]?.payload?.point
   if (!active || !point) return null
   return (
-    <div className="space-y-1 rounded-md border border-border bg-popover px-3 py-2 text-xs shadow-lg">
+    <div className="space-y-1.5 rounded-lg border border-border bg-popover px-3 py-2.5 text-[13px] shadow-md">
       <p className="font-semibold">
         {formatIstDay(point.slot_time)}, {point.local_time} IST
       </p>
@@ -58,7 +61,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
         <LevelBadge level={point.level} /> {formatPercent(point.congestion_ratio)}
       </p>
       <p>
-        {formatSpeed(point.current_speed_kmph)} (normal {formatSpeed(point.free_flow_speed_kmph)})
+        {formatSpeed(point.current_speed_kmph)} of {formatSpeed(point.free_flow_speed_kmph)} free flow
       </p>
     </div>
   )
@@ -71,7 +74,7 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
   }
 
   return (
-    <div className="h-64 w-full">
+    <div className="h-64 w-full lg:h-[460px]">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={toChartPoints(points)} margin={{ top: 8, right: 8, bottom: 0, left: -16 }}>
           {LEVEL_ORDER.map((level) => (
@@ -85,24 +88,24 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
               ifOverflow="hidden"
             />
           ))}
-          <CartesianGrid stroke="#334155" strokeDasharray="3 3" vertical={false} />
+          <CartesianGrid stroke={HAIRLINE} strokeDasharray="3 3" vertical={false} />
           <XAxis
             dataKey="time"
             type="number"
             scale="time"
             domain={["dataMin", "dataMax"]}
             tickFormatter={formatTick}
-            stroke="#94a3b8"
+            stroke={SLATE}
             fontSize={11}
             minTickGap={24}
           />
-          <YAxis domain={[0, 1]} ticks={Y_TICKS} tickFormatter={formatPercent} stroke="#94a3b8" fontSize={11} />
+          <YAxis domain={[0, 1]} ticks={Y_TICKS} tickFormatter={formatPercent} stroke={SLATE} fontSize={11} />
           <Tooltip content={<PointTooltip />} />
           <Line
             type="monotone"
             dataKey="ratio"
-            stroke="#f8fafc"
-            strokeWidth={2}
+            stroke={INK}
+            strokeWidth={2.5}
             dot={points.length < 3}
             isAnimationActive={false}
           />

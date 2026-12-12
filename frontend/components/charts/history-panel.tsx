@@ -10,11 +10,11 @@ import { HistoryChart } from "@/components/charts/history-chart"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
-import { Button } from "@/components/ui/button"
 import { useHistory } from "@/hooks/use-api"
 import { formatIstDay, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 const RANGES = [
   { hours: 24, label: "Last 24 hours" },
@@ -46,20 +46,23 @@ function HistoryBody({ id, hours }: { id: string; hours: number }) {
 export function HistoryPanel({ id }: { id: string }) {
   const [hours, setHours] = useState(RANGES[0].hours)
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-5">
+    <section className="space-y-4 rounded-xl border border-border bg-card p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-semibold">Congestion over time</h2>
-        <div className="flex gap-1" role="group" aria-label="Time range">
+        <h2 className="text-lg font-bold">Congestion over time</h2>
+        <div className="flex rounded-lg bg-muted p-1" role="group" aria-label="Time range">
           {RANGES.map((range) => (
-            <Button
+            <button
               key={range.hours}
-              size="sm"
-              variant={range.hours === hours ? "secondary" : "ghost"}
+              type="button"
               aria-pressed={range.hours === hours}
               onClick={() => setHours(range.hours)}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm font-semibold transition-colors",
+                range.hours === hours ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+              )}
             >
               {range.label}
-            </Button>
+            </button>
           ))}
         </div>
       </div>

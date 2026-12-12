@@ -8,7 +8,7 @@ export default function ModelPage() {
   return (
     <ComingSoonCard
       title="How it works"
-      message="Collect → Learn → Forecast → Check. This page will explain our models and show how accurate they really are, once the first model has been trained on real data."
+      message="TrafficFlow collects readings, learns each junction's rhythm, forecasts the day ahead, then checks itself against what really happened. This page explains each step and shows the measured accuracy once the first model is trained."
     />
   )
 }

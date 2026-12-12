@@ -1,52 +1,37 @@
 /**
- * site-footer.tsx: team names and the REQUIRED data attributions + disclaimer
+ * site-footer.tsx: the REQUIRED data attributions + disclaimer
  * (TomTom terms, Open-Meteo CC BY 4.0, OpenStreetMap ODbL).
  */
 
-import { MiniTrafficLightLogo } from "@/components/brand/traffic-light-logo"
-import { TEAM } from "@/lib/site"
+import { Logo } from "@/components/brand/logo"
 
-const TEAM_DOT_COLOURS = ["bg-red-600", "bg-yellow-500", "bg-green-500"]
+const linkClass = "font-semibold text-foreground underline decoration-border underline-offset-4 hover:decoration-foreground"
 
-const linkClass = "underline-offset-2 hover:text-foreground hover:underline"
+function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
+  return (
+    <a className={linkClass} href={href} target="_blank" rel="noreferrer">
+      {children}
+    </a>
+  )
+}
 
 export function SiteFooter() {
   return (
-    <footer className="mt-12 border-t border-border bg-card/30">
-      <div className="mx-auto max-w-7xl space-y-6 px-4 py-8 sm:px-6">
-        <div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-3">
-            <MiniTrafficLightLogo />
-            <span className="text-lg font-bold tracking-tight">TrafficFlow</span>
-          </div>
-          <ul className="flex gap-5 text-sm text-muted-foreground" aria-label="Team">
-            {TEAM.map((member, index) => (
-              <li key={member} className="flex items-center gap-2">
-                <span className={`size-2 rounded-full ${TEAM_DOT_COLOURS[index]}`} aria-hidden />
-                {member}
-              </li>
-            ))}
-          </ul>
+    <footer className="border-t border-border bg-card">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-10 sm:px-6 md:grid-cols-[1fr_2fr]">
+        <div className="space-y-2">
+          <Logo />
+          <p className="text-sm text-muted-foreground">Live traffic for Ahmedabad.</p>
         </div>
-        <p className="border-t border-border pt-6 text-xs leading-relaxed text-muted-foreground">
-          Traffic data ©{" "}
-          <a className={linkClass} href="https://www.tomtom.com" target="_blank" rel="noreferrer">
-            TomTom
-          </a>{" "}
-          · Weather data by{" "}
-          <a className={linkClass} href="https://open-meteo.com" target="_blank" rel="noreferrer">
-            Open-Meteo.com
-          </a>{" "}
-          (
-          <a className={linkClass} href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">
-            CC BY 4.0
-          </a>
-          ) · Map ©{" "}
-          <a className={linkClass} href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
-            OpenStreetMap contributors
-          </a>{" "}
-          · Forecasts are estimates. Don&apos;t use this app while driving.
-        </p>
+        <div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
+          <p>
+            Traffic data © <ExternalLink href="https://www.tomtom.com">TomTom</ExternalLink>. Weather data by{" "}
+            <ExternalLink href="https://open-meteo.com">Open-Meteo.com</ExternalLink> (
+            <ExternalLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</ExternalLink>). Map ©{" "}
+            <ExternalLink href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</ExternalLink>.
+          </p>
+          <p>Forecasts are estimates. Don&apos;t use this app while driving.</p>
+        </div>
       </div>
     </footer>
   )

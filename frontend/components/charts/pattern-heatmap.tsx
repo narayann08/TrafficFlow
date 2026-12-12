@@ -30,12 +30,12 @@ function cellOpacity(cell: PatternCell): number {
 function HeatmapCell({ day, hour, cell }: { day: number; hour: number; cell?: PatternCell }) {
   if (!cell) {
     const text = `${DAY_LABELS[day]} ${hourLabel(hour)} · no data`
-    return <div className="aspect-square rounded-[2px] bg-muted/30" title={text} aria-label={text} />
+    return <div className="h-5 rounded-[2px] sm:h-6 bg-muted" title={text} aria-label={text} />
   }
   const text = `${DAY_LABELS[day]} ${hourLabel(hour)} · avg ${formatPercent(cell.average_ratio)} · ${LEVELS[cell.level].label} · ${cell.samples} samples`
   return (
     <div
-      className="aspect-square rounded-[2px]"
+      className="h-5 rounded-[2px] sm:h-6"
       style={{ backgroundColor: LEVELS[cell.level].color, opacity: cellOpacity(cell) }}
       title={text}
       aria-label={text}
@@ -52,13 +52,13 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
         <div className="grid min-w-[480px] gap-[2px]" style={GRID_STYLE}>
           <div />
           {HOURS.map((hour) => (
-            <div key={hour} className="text-[10px] text-muted-foreground">
+            <div key={hour} className="text-[11px] font-semibold text-muted-foreground">
               {HOUR_TICKS.includes(hour) ? hour : ""}
             </div>
           ))}
           {DAY_LABELS.map((dayLabel, day) => (
             <div key={dayLabel} className="contents">
-              <div className="self-center text-xs text-muted-foreground">{dayLabel}</div>
+              <div className="self-center text-xs font-semibold text-muted-foreground">{dayLabel}</div>
               {HOURS.map((hour) => (
                 <HeatmapCell key={hour} day={day} hour={hour} cell={cellByKey.get(`${day}-${hour}`)} />
               ))}
@@ -73,7 +73,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
             {LEVELS[level].label}
           </li>
         ))}
-        <li>Faded = fewer than {MIN_RELIABLE_SAMPLES} readings · hours in IST</li>
+        <li>Faded cells have fewer than {MIN_RELIABLE_SAMPLES} readings. Hours are in IST.</li>
       </ul>
     </div>
   )

@@ -10,7 +10,7 @@ import type { LiveHotspot } from "@/lib/types"
 
 const TrafficMapInner = dynamic(() => import("./traffic-map-inner"), {
   ssr: false,
-  loading: () => <div className="h-[420px] animate-pulse rounded-xl bg-muted" />,
+  loading: () => <div className="h-[360px] animate-pulse bg-muted sm:h-[480px]" />,
 })
 
 export function TrafficMap({ hotspots }: { hotspots: LiveHotspot[] }) {

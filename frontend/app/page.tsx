@@ -18,9 +18,9 @@ export default function LivePage() {
 
   if (isLoading) {
     return (
-      <div className="space-y-4">
+      <div className="space-y-8">
         <LoadingCard lines={2} />
-        <LoadingCard className="h-[420px]" lines={6} />
+        <LoadingCard className="h-[480px]" lines={6} />
       </div>
     )
   }
@@ -29,17 +29,17 @@ export default function LivePage() {
     return (
       <EmptyCard
         title="No readings yet"
-        message="The collector saves new traffic readings every 30 minutes. They will appear here after the first run."
+        message="Traffic readings are saved every 30 minutes. The map fills in after the first one."
       />
     )
   }
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-8 lg:space-y-10">
       <CitySummary live={data} />
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_400px]">
         <TrafficMap hotspots={data.hotspots} />
-        <div className="lg:max-h-[422px] lg:overflow-y-auto">
+        <div className="lg:max-h-[482px] lg:overflow-y-auto lg:rounded-xl">
           <HotspotList hotspots={data.hotspots} />
         </div>
       </div>

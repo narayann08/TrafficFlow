@@ -1,23 +1,22 @@
 "use client"
 
 /**
- * error-card.tsx: short, honest error message with a Retry button.
+ * error-card.tsx: says plainly what failed and offers Retry.
  * Never falls back to invented numbers.
  */
 
-import { AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { ApiError } from "@/lib/api"
 import { cn } from "@/lib/utils"
 
-/** A title and a sentence a visitor can understand, from any thrown error. */
+/** A title and a sentence a visitor can act on, from any thrown error. */
 function describeError(error: unknown): { title: string; message: string } {
   if (error instanceof ApiError && error.status !== 0 && error.status < 500) {
-    return { title: "Something went wrong", message: error.message }
+    return { title: "This request didn't work", message: error.message }
   }
   return {
     title: "Service unavailable",
-    message: "We can't reach the TrafficFlow server right now. Please try again in a moment.",
+    message: "The TrafficFlow server isn't responding. It retries on its own, or you can retry now.",
   }
 }
 
@@ -32,21 +31,17 @@ export function ErrorCard({
 }) {
   const { title, message } = describeError(error)
   return (
-    <div role="alert" className={cn("rounded-xl border border-destructive/40 bg-card p-5", className)}>
-      <div className="flex items-start gap-3">
-        <AlertTriangle className="mt-0.5 size-5 shrink-0 text-destructive" aria-hidden />
-        <div className="space-y-3">
-          <div>
-            <p className="font-semibold">{title}</p>
-            <p className="text-sm text-muted-foreground">{message}</p>
-          </div>
-          {onRetry && (
-            <Button variant="outline" size="sm" onClick={onRetry}>
-              Retry
-            </Button>
-          )}
-        </div>
-      </div>
+    <div
+      role="alert"
+      className={cn("rounded-xl border border-border border-l-4 border-l-destructive bg-card p-5", className)}
+    >
+      <p className="font-bold">{title}</p>
+      <p className="mt-1 text-sm text-muted-foreground">{message}</p>
+      {onRetry && (
+        <Button className="mt-4" size="sm" onClick={onRetry}>
+          Retry
+        </Button>
+      )}
     </div>
   )
 }

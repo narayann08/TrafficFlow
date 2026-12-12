@@ -1,18 +1,16 @@
 /**
- * about/page.tsx: what TrafficFlow is, who built it, where the data comes from
- * (with licences), how often it updates, and its honest limitations.
+ * about/page.tsx: what TrafficFlow is, where the data comes from (with
+ * licences), how often it updates, and its honest limitations.
  */
 
 import Link from "next/link"
-import { TrafficLightLogo } from "@/components/brand/traffic-light-logo"
-import { TEAM } from "@/lib/site"
 
 const SOURCES = [
   {
     name: "TomTom Traffic Flow",
     href: "https://developer.tomtom.com",
     what: "Live speed and free-flow speed at each junction, from GPS data of many vehicles.",
-    licence: "© TomTom. Used under TomTom's developer terms; raw data is never redistributed.",
+    licence: "© TomTom, used under TomTom's developer terms. Raw readings are never redistributed.",
   },
   {
     name: "Open-Meteo",
@@ -29,75 +27,67 @@ const SOURCES = [
 ]
 
 const LIMITATIONS = [
-  "Each junction is one road segment in one direction; a junction has many approaches.",
+  "Each junction is measured on one road segment in one direction, while a junction has many approaches.",
   "Speeds are TomTom's view of traffic. At night there is little live data, so values lean on TomTom's history.",
-  "Accidents, VIP movements and sudden road work are not known in advance.",
+  "Accidents, VIP movements and sudden road work can't be known in advance.",
   "Forecasts will be estimates. Don't use this app while driving.",
 ]
 
+const linkClass = "font-semibold underline decoration-border underline-offset-4 hover:decoration-foreground"
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="space-y-3 rounded-xl border border-border bg-card p-5">
-      <h2 className="font-display text-2xl tracking-wide">{title}</h2>
-      {children}
+    <section className="grid gap-3 border-t border-border py-8 md:grid-cols-[220px_1fr] md:gap-10">
+      <h2 className="text-xl font-bold tracking-tight">{title}</h2>
+      <div className="max-w-2xl">{children}</div>
     </section>
   )
 }
 
 export default function AboutPage() {
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <div className="flex items-center gap-6 py-4">
-        <TrafficLightLogo className="hidden sm:flex" />
-        <div>
-          <h1 className="font-display text-5xl tracking-wide">
-            <span className="text-primary">Traffic</span>Flow
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Live congestion at busy Ahmedabad junctions, built only from real readings. Forecasts will follow
-            once enough data has been collected to train a model honestly.
-          </p>
-        </div>
+    <div>
+      <div className="max-w-3xl space-y-4 pb-10">
+        <h1 className="text-4xl font-extrabold leading-[1.05] tracking-[-0.035em] text-balance sm:text-6xl">
+          Real traffic readings for Ahmedabad&apos;s busiest junctions.
+        </h1>
+        <p className="text-lg leading-relaxed text-muted-foreground">
+          TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and,
+          once enough data exists, when it will be quietest. Every number on the site comes from a real reading.
+        </p>
       </div>
 
-      <Section title="How often data updates">
-        <p className="text-sm text-muted-foreground">
-          A collector asks TomTom about every junction every 30 minutes and saves the weather at the same time.
-          The website checks for new readings every minute. The badge in the header shows how fresh the data is.
+      <Section title="How often it updates">
+        <p className="leading-relaxed text-muted-foreground">
+          Every 30 minutes, TrafficFlow reads the speed at each junction from TomTom and saves the weather at the same
+          time. The site checks for new readings every minute, and the badge in the header shows how fresh they are.
         </p>
       </Section>
 
       <Section title="Data sources">
-        <ul className="space-y-3 text-sm">
+        <ul className="space-y-5">
           {SOURCES.map((source) => (
             <li key={source.name}>
-              <a href={source.href} target="_blank" rel="noreferrer" className="font-semibold hover:underline">
+              <a href={source.href} target="_blank" rel="noreferrer" className={linkClass}>
                 {source.name}
               </a>
-              <p className="text-muted-foreground">{source.what}</p>
-              <p className="text-xs text-muted-foreground">{source.licence}</p>
+              <p className="mt-1 text-muted-foreground">{source.what}</p>
+              <p className="mt-0.5 text-sm text-muted-foreground">{source.licence}</p>
             </li>
           ))}
         </ul>
       </Section>
 
       <Section title="Limitations">
-        <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+        <ul className="list-disc space-y-2 pl-5 leading-relaxed text-muted-foreground">
           {LIMITATIONS.map((limitation) => (
             <li key={limitation}>{limitation}</li>
           ))}
         </ul>
-        <p className="text-sm">
-          More on how forecasts will work:{" "}
-          <Link href="/model" className="text-primary hover:underline">
-            How it works
+        <p className="mt-4">
+          <Link href="/model" className={linkClass}>
+            How forecasts will work
           </Link>
-        </p>
-      </Section>
-
-      <Section title="Team">
-        <p className="text-sm text-muted-foreground">
-          {TEAM.join(", ")}. A non-commercial student project.
         </p>
       </Section>
     </div>

@@ -4,16 +4,18 @@
  */
 
 import Link from "next/link"
-import { Construction } from "lucide-react"
 
 export function ComingSoonCard({ title, message }: { title: string; message: string }) {
   return (
-    <section className="mx-auto max-w-xl rounded-xl border border-border bg-card p-8 text-center">
-      <Construction className="mx-auto mb-4 size-8 text-accent" aria-hidden />
-      <h1 className="font-display text-4xl tracking-wide">{title}</h1>
-      <p className="mt-3 text-muted-foreground">{message}</p>
-      <Link href="/" className="mt-6 inline-block text-sm text-primary hover:underline">
-        ← Back to live traffic
+    <section className="max-w-2xl space-y-4 py-8">
+      <p className="text-sm font-semibold text-muted-foreground">Coming soon</p>
+      <h1 className="text-5xl font-extrabold tracking-[-0.035em] sm:text-6xl">{title}</h1>
+      <p className="text-lg leading-relaxed text-muted-foreground">{message}</p>
+      <Link
+        href="/"
+        className="inline-block font-semibold underline decoration-border underline-offset-4 hover:decoration-foreground"
+      >
+        See live traffic
       </Link>
     </section>
   )
