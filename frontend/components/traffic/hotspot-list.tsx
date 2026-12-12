@@ -1,55 +1,87 @@
 "use client"
 
 /**
- * hotspot-list.tsx: junctions ranked slowest first (the API's order), each with
- * a speed bar. Each row links to the junction page.
+ * hotspot-list.tsx: junctions ranked slowest first (the API's order). Hovering
+ * or focusing a row lights up its marker on the map; clicking opens the junction.
  */
 
 import Link from "next/link"
 import { LevelBadge } from "@/components/traffic/level-badge"
 import { SpeedBar } from "@/components/traffic/speed-bar"
 import { UpdatedAgo } from "@/components/traffic/updated-ago"
-import { formatDelay, formatNumber, formatSpeed } from "@/lib/format"
+import { formatDelay, formatNumber } from "@/lib/format"
 import type { LiveHotspot } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
-function HotspotRow({ hotspot, rank }: { hotspot: LiveHotspot; rank: number }) {
+interface RowProps {
+  hotspot: LiveHotspot
+  rank: number
+  isFocused: boolean
+  onFocusChange: (id: string | null) => void
+}
+
+function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
   return (
-    <li>
+    <li className="border-b border-border last:border-none">
       <Link
         href={`/hotspots/${hotspot.id}`}
-        className="group grid grid-cols-[1.5rem_1fr] gap-x-2 px-4 py-3.5 transition-colors hover:bg-secondary/60 focus-visible:bg-secondary/60"
+        onMouseEnter={() => onFocusChange(hotspot.id)}
+        onMouseLeave={() => onFocusChange(null)}
+        onFocus={() => onFocusChange(hotspot.id)}
+        onBlur={() => onFocusChange(null)}
+        className={cn(
+          "grid grid-cols-[1.5rem_1fr_auto] items-center gap-x-3 px-4 py-3.5 transition-colors",
+          isFocused ? "bg-muted" : "hover:bg-muted/60",
+        )}
       >
-        <span className="pt-0.5 text-sm font-semibold text-muted-foreground">{rank}</span>
-        <div className="min-w-0 space-y-2">
-          <div className="flex items-start justify-between gap-3">
-            <span className="font-bold leading-snug group-hover:underline group-hover:underline-offset-4">
-              {hotspot.name}
-            </span>
-            <LevelBadge level={hotspot.level} className="shrink-0" />
+        <span className="readout text-xs text-muted-foreground">{String(rank).padStart(2, "0")}</span>
+        <div className="min-w-0 space-y-1.5">
+          <div className="flex items-center gap-2">
+            <span className="truncate text-[15px] font-medium">{hotspot.name}</span>
+            {hotspot.road_closure && <span className="text-xs font-semibold text-destructive">Closed</span>}
           </div>
           <SpeedBar ratio={hotspot.congestion_ratio} level={hotspot.level} />
-          <div className="flex flex-wrap gap-x-4 gap-y-0.5 text-[13px]">
-            <span>
-              <strong>{formatNumber(hotspot.current_speed_kmph)}</strong>
-              <span className="text-muted-foreground"> of {formatSpeed(hotspot.free_flow_speed_kmph)}</span>
-            </span>
-            <span className="text-muted-foreground">{formatDelay(hotspot.delay_min)} delay</span>
-            {hotspot.road_closure && <span className="font-semibold text-destructive">Road closed</span>}
+          <div className="flex flex-wrap gap-x-3 text-xs">
+            <span className="readout text-muted-foreground">{formatDelay(hotspot.delay_min)}</span>
             <UpdatedAgo isoUtc={hotspot.slot_time} isStale={hotspot.is_stale} />
           </div>
+        </div>
+        <div className="space-y-1.5 text-right">
+          <p className="readout text-lg leading-none">
+            {formatNumber(hotspot.current_speed_kmph)}
+            <span className="text-xs text-muted-foreground">/{formatNumber(hotspot.free_flow_speed_kmph)}</span>
+          </p>
+          <LevelBadge level={hotspot.level} />
         </div>
       </Link>
     </li>
   )
 }
 
-export function HotspotList({ hotspots }: { hotspots: LiveHotspot[] }) {
+export function HotspotList({
+  hotspots,
+  focusedId,
+  onFocusChange,
+}: {
+  hotspots: LiveHotspot[]
+  focusedId: string | null
+  onFocusChange: (id: string | null) => void
+}) {
   return (
-    <section className="overflow-hidden rounded-xl border border-border bg-card">
-      <h2 className="border-b border-border px-4 py-3 text-base font-bold">Slowest first</h2>
-      <ol className="divide-y divide-border">
+    <section className="flex min-h-0 flex-col" aria-label="Junctions, slowest first">
+      <div className="flex items-baseline justify-between border-b border-border px-4 py-3">
+        <h2 className="font-medium">Slowest first</h2>
+        <span className="text-xs text-muted-foreground">km/h now / free flow</span>
+      </div>
+      <ol className="min-h-0 flex-1 overflow-y-auto">
         {hotspots.map((hotspot, index) => (
-          <HotspotRow key={hotspot.id} hotspot={hotspot} rank={index + 1} />
+          <HotspotRow
+            key={hotspot.id}
+            hotspot={hotspot}
+            rank={index + 1}
+            isFocused={focusedId === hotspot.id}
+            onFocusChange={onFocusChange}
+          />
         ))}
       </ol>
     </section>

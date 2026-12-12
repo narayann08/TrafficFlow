@@ -7,26 +7,17 @@ import { formatPercent } from "@/lib/format"
 import { LEVELS, type Level } from "@/lib/levels"
 import { cn } from "@/lib/utils"
 
-export function SpeedBar({
-  ratio,
-  level,
-  onDark = false,
-  className,
-}: {
-  ratio: number
-  level: Level
-  onDark?: boolean
-  className?: string
-}) {
+export function SpeedBar({ ratio, level, className }: { ratio: number; level: Level; className?: string }) {
+  const { color } = LEVELS[level]
   return (
     <div
-      className={cn("h-1.5 w-full overflow-hidden rounded-full", onDark ? "bg-white/15" : "bg-muted", className)}
+      className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}
       role="img"
       aria-label={`${formatPercent(ratio)} of free-flow speed`}
     >
       <div
         className="animate-bar-grow h-full rounded-full"
-        style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, backgroundColor: LEVELS[level].color }}
+        style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, backgroundColor: color }}
       />
     </div>
   )

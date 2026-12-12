@@ -1,16 +1,24 @@
 /**
- * hotspot-live-card.tsx: the "right now" panel on the junction page: level,
- * speed, delay and freshness of the newest reading (GET /api/hotspots/{id}).
- * It is the one solid indigo block on the page, because it answers the main question.
+ * hotspot-live-card.tsx: the "right now" panel on the junction page: speed gauge,
+ * level, delay and freshness of the newest reading (GET /api/hotspots/{id}).
  */
 
 import { EmptyCard } from "@/components/states/empty-card"
 import { LevelBadge } from "@/components/traffic/level-badge"
-import { SpeedBar } from "@/components/traffic/speed-bar"
+import { SpeedGauge } from "@/components/traffic/speed-gauge"
 import { UpdatedAgo } from "@/components/traffic/updated-ago"
-import { formatDelay, formatNumber, formatPercent, formatSpeed } from "@/lib/format"
+import { formatDelay, formatSpeed } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LatestReading } from "@/lib/types"
+
+function Stat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-xl bg-muted px-3 py-2.5">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="readout mt-0.5 text-lg">{value}</dd>
+    </div>
+  )
+}
 
 export function HotspotLiveCard({ latest }: { latest: LatestReading | null }) {
   if (!latest) {
@@ -22,37 +30,27 @@ export function HotspotLiveCard({ latest }: { latest: LatestReading | null }) {
     )
   }
 
+  const { color, description } = LEVELS[latest.level]
   return (
-    <section className="space-y-5 rounded-xl bg-primary p-6 text-primary-foreground">
+    <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold">Right now</h2>
+        <h2 className="font-medium">Right now</h2>
         <LevelBadge level={latest.level} />
       </div>
-      <div>
-        <p className="flex items-baseline gap-2">
-          <span className="text-7xl font-extrabold leading-none tracking-[-0.04em]">
-            {formatNumber(latest.current_speed_kmph)}
-          </span>
-          <span className="text-lg font-semibold text-white/70">km/h</span>
-        </p>
-        <p className="mt-2 text-white/70">
-          {LEVELS[latest.level].description}. Free-flow speed here is {formatSpeed(latest.free_flow_speed_kmph)}.
-        </p>
-      </div>
-      <SpeedBar ratio={latest.congestion_ratio} level={latest.level} onDark />
-      <dl className="grid grid-cols-2 gap-4 text-sm">
-        <div>
-          <dt className="text-white/60">Speed vs free flow</dt>
-          <dd className="text-xl font-bold">{formatPercent(latest.congestion_ratio)}</dd>
-        </div>
-        <div>
-          <dt className="text-white/60">Extra time on this road</dt>
-          <dd className="text-xl font-bold">{formatDelay(latest.delay_min)}</dd>
-        </div>
+      <SpeedGauge speedKmph={latest.current_speed_kmph} ratio={latest.congestion_ratio} level={latest.level} />
+      <p className="text-center text-sm text-muted-foreground">
+        <span className="font-medium" style={{ color }}>
+          {description}
+        </span>
+        . Free-flow speed here is {formatSpeed(latest.free_flow_speed_kmph)}.
+      </p>
+      <dl className="grid grid-cols-2 gap-2">
+        <Stat label="Extra time on this road" value={formatDelay(latest.delay_min)} />
+        <Stat label="Reading for" value={`${latest.local_time} IST`} />
       </dl>
-      {latest.road_closure && <p className="font-semibold text-[#f5c451]">This road is reported closed.</p>}
-      <p className="border-t border-white/15 pt-4 text-sm text-white/70">
-        Reading for {latest.local_time} IST, <UpdatedAgo isoUtc={latest.slot_time} isStale={latest.is_stale} onDark />
+      {latest.road_closure && <p className="text-sm font-semibold text-destructive">This road is reported closed.</p>}
+      <p className="text-center text-xs">
+        <UpdatedAgo isoUtc={latest.slot_time} isStale={latest.is_stale} />
       </p>
     </section>
   )

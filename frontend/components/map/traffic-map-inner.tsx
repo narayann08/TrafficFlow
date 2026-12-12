@@ -1,61 +1,72 @@
 "use client"
 
 /**
- * traffic-map-inner.tsx: the real Leaflet map of Ahmedabad with one coloured
- * circle per junction. Loaded only via traffic-map.tsx (ssr: false).
+ * traffic-map-inner.tsx: a soft grey map of Ahmedabad with one level-coloured marker
+ * per junction (slow and jammed ones pulse). Loaded only via traffic-map.tsx (ssr: false).
  */
 
 import "leaflet/dist/leaflet.css"
+import L from "leaflet"
 import Link from "next/link"
-import { CircleMarker, MapContainer, Popup, TileLayer } from "react-leaflet"
+import { MapContainer, Marker, Popup, TileLayer, Tooltip } from "react-leaflet"
+import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { formatNumber, formatSpeed } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
 const AHMEDABAD_CENTRE: [number, number] = [23.0225, 72.5714]
 const CITY_ZOOM = 12
-const MARKER_RADIUS_PX = 11
-const MARKER_OUTLINE = "#ffffff" // white ring keeps markers readable on the grey map
-const FRESH_OPACITY = 0.95
-const STALE_OPACITY = 0.3 // faded marker = old reading
+const MARKER_SIZE_PX = 16
 
-export default function TrafficMapInner({ hotspots }: { hotspots: LiveHotspot[] }) {
+export interface TrafficMapProps {
+  hotspots: LiveHotspot[]
+  focusedId: string | null
+  onFocusChange: (id: string | null) => void
+}
+
+/** A CSS-only marker (no image files, which break in bundlers). */
+function markerIcon(hotspot: LiveHotspot, isFocused: boolean): L.DivIcon {
+  const { color, pulse } = LEVELS[hotspot.level]
+  const shouldPulse = pulse && !hotspot.is_stale
+  return L.divIcon({
+    className: "",
+    iconSize: [MARKER_SIZE_PX, MARKER_SIZE_PX],
+    html: `<span class="tf-marker" style="--c:${color}" data-pulse="${shouldPulse}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"></span>`,
+  })
+}
+
+export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: TrafficMapProps) {
   return (
-    <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} className="h-[360px] w-full sm:h-[480px]">
+    <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom={false} className="h-full w-full">
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors · Traffic data &copy; TomTom'
+        className="tf-paper-tiles"
+        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, traffic data &copy; TomTom'
       />
+      <FitToHotspots hotspots={hotspots} />
       {hotspots.map((hotspot) => (
-        // CircleMarker needs no image files (Leaflet's default pin images break in bundlers)
-        <CircleMarker
+        <Marker
           key={hotspot.id}
-          center={[hotspot.lat, hotspot.lon]}
-          radius={MARKER_RADIUS_PX}
-          pathOptions={{
-            color: MARKER_OUTLINE,
-            weight: 2.5,
-            fillColor: LEVELS[hotspot.level].color,
-            fillOpacity: hotspot.is_stale ? STALE_OPACITY : FRESH_OPACITY,
-          }}
+          position={[hotspot.lat, hotspot.lon]}
+          icon={markerIcon(hotspot, focusedId === hotspot.id)}
+          zIndexOffset={focusedId === hotspot.id ? 1000 : 0}
+          eventHandlers={{ mouseover: () => onFocusChange(hotspot.id), mouseout: () => onFocusChange(null) }}
         >
+          <Tooltip direction="top" offset={[0, -10]} className="tf-tooltip">
+            {hotspot.name}
+          </Tooltip>
           <Popup>
-            <strong className="text-[15px]">{hotspot.name}</strong>
-            <br />
-            {LEVELS[hotspot.level].label}, {formatNumber(hotspot.current_speed_kmph)} of{" "}
-            {formatSpeed(hotspot.free_flow_speed_kmph)}
-            {hotspot.is_stale && (
-              <>
-                <br />
-                <em>Reading is delayed</em>
-              </>
-            )}
-            <br />
-            <Link href={`/hotspots/${hotspot.id}`} className="font-semibold">
+            <p className="text-sm font-semibold">{hotspot.name}</p>
+            <p className="mt-1 text-xs font-medium" style={{ color: LEVELS[hotspot.level].color }}>
+              {LEVELS[hotspot.level].label}, {formatNumber(hotspot.current_speed_kmph)} of{" "}
+              {formatSpeed(hotspot.free_flow_speed_kmph)}
+              {hotspot.is_stale && ", reading delayed"}
+            </p>
+            <Link href={`/hotspots/${hotspot.id}`} className="mt-2 inline-block text-xs font-semibold !text-accent">
               Open junction
             </Link>
           </Popup>
-        </CircleMarker>
+        </Marker>
       ))}
     </MapContainer>
   )

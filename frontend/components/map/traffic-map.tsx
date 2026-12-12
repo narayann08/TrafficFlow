@@ -6,18 +6,18 @@
  */
 
 import dynamic from "next/dynamic"
-import type { LiveHotspot } from "@/lib/types"
+import type { TrafficMapProps } from "@/components/map/traffic-map-inner"
 
 const TrafficMapInner = dynamic(() => import("./traffic-map-inner"), {
   ssr: false,
-  loading: () => <div className="h-[360px] animate-pulse bg-muted sm:h-[480px]" />,
+  loading: () => <div className="h-full w-full animate-pulse bg-muted" />,
 })
 
-export function TrafficMap({ hotspots }: { hotspots: LiveHotspot[] }) {
-  // `relative z-0` keeps Leaflet's high z-index panes under the sticky header.
+export function TrafficMap(props: TrafficMapProps) {
+  // `relative z-0` keeps Leaflet's high z-index panes below the header and panels.
   return (
-    <div className="relative z-0 overflow-hidden rounded-xl border border-border">
-      <TrafficMapInner hotspots={hotspots} />
+    <div className="relative z-0 h-full w-full">
+      <TrafficMapInner {...props} />
     </div>
   )
 }
