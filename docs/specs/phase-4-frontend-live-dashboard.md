@@ -183,6 +183,8 @@ Use the "About" content in [frontend-design.md](../reference/frontend-design.md#
 
    (Or use your editor's search across the `frontend/` folder.)
 
+> **Carried over from Phase 0:** after `ignoreBuildErrors` was removed, `npx tsc --noEmit` already passed. `npm run lint` still reported **6 errors and 2 warnings, all in `traffic-dashboard.tsx`**: 4 × `no-explicit-any`, 1 × setState inside an effect, 1 × `prefer-const`, 2 × unused `e`. Deleting the file clears them. The only other lint finding is 1 warning in `hooks/use-toast.ts` (`actionTypes` only used as a type, shadcn boilerplate).
+
 ### Step 8: States and mobile
 
 - Every data component handles **loading / error / empty / stale** ([table](../reference/frontend-design.md#2-states-every-data-component-must-handle)).
