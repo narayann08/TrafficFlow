@@ -1,6 +1,12 @@
 # Collects live traffic (TomTom) and weather (Open-Meteo) every 30 minutes
 # and saves it to the PRODUCTION database (MONGODB_DB secret = trafficflow).
 # A red run (= email) means MongoDB was unreachable or every hotspot failed.
+#
+# WHO TRIGGERS THIS: cron-job.org, at :07 and :37 (UTC), by calling the GitHub
+# workflow_dispatch API. GitHub's own cron below has never fired for this repo, so it
+# is only a backup (a double run in one slot is safe: readings are upserted).
+# The cron-job.org token is a fine-grained GitHub token and EXPIRES ON 2027-12-11:
+# renew it before then or collection stops (see docs/guides/runbook.md).
 name: Collect traffic data
 
 on:
