@@ -29,3 +29,6 @@ backend/data_exports/
 # --- OS / editor ---
 .DS_Store
 Thumbs.db
+
+# --- Private planning docs (kept locally only) ---
+docs/
