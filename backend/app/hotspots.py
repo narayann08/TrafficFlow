@@ -8,6 +8,8 @@ import json
 from functools import lru_cache
 from pathlib import Path
 
+from app.errors import ApiError
+
 HOTSPOTS_FILE = Path(__file__).resolve().parent.parent / "data" / "hotspots.json"
 
 
@@ -28,3 +30,11 @@ def get_hotspot(hotspot_id: str) -> dict | None:
         if hotspot["id"] == hotspot_id:
             return hotspot
     return None
+
+
+def require_hotspot(hotspot_id: str) -> dict:
+    """Return the active hotspot or stop with a 404 HOTSPOT_NOT_FOUND error."""
+    hotspot = get_hotspot(hotspot_id)
+    if hotspot is None or not hotspot["active"]:
+        raise ApiError(404, "HOTSPOT_NOT_FOUND", f"No hotspot with id '{hotspot_id}'.")
+    return hotspot
