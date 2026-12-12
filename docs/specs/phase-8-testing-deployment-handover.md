@@ -31,7 +31,7 @@ A project that runs only on one laptop isn't usable. After this phase anyone can
 | cron-job.org jobs | Keep-warm ping (+ the collect fallback if you use it) |
 | GitHub secrets | + `BACKEND_URL`, `ADMIN_TOKEN` (the weekly reload starts working) |
 | `README.md` (root) | Final version: what, why, live link, screenshots, quick start, structure, credits |
-| Deleted | `trafficflow-v1/`, unused shadcn components, unused npm packages |
+| Deleted | Unused shadcn components, unused npm packages |
 | Git tag `v2.0.0` | The release |
 
 ---
@@ -203,7 +203,7 @@ Before making the repo public (needed for free scheduled Actions), confirm:
 
 ### Step 8: Clean up
 
-1. **Delete `trafficflow-v1/`.** It's preserved in the `v1` tag forever (`git checkout v1` to look at it).
+1. **`trafficflow-v1/`:** already deleted right after Phase 0; nothing to do.
 2. **Unused shadcn components:** v1 shipped 57 files in `components/ui/`. List the ones that are used:
 
    ```powershell
@@ -291,7 +291,7 @@ Create a GitHub Release from the tag with a short changelog (v1 → v2 differenc
 - [ ] Frontend live on Vercel and talks to the backend without CORS errors.
 - [ ] Keep-warm job running with failure emails on; weekly retrain's reload step is green.
 - [ ] Secrets audit passed; nothing secret or raw TomTom data in git history.
-- [ ] `trafficflow-v1/`, unused ui components and packages removed; build still passes.
+- [ ] Unused ui components and packages removed; build still passes.
 - [ ] Final README with live link, screenshots, quick start, credits and limitations.
 - [ ] Fresh-clone test done in ≤ 30 minutes, and the README was fixed where people got stuck.
 - [ ] Tag `v2.0.0` pushed.

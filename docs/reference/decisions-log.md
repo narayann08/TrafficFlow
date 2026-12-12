@@ -12,7 +12,7 @@ Format: **Status · Context → Decision → Consequences**
 
 **Context:** v1 ran 3 servers in 3 languages (Next.js, Express, Flask). The Express server mostly forwarded requests to Flask. That meant more to deploy, more to explain, and two free-tier servers that both "fall asleep".
 
-**Decision:** One FastAPI app holds the API, the collector code and the ML code. Express and Flask are retired (moved to `trafficflow-v1/`, deleted in Phase 8).
+**Decision:** One FastAPI app holds the API, the collector code and the ML code. Express and Flask are retired (parked in `trafficflow-v1/` during Phase 0, then deleted).
 
 **Consequences:** One language for backend + ML. One deployment, which fits Render's 750 free hours/month. No internal HTTP hop. Automatic Swagger docs. The team needs to be comfortable with Python for all backend work.
 

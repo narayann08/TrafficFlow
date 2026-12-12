@@ -136,7 +136,6 @@ TrafficFlow/
 │   └── .env.local.example
 ├── .github/workflows/               # collect.yml, daily.yml, train.yml, ci.yml
 ├── docs/                            # these docs
-├── trafficflow-v1/                  # v1 code (Phase 0 → deleted in Phase 8)
 └── README.md
 ```
 

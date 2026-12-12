@@ -2,6 +2,8 @@
 
 > **Goal:** Put the project under git, park the v1 code safely in `trafficflow-v1/`, fix basic hygiene, connect MongoDB Atlas, and get an empty Python FastAPI backend running with a real `/api/health` endpoint.
 
+> **Update (after Phase 0):** the `trafficflow-v1/` folder and the `v1` tag were removed once Phase 0 was done. The steps below are kept as a record of how Phase 0 was built.
+
 | | |
 |---|---|
 | **Effort** | 0.5–1 day |

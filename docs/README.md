@@ -9,7 +9,7 @@ TrafficFlow v2 is a **live traffic and forecasting app for Ahmedabad**.
 
 These docs are the **build plan**. Read this page first, then build the phases in `specs/` **in order**.
 
-> **The v1 code is not deleted yet.** Phase 0 moves it into `trafficflow-v1/`, and Phase 8 removes it.
+> **The v1 code has been removed.** Phase 0 parked it in `trafficflow-v1/`; that folder was deleted right after Phase 0. It survives only in the first commit of the git history.
 
 ---
 
@@ -45,7 +45,7 @@ docs/
 | 5 | [phase-5-ml-pipeline](specs/phase-5-ml-pipeline.md) | 4 models trained and compared fairly; best one saved | 2 + **≥14 days of data** |
 | 6 | [phase-6-forecasts-and-planner](specs/phase-6-forecasts-and-planner.md) | Forecast API, forecast charts, "best time to travel" planner, model page | 4, 5 |
 | 7 | [phase-7-accuracy-tracking-and-automation](specs/phase-7-accuracy-tracking-and-automation.md) | Daily "were we right?" scoring, weekly auto-retraining, monitoring | 6 |
-| 8 | [phase-8-testing-deployment-handover](specs/phase-8-testing-deployment-handover.md) | CI, public deployment (Vercel + Render + Atlas), final README, `trafficflow-v1/` deleted | 7 |
+| 8 | [phase-8-testing-deployment-handover](specs/phase-8-testing-deployment-handover.md) | CI, public deployment (Vercel + Render + Atlas), final README | 7 |
 | 9 | [phase-9-stretch-ideas](specs/phase-9-stretch-ideas.md) | Optional extras (short-term "nowcast", routes, notifications…) | 8 |
 
 ```mermaid
