@@ -9,7 +9,7 @@ TrafficFlow v2 is a **live traffic and forecasting app for Ahmedabad**.
 
 These docs are the **build plan**. Read this page first, then build the phases in `specs/` **in order**.
 
-> **The v1 code is not deleted yet.** Phase 0 moves it into `legacy/`, and Phase 8 removes it.
+> **The v1 code is not deleted yet.** Phase 0 moves it into `trafficflow-v1/`, and Phase 8 removes it.
 
 ---
 
@@ -37,7 +37,7 @@ docs/
 
 | # | Phase file | What you get at the end | Needs |
 |---|---|---|---|
-| 0 | [phase-0-cleanup-and-setup](specs/phase-0-cleanup-and-setup.md) | Git repo, v1 parked in `legacy/`, empty FastAPI backend with `/api/health`, MongoDB Atlas connected | — |
+| 0 | [phase-0-cleanup-and-setup](specs/phase-0-cleanup-and-setup.md) | Git repo, v1 parked in `trafficflow-v1/`, empty FastAPI backend with `/api/health`, MongoDB Atlas connected | — |
 | 1 | [phase-1-data-sources-and-hotspots](specs/phase-1-data-sources-and-hotspots.md) | TomTom key, terms checked, 10 verified Ahmedabad hotspots, `check_apis.py` prints live speeds | 0 |
 | 2 | [phase-2-data-collector](specs/phase-2-data-collector.md) | **Collector running every 30 min on GitHub Actions**, data piling up in MongoDB | 1 |
 | 3 | [phase-3-backend-api](specs/phase-3-backend-api.md) | API for live status, history, weekly patterns, health — with tests | 2 |
@@ -45,7 +45,7 @@ docs/
 | 5 | [phase-5-ml-pipeline](specs/phase-5-ml-pipeline.md) | 4 models trained and compared fairly; best one saved | 2 + **≥14 days of data** |
 | 6 | [phase-6-forecasts-and-planner](specs/phase-6-forecasts-and-planner.md) | Forecast API, forecast charts, "best time to travel" planner, model page | 4, 5 |
 | 7 | [phase-7-accuracy-tracking-and-automation](specs/phase-7-accuracy-tracking-and-automation.md) | Daily "were we right?" scoring, weekly auto-retraining, monitoring | 6 |
-| 8 | [phase-8-testing-deployment-handover](specs/phase-8-testing-deployment-handover.md) | CI, public deployment (Vercel + Render + Atlas), final README, `legacy/` deleted | 7 |
+| 8 | [phase-8-testing-deployment-handover](specs/phase-8-testing-deployment-handover.md) | CI, public deployment (Vercel + Render + Atlas), final README, `trafficflow-v1/` deleted | 7 |
 | 9 | [phase-9-stretch-ideas](specs/phase-9-stretch-ideas.md) | Optional extras (short-term "nowcast", routes, notifications…) | 8 |
 
 ```mermaid
@@ -105,7 +105,7 @@ All secrets live in `.env` files (never committed), GitHub Secrets, or the Rende
 
 Tick these as you go. Each item matches a phase's "Definition of Done".
 
-- [ ] **Phase 0:** repo initialised, v1 tagged `v1-legacy`, `GET /api/health` returns `"db": "connected"`
+- [ ] **Phase 0:** repo initialised, v1 tagged `v1`, `GET /api/health` returns `"db": "connected"`
 - [ ] **Phase 1:** TomTom terms checked and recorded (D-03), 10 hotspots verified, `check_apis.py` shows live speeds
 - [ ] **Phase 2:** collector runs automatically; ≥95% of slots filled over 48 hours
 - [ ] **Phase 3:** all live/history/pattern endpoints return real data; `pytest` passes

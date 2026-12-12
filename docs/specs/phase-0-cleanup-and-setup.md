@@ -1,6 +1,6 @@
 # Phase 0: Clean Slate and Project Setup
 
-> **Goal:** Put the project under git, park the v1 code safely in `legacy/`, fix basic hygiene, connect MongoDB Atlas, and get an empty Python FastAPI backend running with a real `/api/health` endpoint.
+> **Goal:** Put the project under git, park the v1 code safely in `trafficflow-v1/`, fix basic hygiene, connect MongoDB Atlas, and get an empty Python FastAPI backend running with a real `/api/health` endpoint.
 
 | | |
 |---|---|
@@ -14,7 +14,7 @@
 
 Right now the project is **not a git repo**, so any mistake is permanent. It also has three servers and inconsistent ports. Before building anything new we want:
 
-- a safe copy of v1 we can always go back to (`git tag v1-legacy`);
+- a safe copy of v1 we can always go back to (`git tag v1`);
 - one clean place for the new backend;
 - a database connection that **reports problems instead of crashing** (v1's Express server called `process.exit(1)` when MongoDB was down).
 
@@ -30,9 +30,9 @@ Right now the project is **not a git repo**, so any mistake is permanent. It als
 
 | File / thing | Description |
 |---|---|
-| Git repo + tag `v1-legacy` | Snapshot of the original project |
+| Git repo + tag `v1` | Snapshot of the original project |
 | GitHub repository | Public (recommended, see [D-11](../reference/decisions-log.md#d-11-scheduling-with-github-actions)) |
-| `legacy/express-backend/`, `legacy/flask-ml/`, `legacy/README-v1.md` | v1 code parked |
+| `trafficflow-v1/express-backend/`, `trafficflow-v1/flask-ml/`, `trafficflow-v1/README-v1.md` | v1 code parked |
 | `.gitignore` | Fixed (v1 had lines starting with a space, which never matched) |
 | `backend/` | New Python backend skeleton |
 | `backend/app/{__init__,main,config,db}.py`, `backend/app/routers/{__init__,health}.py` | Skeleton files |
@@ -83,7 +83,7 @@ backend/data_exports/
 Thumbs.db
 ```
 
-> Because `*.pkl` is ignored, v1's model files (e.g. the 7.4 MB `rf_model.pkl`) will **not** be in the v1 snapshot. That's fine; `legacy/flask-ml/train.py` can recreate them.
+> Because `*.pkl` is ignored, v1's model files (e.g. the 7.4 MB `rf_model.pkl`) will **not** be in the v1 snapshot. That's fine; `trafficflow-v1/flask-ml/train.py` can recreate them.
 
 ### Step 2: Create the git repo and snapshot v1
 
@@ -94,7 +94,7 @@ git init
 git add .
 git status            # check: no .env files, no node_modules, no .pkl files
 git commit -m "v1: original TrafficFlow project (snapshot before v2 rebuild)"
-git tag v1-legacy
+git tag v1
 ```
 
 ### Step 3: Push to GitHub
@@ -108,15 +108,15 @@ git remote add origin https://github.com/<your-user>/TrafficFlow.git
 git push -u origin main --tags
 ```
 
-### Step 4: Park v1 in `legacy/`
+### Step 4: Park v1 in `trafficflow-v1/`
 
 ```powershell
 git checkout -b phase-0-setup
-New-Item -ItemType Directory -Force legacy | Out-Null
-git mv backend legacy/express-backend
-git mv ml legacy/flask-ml
-git mv README.md legacy/README-v1.md
-git commit -m "Move v1 backend and ML into legacy/"
+New-Item -ItemType Directory -Force trafficflow-v1 | Out-Null
+git mv backend trafficflow-v1/express-backend
+git mv ml trafficflow-v1/flask-ml
+git mv README.md trafficflow-v1/README-v1.md
+git commit -m "Move v1 backend and ML into trafficflow-v1/"
 ```
 
 > The old website will now show errors when you click "Run Prediction", because its backend moved. **That's expected.** Phase 4 replaces the website.
@@ -369,7 +369,7 @@ def test_health_reports_down_instead_of_crashing(monkeypatch):
 # TrafficFlow v2: Ahmedabad live traffic + forecasts
 
 🚧 Being rebuilt. Start with [docs/README.md](docs/README.md).
-The original version is in `legacy/` and at git tag `v1-legacy`.
+The original version is in `trafficflow-v1/` and at git tag `v1`.
 ```
 
 Commit, push the branch, open a pull request, and merge it into `main`.
@@ -378,8 +378,8 @@ Commit, push the branch, open a pull request, and merge it into `main`.
 
 ## 5. Definition of Done
 
-- [ ] Git repo exists, tag `v1-legacy` pushed to GitHub.
-- [ ] `legacy/` holds the v1 Express backend, Flask ML and README; the root has `backend/` (new), `frontend/`, `docs/`.
+- [ ] Git repo exists, tag `v1` pushed to GitHub.
+- [ ] `trafficflow-v1/` holds the v1 Express backend, Flask ML and README; the root has `backend/` (new), `frontend/`, `docs/`.
 - [ ] `.gitignore` is fixed; `git status` shows no `.env`, `.venv`, `node_modules`, `.pkl`.
 - [ ] `uvicorn app.main:app --reload` starts and `GET http://localhost:8000/api/health` returns `"db": "connected"`.
 - [ ] With a wrong `MONGODB_URI`, the server **keeps running** and `/api/health` returns `503` with `"status": "down"`.
@@ -415,4 +415,4 @@ Open http://localhost:8000/docs. Swagger UI should list `GET /api/health`.
 
 ## 8. Explain it in 3 sentences
 
-> We saved the original project in git under the tag `v1-legacy` and moved its code into a `legacy/` folder, so nothing is lost. We created a single new Python backend with FastAPI that connects to a free MongoDB Atlas database. Its `/api/health` endpoint honestly reports whether the database is reachable, instead of crashing like v1 did.
+> We saved the original project in git under the tag `v1` and moved its code into a `trafficflow-v1/` folder, so nothing is lost. We created a single new Python backend with FastAPI that connects to a free MongoDB Atlas database. Its `/api/health` endpoint honestly reports whether the database is reachable, instead of crashing like v1 did.
