@@ -1,26 +1,39 @@
 """
-health.py: GET /api/health: "is the backend alive and can it reach the database?"
+health.py: GET /api/health: "is the backend alive, can it reach the database, is the data fresh?"
 
-Used by the website's status badge, the keep-alive pinger and Render's health check.
+Who calls this:  the website's status badge, the keep-alive pinger and Render's health check.
+Why it exists:   one place to see whether collecting still works. Rules (see api.md):
+                 DB down -> 503 "down"; DB up but stale data -> "degraded"; otherwise "ok".
 """
 
 from datetime import UTC, datetime
 
-from fastapi import APIRouter
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Response
 
 from app import db
+from app.schemas import HealthResponse
+from app.services import traffic_data
 
 router = APIRouter()
 
 
-@router.get("/api/health")
-def health() -> JSONResponse:
-    """Answer 200 if MongoDB replies to a ping, otherwise 503 (the server itself keeps running)."""
-    database_ok = db.ping()
-    body = {
-        "status": "ok" if database_ok else "down",
-        "time": datetime.now(UTC).isoformat(),
-        "db": "connected" if database_ok else "unreachable",
+@router.get(
+    "/api/health", response_model=HealthResponse, response_model_exclude_unset=True
+)
+def health(response: Response) -> dict:
+    """Answer 200 if MongoDB replies, otherwise 503 (the server itself keeps running).
+
+    exclude_unset drops the `data` block when the database is down, but keeps
+    real nulls such as last_slot_time before the first reading.
+    """
+    now = datetime.now(UTC)
+    if not db.ping():
+        response.status_code = 503
+        return {"status": "down", "time": now, "db": "unreachable"}
+    data = traffic_data.get_data_status()
+    return {
+        "status": "ok" if data["is_fresh"] else "degraded",
+        "time": now,
+        "db": "connected",
+        "data": data,
     }
-    return JSONResponse(body, status_code=200 if database_ok else 503)

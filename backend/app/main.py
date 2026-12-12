@@ -1,16 +1,21 @@
 """
-main.py: creates the FastAPI app: settings, CORS, and all routers.
+main.py: creates the FastAPI app: settings, CORS, error handlers and all routers.
 
 Run locally (from the backend/ folder):  uvicorn app.main:app --reload
 """
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from pymongo.errors import PyMongoError
 
 from app.config import settings
-from app.routers import admin, health
+from app.db import create_indexes
+from app.errors import register_error_handlers
+from app.routers import admin, health, hotspots, traffic
 
 logging.basicConfig(
     level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -18,7 +23,21 @@ logging.basicConfig(
 # urllib3's DEBUG lines contain full request URLs, including the TomTom key.
 logging.getLogger("urllib3").setLevel(logging.WARNING)
 
-app = FastAPI(title="TrafficFlow API", version="2.0.0")
+logger = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    """Create the MongoDB indexes once at startup; start anyway if MongoDB is down."""
+    try:
+        create_indexes()
+    except PyMongoError as error:
+        logger.warning("Could not create indexes at startup: %s", type(error).__name__)
+    yield
+
+
+app = FastAPI(title="TrafficFlow API", version="2.0.0", lifespan=lifespan)
+register_error_handlers(app)
 
 app.add_middleware(
     CORSMiddleware,
@@ -28,4 +47,6 @@ app.add_middleware(
 )
 
 app.include_router(health.router)
+app.include_router(hotspots.router)
+app.include_router(traffic.router)
 app.include_router(admin.router)
