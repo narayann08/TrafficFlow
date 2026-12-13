@@ -2,13 +2,13 @@
 
 /**
  * page.tsx (/): the Live page. A headline beside the live city summary, then the
- * framed map with the ranked junction list, what the data can be trusted for,
- * and a closing block. All data comes from GET /api/traffic/live via useLive().
+ * framed map with the ranked junction list, what the levels mean, and
+ * a road sign listing every junction. All data comes from GET /api/traffic/live via useLive().
  */
 
 import { useState } from "react"
-import { ClosingSection } from "@/components/home/closing-section"
-import { TrustSection } from "@/components/home/trust-section"
+import { JunctionSign } from "@/components/home/junction-sign"
+import { LevelScale } from "@/components/home/level-scale"
 import { PageContainer } from "@/components/layout/page-container"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { EmptyCard } from "@/components/states/empty-card"
@@ -72,8 +72,8 @@ export default function LivePage() {
     <>
       <LiveHero live={data} />
       <LiveBoard live={data} />
-      <TrustSection />
-      <ClosingSection />
+      <LevelScale hotspots={data.hotspots} />
+      <JunctionSign hotspots={data.hotspots} />
     </>
   )
 }

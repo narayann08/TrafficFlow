@@ -20,7 +20,7 @@ export function CollectingDataCard() {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-medium">Forecast</h2>
+        <h2 className="font-semibold">Forecast</h2>
         <p className="readout text-sm">
           <span className="text-accent">{daysCollected}</span>
           <span className="text-muted-foreground">/{minTrainingDays} days</span>

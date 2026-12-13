@@ -1,15 +1,16 @@
 /**
  * coming-soon-card.tsx: placeholder for pages that arrive in a later phase
- * (Plan a trip, How it works), left-aligned like the Live page headline.
+ * (Plan a trip, How it works), with the real data-collection progress beside it.
  */
 
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
 import { PageContainer } from "@/components/layout/page-container"
+import { CollectingDataCard } from "@/components/states/collecting-data-card"
 
 export function ComingSoonCard({ title, message }: { title: string; message: string }) {
   return (
-    <PageContainer className="flex min-h-[60dvh] items-center">
+    <PageContainer className="grid min-h-[60dvh] items-center gap-10 lg:grid-cols-[minmax(0,1fr)_400px] lg:gap-16">
       <section className="max-w-3xl">
         <p className="text-sm font-semibold text-accent">Coming soon</p>
         <h1 className="display mt-3 text-5xl sm:text-7xl">{title}</h1>
@@ -18,6 +19,7 @@ export function ComingSoonCard({ title, message }: { title: string; message: str
           See live traffic <ChevronRight className="size-4" aria-hidden />
         </Link>
       </section>
+      <CollectingDataCard />
     </PageContainer>
   )
 }
