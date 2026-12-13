@@ -60,10 +60,12 @@ function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
 
 export function HotspotList({
   hotspots,
+  matches,
   focusedId,
   onFocusChange,
 }: {
   hotspots: LiveHotspot[]
+  matches: LiveHotspot[] // the rows to show; ranks still count every junction
   focusedId: string | null
   onFocusChange: (id: string | null) => void
 }) {
@@ -74,11 +76,16 @@ export function HotspotList({
         <span className="text-xs text-muted-foreground">km/h now / free flow</span>
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto">
-        {hotspots.map((hotspot, index) => (
+        {matches.length === 0 && (
+          <li className="px-4 py-6 text-sm leading-relaxed text-muted-foreground">
+            No junction matches that. We follow {hotspots.length} junctions so far. Try a shorter name, or an area.
+          </li>
+        )}
+        {matches.map((hotspot) => (
           <HotspotRow
             key={hotspot.id}
             hotspot={hotspot}
-            rank={index + 1}
+            rank={hotspots.indexOf(hotspot) + 1}
             isFocused={focusedId === hotspot.id}
             onFocusChange={onFocusChange}
           />
