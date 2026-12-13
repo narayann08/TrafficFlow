@@ -21,7 +21,7 @@ from app import db
 from app.hotspots import load_hotspots
 from app.main import app
 from app.routers import admin
-from app.services import collector, tomtom, weather
+from app.services import collector, flow_tiles, tomtom, weather
 from scripts import collect_once
 
 SAMPLE_FILE = Path(__file__).parent / "fixtures" / "tomtom_flow_sample.json"
@@ -37,6 +37,7 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> mongomock.Database:
     monkeypatch.setattr(db, "_database", database)
     monkeypatch.setattr(tomtom, "fetch_flow", lambda lat, lon: dict(SAMPLE_FLOW))
     monkeypatch.setattr(weather, "fetch_current_weather", lambda: dict(SAMPLE_WEATHER))
+    monkeypatch.setattr(flow_tiles, "fetch_tile", lambda tile: [])
     return database
 
 
