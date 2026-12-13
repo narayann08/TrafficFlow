@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * page.tsx (/): the Live page. A headline beside the live city summary, then the
+ * page.tsx (/): the Live page. The visitor's starred junctions, a headline beside the live city summary, then the
  * framed map with the ranked junction list and a search box for both, what the levels mean, and
  * a road sign listing every junction. All data comes from GET /api/traffic/live via useLive().
  */
@@ -18,6 +18,7 @@ import { LoadingCard } from "@/components/states/loading-card"
 import { HotspotList } from "@/components/traffic/hotspot-list"
 import { JunctionSearch } from "@/components/traffic/junction-search"
 import { LiveHero } from "@/components/traffic/live-hero"
+import { MyJunctions } from "@/components/traffic/my-junctions"
 import { useLive } from "@/hooks/use-api"
 import { matchesSearch } from "@/lib/search"
 import type { LiveResponse } from "@/lib/types"
@@ -38,7 +39,7 @@ function LiveBoard({ live }: { live: LiveResponse }) {
       <h2 className="display text-4xl sm:text-5xl">Every junction, on one screen</h2>
       <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
         The list is ordered slowest first. Point at a row to find it on the map, or open it to see its day and its
-        typical week.
+        typical week. Star the ones you use to keep them at the top of this page.
       </p>
       <JunctionSearch
         query={query}
@@ -100,6 +101,7 @@ export default function LivePage() {
 
   return (
     <>
+      <MyJunctions hotspots={data.hotspots} />
       <LiveHero live={data} />
       <LiveBoard live={data} />
       <LevelScale hotspots={data.hotspots} />
