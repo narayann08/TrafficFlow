@@ -13,6 +13,7 @@ import { useState } from "react"
 import { MapContainer, Marker, Popup, TileLayer, Tooltip } from "react-leaflet"
 import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
+import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
 import { formatNumber, formatSpeed } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
@@ -43,7 +44,7 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
   const [hasRoads, setHasRoads] = useState(false)
   return (
     <>
-      <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom className="h-full w-full">
+      <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom={false} className="h-full w-full">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           className="tf-paper-tiles"
@@ -51,6 +52,7 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
         />
         {ROADS_KEY && <TrafficRoads apiKey={ROADS_KEY} onStatusChange={setHasRoads} />}
         <FitToHotspots hotspots={hotspots} />
+        <WheelZoomAfterClick />
         {hotspots.map((hotspot) => (
           <Marker
             key={hotspot.id}
