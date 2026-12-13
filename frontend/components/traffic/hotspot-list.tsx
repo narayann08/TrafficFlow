@@ -34,7 +34,7 @@ function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
           isFocused ? "bg-muted" : "hover:bg-muted/60",
         )}
       >
-        <span className="readout text-xs text-muted-foreground">{String(rank).padStart(2, "0")}</span>
+        <span className="readout text-xs text-muted-foreground">{rank}</span>
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2">
             <span className="truncate text-[15px] font-medium">{hotspot.name}</span>
@@ -42,8 +42,8 @@ function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
           </div>
           <SpeedBar ratio={hotspot.congestion_ratio} level={hotspot.level} />
           <div className="flex flex-wrap gap-x-3 text-xs">
-            <span className="readout text-muted-foreground">{formatDelay(hotspot.delay_min)}</span>
-            <UpdatedAgo isoUtc={hotspot.slot_time} isStale={hotspot.is_stale} />
+            <span className="readout text-muted-foreground">{formatDelay(hotspot.delay_min)} delay</span>
+            {hotspot.is_stale && <UpdatedAgo isoUtc={hotspot.slot_time} isStale />}
           </div>
         </div>
         <div className="space-y-1.5 text-right">
@@ -70,7 +70,7 @@ export function HotspotList({
   return (
     <section className="flex min-h-0 flex-col" aria-label="Junctions, slowest first">
       <div className="flex items-baseline justify-between border-b border-border px-4 py-3">
-        <h2 className="font-medium">Slowest first</h2>
+        <h3 className="font-semibold">Slowest first</h3>
         <span className="text-xs text-muted-foreground">km/h now / free flow</span>
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto">

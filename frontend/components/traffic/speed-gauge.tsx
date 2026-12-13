@@ -50,7 +50,7 @@ export function SpeedGauge({ speedKmph, ratio, level }: { speedKmph: number; rat
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="readout text-6xl leading-none">{Math.round(shownSpeed)}</span>
+        <span className="figure text-6xl">{Math.round(shownSpeed)}</span>
         <span className="mt-1 text-sm text-muted-foreground">km/h now</span>
         <span className="readout mt-3 text-sm font-medium" style={{ color }}>
           {formatPercent(ratio)}

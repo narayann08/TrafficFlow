@@ -21,7 +21,7 @@ import { useHotspot } from "@/hooks/use-api"
 import { ApiError } from "@/lib/api"
 
 const backLink = (
-  <Link href="/" className="inline-flex items-center gap-1 rounded-full border border-border bg-card px-3.5 py-1.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground">
+  <Link href="/" className="inline-flex items-center gap-1 rounded-[10px] border border-border bg-card px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
     <ChevronLeft className="size-4" aria-hidden />
     Live map
   </Link>
@@ -60,12 +60,12 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
     <PageContainer className="space-y-8">
       <div className="space-y-5 border-b border-border pb-8">
         {backLink}
-        <h1 className="display text-[44px] text-balance sm:text-7xl">{hotspot.name}</h1>
+        <h1 className="display text-[40px] text-balance sm:text-6xl">{hotspot.name}</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
           <span className="text-foreground">{hotspot.area}.</span> {hotspot.road}
         </p>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
+      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
         <div className="space-y-5">
           <HotspotLiveCard latest={latest} />
           <CollectingDataCard />

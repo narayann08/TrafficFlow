@@ -18,7 +18,7 @@ function ExternalLink({ href, children }: { href: string; children: React.ReactN
 export function SiteFooter() {
   return (
     <footer className="border-t border-border">
-      <div className="mx-auto grid max-w-[1400px] gap-6 px-4 py-10 text-[13px] leading-relaxed text-muted-foreground sm:px-6 md:grid-cols-[1fr_auto] md:items-end">
+      <div className="mx-auto grid max-w-7xl gap-6 px-4 py-10 text-[13px] leading-relaxed text-muted-foreground sm:px-6 md:grid-cols-[1fr_auto] md:items-end">
         <div className="space-y-2">
           <Logo />
           <p className="max-w-sm">Live congestion at Ahmedabad&apos;s busiest junctions, from real readings.</p>

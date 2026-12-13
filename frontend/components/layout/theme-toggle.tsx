@@ -2,7 +2,7 @@
 
 /**
  * theme-toggle.tsx: the sun / moon button in the header that switches between
- * the dark (default) and light theme. next-themes remembers the choice.
+ * the light (default) and dark theme. next-themes remembers the choice.
  *
  * The new theme spreads across the page as a growing circle that starts at the
  * button (View Transitions API). Browsers without it, and visitors who prefer
@@ -58,7 +58,7 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label="Switch between light and dark mode"
       title="Switch between light and dark mode"
-      className="grid size-9 shrink-0 place-items-center rounded-full border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+      className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
     >
       <Moon className="size-4 dark:hidden" aria-hidden />
       <Sun className="hidden size-4 dark:block" aria-hidden />

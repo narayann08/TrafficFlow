@@ -40,7 +40,7 @@ export function ErrorCard({
         <button
           type="button"
           onClick={onRetry}
-          className="mt-4 rounded-full bg-primary px-4 py-1.5 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/85"
+          className="btn btn-primary mt-4"
         >
           Retry
         </button>

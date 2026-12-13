@@ -39,7 +39,7 @@ const linkClass = "font-medium text-foreground underline decoration-foreground/2
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="grid gap-3 border-t border-border py-8 md:grid-cols-[280px_1fr] md:gap-10 md:py-10">
-      <h2 className="font-serif text-3xl tracking-[-0.02em]">{title}</h2>
+      <h2 className="display text-2xl sm:text-3xl">{title}</h2>
       <div className="max-w-2xl">{children}</div>
     </section>
   )
@@ -47,9 +47,9 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 export default function AboutPage() {
   return (
-    <PageContainer className="max-w-6xl">
+    <PageContainer>
       <div className="max-w-4xl space-y-6 pb-12 pt-4 sm:pt-10">
-        <h1 className="display text-[44px] text-balance sm:text-7xl">
+        <h1 className="display text-[40px] text-balance sm:text-6xl">
           Real traffic readings for Ahmedabad&apos;s busiest junctions.
         </h1>
         <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
@@ -61,7 +61,7 @@ export default function AboutPage() {
       <Section title="How often it updates">
         <p className="text-lg leading-relaxed text-muted-foreground">
           Every 30 minutes, TrafficFlow reads the speed at each junction from TomTom and saves the weather at the same
-          time. The site checks for new readings every minute, and the strip at the top of every page shows how fresh they are.
+          time. The site checks for new readings every minute, and the header on every page shows how fresh they are.
         </p>
       </Section>
 

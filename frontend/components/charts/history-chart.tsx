@@ -2,21 +2,20 @@
 
 /**
  * history-chart.tsx: area chart of the congestion ratio over time
- * (0-100 % of free-flow speed) on top of faint bands for the four levels.
+ * (0-100 % of free-flow speed) with a dashed line where each level starts.
  * Missing collection slots are drawn as gaps, never filled in.
  */
 
-import { Area, AreaChart, CartesianGrid, ReferenceArea, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { LevelBadge } from "@/components/traffic/level-badge"
 import { formatIstDay, formatIstTime, formatPercent, formatSpeed } from "@/lib/format"
-import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
+import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
 
 const SLOT_MS = 30 * 60_000 // collection interval (COLLECT_INTERVAL_MIN = 30)
 const GAP_AFTER_MS = SLOT_MS * 1.5 // a longer jump between points means slots are missing
-const BAND_OPACITY = 0.08
 const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
-const LINE_VIOLET = "var(--accent)"
+const LINE_COLOR = "var(--accent)"
 const AXIS_GREY = "var(--muted-foreground)"
 const GRID_LINE = "var(--border)"
 
@@ -27,7 +26,7 @@ interface ChartPoint {
 }
 
 /** Turn API points into chart points, adding a null wherever slots are missing. */
-function toChartPoints(points: HistoryPoint[]): ChartPoint[] {
+export function toChartPoints(points: HistoryPoint[]): ChartPoint[] {
   const chartPoints: ChartPoint[] = []
   points.forEach((point, index) => {
     const time = Date.parse(point.slot_time)
@@ -69,22 +68,9 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
     <div className="h-64 w-full lg:h-[420px]">
       <ResponsiveContainer width="100%" height="100%">
         <AreaChart data={toChartPoints(points)} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-          <defs>
-            <linearGradient id="flow-fill" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor={LINE_VIOLET} stopOpacity={0.22} />
-              <stop offset="100%" stopColor={LINE_VIOLET} stopOpacity={0} />
-            </linearGradient>
-          </defs>
-          {LEVEL_ORDER.map((level) => (
-            <ReferenceArea
-              key={level}
-              y1={LEVELS[level].minRatio}
-              y2={levelMaxRatio(level)}
-              fill={LEVELS[level].color}
-              fillOpacity={BAND_OPACITY}
-              stroke="none"
-              ifOverflow="hidden"
-            />
+          {/* Where each level starts, as a dashed line in that level's colour. */}
+          {LEVEL_ORDER.filter((level) => LEVELS[level].minRatio > 0).map((level) => (
+            <ReferenceLine key={level} y={LEVELS[level].minRatio} stroke={LEVELS[level].color} strokeOpacity={0.45} strokeDasharray="4 4" />
           ))}
           <CartesianGrid stroke={GRID_LINE} vertical={false} />
           <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={formatTick} minTickGap={28} {...axisProps} />
@@ -93,11 +79,12 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
           <Area
             type="monotone"
             dataKey="ratio"
-            stroke={LINE_VIOLET}
+            stroke={LINE_COLOR}
             strokeWidth={2}
-            fill="url(#flow-fill)"
-            dot={points.length < 3 ? { r: 4, fill: LINE_VIOLET, stroke: "none" } : false}
-            activeDot={{ r: 5, fill: LINE_VIOLET, stroke: "var(--card)", strokeWidth: 2 }}
+            fill={LINE_COLOR}
+            fillOpacity={0.08}
+            dot={points.length < 3 ? { r: 4, fill: LINE_COLOR, stroke: "none" } : false}
+            activeDot={{ r: 5, fill: LINE_COLOR, stroke: "var(--card)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
         </AreaChart>

@@ -1,13 +1,14 @@
 "use client"
 
 /**
- * site-header.tsx: the logo on the left, the four main links and the theme
- * toggle on the right. On small screens the links move to a second, scrollable row.
+ * site-header.tsx: the logo on the left; the four main links, the live
+ * status chip and the theme toggle on the right. On small screens the links move to a second, scrollable row.
  */
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { Logo } from "@/components/brand/logo"
+import { StatusChip } from "@/components/layout/status-chip"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { cn } from "@/lib/utils"
 
@@ -26,12 +27,13 @@ function isActive(pathname: string, href: string): boolean {
 export function SiteHeader() {
   const pathname = usePathname()
   return (
-    <header className="sticky top-0 z-[1100] border-b border-border bg-background/85 backdrop-blur-md">
-      <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
+    <header className="sticky top-0 z-[1100] border-b border-border bg-background/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
         <Link href="/" aria-label="TrafficFlow home">
           <Logo />
         </Link>
-        <div className="ml-auto md:order-last md:ml-0">
+        <div className="ml-auto flex items-center gap-2 md:order-last md:ml-3">
+          <StatusChip />
           <ThemeToggle />
         </div>
         <nav className="-mx-2 flex w-full gap-1 overflow-x-auto md:mx-0 md:ml-auto md:w-auto" aria-label="Main">
@@ -43,8 +45,8 @@ export function SiteHeader() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "whitespace-nowrap rounded-full px-3 py-1.5 text-[15px] transition-colors",
-                  active ? "bg-secondary font-medium text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "whitespace-nowrap rounded-[10px] px-3 py-1.5 text-[15px] font-medium transition-colors",
+                  active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {link.label}

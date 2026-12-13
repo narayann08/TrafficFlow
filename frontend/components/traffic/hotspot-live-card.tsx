@@ -13,7 +13,7 @@ import type { LatestReading } from "@/lib/types"
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-muted px-3 py-2.5">
+    <div className="rounded-[10px] bg-muted px-3 py-2.5">
       <dt className="text-xs text-muted-foreground">{label}</dt>
       <dd className="readout mt-0.5 text-lg">{value}</dd>
     </div>

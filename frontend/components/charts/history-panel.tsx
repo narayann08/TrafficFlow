@@ -49,7 +49,7 @@ export function HistoryPanel({ id }: { id: string }) {
     <section className="panel space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-medium">Congestion over time</h2>
-        <div className="flex rounded-full bg-muted p-1" role="group" aria-label="Time range">
+        <div className="flex rounded-[10px] bg-muted p-1" role="group" aria-label="Time range">
           {RANGES.map((range) => (
             <button
               key={range.hours}
@@ -57,7 +57,7 @@ export function HistoryPanel({ id }: { id: string }) {
               aria-pressed={range.hours === hours}
               onClick={() => setHours(range.hours)}
               className={cn(
-                "rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm",
+                "rounded-[6px] px-3.5 py-1.5 text-xs font-medium transition-colors sm:text-sm",
                 range.hours === hours ? "bg-card text-foreground shadow-sm ring-1 ring-border" : "text-muted-foreground hover:text-foreground",
               )}
             >

@@ -2,10 +2,10 @@
 @import 'tw-animate-css';
 
 /*
- * TrafficFlow design tokens: "signal lights". A calm editorial page (serif
- * headlines, ink and paper) lit by the three traffic-signal colours, which are
- * also the congestion levels: green = low, yellow = normal, orange/red = high
- * and heavy. Dark ("night") is the default theme; light ("day") is its twin.
+ * TrafficFlow design tokens: a bright, quiet page in road-sign ink and blue,
+ * where the only other colours are the three traffic signals, which are also
+ * the congestion levels: green = low, yellow = normal, orange/red = high and
+ * heavy. Light ("day") is the default theme; dark ("night") is its twin.
  *
  * Every colour is a CSS variable set twice (:root = light, .dark = dark), so
  * components and lib/levels.ts never need to know which theme is on.
@@ -15,64 +15,60 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #fbfaf7; /* paper */
-  --foreground: #141413; /* ink */
+  --background: #f6f8fc;
+  --foreground: #101a33;
   --card: #ffffff;
-  --muted: #f3f1ec;
-  --muted-foreground: #6b6a65;
-  --secondary: #efede8;
-  --secondary-hover: #e4e1da;
-  --primary: #141413; /* buttons are ink */
+  --muted: #eef2f9;
+  --muted-foreground: #55607a;
+  --secondary: #eaeff8;
+  --secondary-hover: #dfe6f3;
+  --primary: #1f4ac9; /* road-sign blue */
   --primary-foreground: #ffffff;
-  --accent: #6a4cff; /* violet, used sparingly */
+  --accent: #1f4ac9;
   --destructive: #be123c;
   --warning: #a16207;
-  --border: #e6e3dc;
-  --border-strong: #d6d2c8;
-  --shadow: rgb(20 20 19 / 0.04);
+  --border: #e1e7f2;
+  --border-strong: #cbd4e6;
+  --shadow: rgb(16 26 51 / 0.05);
+  --shadow-lift: rgb(16 26 51 / 0.14);
 
   --level-low: #15803d;
   --level-normal: #a16207;
   --level-high: #c2410c;
   --level-heavy: #be123c;
 
-  --glow-strength: 22%;
-  --glow-base: #fbfaf7;
-  --glow-floor: #efece4;
   --map-tiles: grayscale(1) contrast(0.92) brightness(1.04);
 }
 
 .dark {
-  --background: #0f0f0e;
-  --foreground: #f2f0ea;
-  --card: #181816;
-  --muted: #22211e;
-  --muted-foreground: #a3a097;
-  --secondary: #262522;
-  --secondary-hover: #32302c;
-  --primary: #f2f0ea;
-  --primary-foreground: #141413;
-  --accent: #9a86ff;
+  --background: #0b101c;
+  --foreground: #edf1fa;
+  --card: #121929;
+  --muted: #1a2336;
+  --muted-foreground: #9aa6c0;
+  --secondary: #1c263b;
+  --secondary-hover: #26324c;
+  --primary: #8fabff;
+  --primary-foreground: #0b101c;
+  --accent: #8fabff;
   --destructive: #fb7185;
   --warning: #facc15;
-  --border: #2c2b27;
-  --border-strong: #3d3b36;
-  --shadow: rgb(0 0 0 / 0.4);
+  --border: #222d45;
+  --border-strong: #334061;
+  --shadow: rgb(0 0 0 / 0.3);
+  --shadow-lift: rgb(0 0 0 / 0.5);
 
   --level-low: #4ade80;
   --level-normal: #facc15;
   --level-high: #fb923c;
   --level-heavy: #fb7185;
 
-  --glow-strength: 30%;
-  --glow-base: #0f0f0e;
-  --glow-floor: #151513;
   --map-tiles: grayscale(1) invert(1) brightness(0.82) contrast(0.92);
 }
 
 @theme inline {
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
+  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -111,6 +107,11 @@
   html {
     color-scheme: light;
   }
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
   html.dark {
     color-scheme: dark;
   }
@@ -132,41 +133,54 @@
     border-radius: var(--radius-xl);
     box-shadow: 0 1px 2px var(--shadow);
   }
+  /* The one card that floats: the live summary beside the headline. */
+  .panel-lift {
+    box-shadow: 0 24px 48px -24px var(--shadow-lift), 0 1px 2px var(--shadow);
+  }
   .readout {
-    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+  }
+  /* Large headlines and large figures. */
+  .display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    line-height: 1.02;
+  }
+  .figure {
+    font-family: var(--font-display);
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
+    line-height: 1;
   }
-  .display {
-    font-family: var(--font-serif);
-    font-weight: 400;
-    letter-spacing: -0.035em;
-    line-height: 0.98;
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 20px;
+    border: 1px solid transparent;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
   }
-  /* Green, yellow and red signal lights glowing behind the live "product frame". */
-  .glow-stage {
-    background:
-      radial-gradient(45% 55% at 12% 95%, color-mix(in srgb, var(--level-low) var(--glow-strength), transparent), transparent 70%),
-      radial-gradient(45% 55% at 50% 105%, color-mix(in srgb, var(--level-normal) var(--glow-strength), transparent), transparent 70%),
-      radial-gradient(45% 55% at 88% 95%, color-mix(in srgb, var(--level-heavy) var(--glow-strength), transparent), transparent 70%),
-      linear-gradient(180deg, var(--glow-base) 0%, var(--glow-floor) 100%);
+  .btn-primary {
+    background: var(--primary);
+    color: var(--primary-foreground);
   }
-  /* Faint, blurred signal lights behind the hero headline, like lights at a junction. */
-  .hero-lights {
-    background:
-      radial-gradient(28% 38% at 18% 30%, color-mix(in srgb, var(--level-heavy) 12%, transparent), transparent 70%),
-      radial-gradient(28% 38% at 50% 12%, color-mix(in srgb, var(--level-normal) 10%, transparent), transparent 70%),
-      radial-gradient(28% 38% at 82% 30%, color-mix(in srgb, var(--level-low) 12%, transparent), transparent 70%);
+  .btn-primary:hover {
+    background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
   }
-  /* Thin red | yellow | green stripe across the very top of every page. */
-  .signal-stripe {
-    height: 3px;
-    background: linear-gradient(
-      90deg,
-      var(--level-heavy) 0 33.33%,
-      var(--level-normal) 33.33% 66.66%,
-      var(--level-low) 66.66% 100%
-    );
+  .btn-secondary {
+    background: var(--card);
+    border-color: var(--border-strong);
+    color: var(--foreground);
+  }
+  .btn-secondary:hover {
+    background: var(--secondary);
   }
 }
 

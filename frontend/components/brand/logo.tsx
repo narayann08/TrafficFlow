@@ -1,6 +1,6 @@
 /**
  * logo.tsx: the TrafficFlow mark: a small traffic light (red, yellow, green
- * lamps, the same colours as the congestion levels) next to the serif wordmark.
+ * lamps, the same colours as the congestion levels) next to the wordmark.
  * The housing stays dark in both themes, like a real signal head.
  */
 
@@ -28,7 +28,7 @@ export function Logo({ className }: { className?: string }) {
   return (
     <span className={cn("flex items-center gap-2", className)}>
       <LogoMark />
-      <span className="font-serif text-[22px] leading-none tracking-[-0.03em]">TrafficFlow</span>
+      <span className="font-display text-[21px] font-bold leading-none tracking-[-0.02em]">TrafficFlow</span>
     </span>
   )
 }

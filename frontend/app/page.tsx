@@ -1,18 +1,19 @@
 "use client"
 
 /**
- * page.tsx (/): the Live page. A serif headline about the city, then a framed
- * "live board" on a soft glow: the map beside the ranked junction list, with
- * city tiles underneath. All data comes from GET /api/traffic/live via useLive().
+ * page.tsx (/): the Live page. A headline beside the live city summary, then the
+ * framed map with the ranked junction list, what the data can be trusted for,
+ * and a closing block. All data comes from GET /api/traffic/live via useLive().
  */
 
 import { useState } from "react"
+import { ClosingSection } from "@/components/home/closing-section"
+import { TrustSection } from "@/components/home/trust-section"
 import { PageContainer } from "@/components/layout/page-container"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
-import { CitySummary } from "@/components/traffic/city-summary"
 import { HotspotList } from "@/components/traffic/hotspot-list"
 import { LiveHero } from "@/components/traffic/live-hero"
 import { useLive } from "@/hooks/use-api"
@@ -21,25 +22,23 @@ import type { LiveResponse } from "@/lib/types"
 function LiveBoard({ live }: { live: LiveResponse }) {
   const [focusedId, setFocusedId] = useState<string | null>(null)
   return (
-    <div className="glow-stage px-3 pb-10 pt-3 sm:px-6 sm:pb-16 lg:px-10">
-      <div className="mx-auto max-w-[1280px] space-y-3">
-        <section id="live-map" className="panel scroll-mt-28 overflow-hidden shadow-[0_30px_80px_-30px_rgb(60_40_160_/_0.45)]">
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-            <h2 className="font-medium">Live map</h2>
-            <span className="text-xs text-muted-foreground">Hover a junction to find it on the map</span>
+    <section id="live-map" className="mx-auto max-w-7xl scroll-mt-28 px-4 pb-16 sm:px-6 md:scroll-mt-20 lg:pb-24">
+      <h2 className="display text-4xl sm:text-5xl">Every junction, on one screen</h2>
+      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
+        The list is ordered slowest first. Point at a row to find it on the map, or open it to see its day and its
+        typical week.
+      </p>
+      <div className="mt-8 rounded-[28px] border border-border bg-secondary p-2 sm:p-3">
+        <div className="panel grid overflow-hidden lg:h-[600px] lg:grid-cols-[minmax(0,1fr)_400px]">
+          <div className="h-[340px] lg:h-full">
+            <TrafficMap hotspots={live.hotspots} focusedId={focusedId} onFocusChange={setFocusedId} />
           </div>
-          <div className="grid lg:h-[580px] lg:grid-cols-[minmax(0,1fr)_400px]">
-            <div className="h-[340px] lg:h-full">
-              <TrafficMap hotspots={live.hotspots} focusedId={focusedId} onFocusChange={setFocusedId} />
-            </div>
-            <div className="border-t border-border lg:min-h-0 lg:border-l lg:border-t-0 lg:[&>section]:h-full">
-              <HotspotList hotspots={live.hotspots} focusedId={focusedId} onFocusChange={setFocusedId} />
-            </div>
+          <div className="border-t border-border lg:min-h-0 lg:border-l lg:border-t-0 lg:[&>section]:h-full">
+            <HotspotList hotspots={live.hotspots} focusedId={focusedId} onFocusChange={setFocusedId} />
           </div>
-        </section>
-        <CitySummary live={live} />
+        </div>
       </div>
-    </div>
+    </section>
   )
 }
 
@@ -73,6 +72,8 @@ export default function LivePage() {
     <>
       <LiveHero live={data} />
       <LiveBoard live={data} />
+      <TrustSection />
+      <ClosingSection />
     </>
   )
 }
