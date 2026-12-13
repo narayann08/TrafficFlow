@@ -34,7 +34,7 @@ export function HotspotLiveCard({ latest }: { latest: LatestReading | null }) {
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-medium">Right now</h2>
+        <h2 className="font-semibold">Right now</h2>
         <LevelBadge level={latest.level} />
       </div>
       <SpeedGauge speedKmph={latest.current_speed_kmph} ratio={latest.congestion_ratio} level={latest.level} />

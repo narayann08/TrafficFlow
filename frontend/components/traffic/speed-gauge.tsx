@@ -25,7 +25,7 @@ function pointOnDial(position: number, radius: number): [number, number] {
 }
 
 export function SpeedGauge({ speedKmph, ratio, level }: { speedKmph: number; ratio: number; level: Level }) {
-  const { color } = LEVELS[level]
+  const { color, fill } = LEVELS[level]
   const shownRatio = useCountUp(Math.min(1, Math.max(0, ratio)) * 1000) / 1000
   const shownSpeed = useCountUp(speedKmph)
   const thresholds = LEVEL_ORDER.map((name) => LEVELS[name].minRatio).filter((minRatio) => minRatio > 0)
@@ -39,7 +39,7 @@ export function SpeedGauge({ speedKmph, ratio, level }: { speedKmph: number; rat
             cx={CENTRE}
             cy={CENTRE}
             r={RADIUS}
-            stroke={color}
+            stroke={fill}
             strokeDasharray={`${ARC_LENGTH * shownRatio} ${CIRCUMFERENCE}`}
           />
         </g>

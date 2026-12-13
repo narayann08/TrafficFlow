@@ -37,7 +37,7 @@ function HeatmapCell({ day, hour, cell }: { day: number; hour: number; cell?: Pa
     <div
       className="h-5 rounded-[3px] sm:h-6"
       style={{
-        backgroundColor: LEVELS[cell.level].color,
+        backgroundColor: LEVELS[cell.level].fill,
         opacity: cellOpacity(cell),
       }}
       title={text}
@@ -72,7 +72,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground" aria-label="Legend">
         {LEVEL_ORDER.map((level) => (
           <li key={level} className="flex items-center gap-1.5">
-            <span className="size-3 rounded-[2px]" style={{ backgroundColor: LEVELS[level].color }} aria-hidden />
+            <span className="size-3 rounded-[2px]" style={{ backgroundColor: LEVELS[level].fill }} aria-hidden />
             {LEVELS[level].label}
           </li>
         ))}

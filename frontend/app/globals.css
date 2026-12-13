@@ -36,6 +36,12 @@
   --level-normal: #a16207;
   --level-high: #c2410c;
   --level-heavy: #be123c;
+  /* The same levels as lamps: for bars, dots, lines and markers, never text. */
+  --lamp-low: #22a355;
+  --lamp-normal: #f2b705;
+  --lamp-high: #f97316;
+  --lamp-heavy: #e11d48;
+  --sign: #1f4ac9;
 
   --map-tiles: grayscale(1) contrast(0.92) brightness(1.04);
 }
@@ -62,13 +68,18 @@
   --level-normal: #facc15;
   --level-high: #fb923c;
   --level-heavy: #fb7185;
+  --lamp-low: #4ade80;
+  --lamp-normal: #facc15;
+  --lamp-high: #fb923c;
+  --lamp-heavy: #fb7185;
+  --sign: #1c3fa6;
 
   --map-tiles: grayscale(1) invert(1) brightness(0.82) contrast(0.92);
 }
 
 @theme inline {
   --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-bricolage), var(--font-instrument), ui-sans-serif, sans-serif;
+  --font-display: var(--font-overpass), var(--font-instrument), ui-sans-serif, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
@@ -89,6 +100,7 @@
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--primary-foreground);
   --color-warning: var(--warning);
+  --color-sign: var(--sign);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
   --color-input: var(--border);
@@ -160,12 +172,17 @@
     justify-content: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 20px;
+    padding: 0 16px;
     border: 1px solid transparent;
     border-radius: var(--radius-md);
     font-size: 15px;
     font-weight: 600;
     transition: background-color 150ms ease, border-color 150ms ease;
+  }
+  @media (min-width: 640px) {
+    .btn {
+      padding: 0 20px;
+    }
   }
   .btn-primary {
     background: var(--primary);

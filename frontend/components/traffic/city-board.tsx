@@ -64,13 +64,14 @@ function SlowestTrend({ hotspot }: { hotspot: LiveHotspot }) {
   const { data } = useHistory(hotspot.id, TREND_HOURS)
   return (
     <div className="space-y-2">
-      <p className="text-sm font-semibold">
-        {hotspot.name}, last {TREND_HOURS} hours
-      </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+        <h3 className="text-sm font-semibold">{hotspot.name}, last {TREND_HOURS} hours</h3>
+        <p className="text-xs text-muted-foreground">% of free-flow speed</p>
+      </div>
       {data && data.points.length > 1 ? (
         <TrendChart points={data.points} />
       ) : (
-        <div className="grid h-28 place-items-center rounded-[10px] bg-muted text-xs text-muted-foreground">
+        <div className="grid h-37 place-items-center rounded-[10px] bg-muted text-xs text-muted-foreground">
           {data ? "Not enough readings yet" : "Loading readings…"}
         </div>
       )}

@@ -48,7 +48,7 @@ export function HistoryPanel({ id }: { id: string }) {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="font-medium">Congestion over time</h2>
+        <h2 className="font-semibold">Congestion over time</h2>
         <div className="flex rounded-[10px] bg-muted p-1" role="group" aria-label="Time range">
           {RANGES.map((range) => (
             <button

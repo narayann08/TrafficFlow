@@ -1,0 +1,62 @@
+/**
+ * signal-line.tsx: the parts both line charts share, so the line itself is the
+ * traffic light: it is green, yellow, orange or red depending on its height
+ * (current ÷ free-flow speed). Thresholds and colours come from lib/levels.ts.
+ */
+
+import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
+import type { HistoryPoint } from "@/lib/types"
+
+const SLOT_MS = 30 * 60_000 // collection interval (COLLECT_INTERVAL_MIN = 30)
+const GAP_AFTER_MS = SLOT_MS * 1.5 // a longer jump between points means slots are missing
+
+export interface ChartPoint {
+  time: number // ms since epoch (UTC)
+  ratio: number | null // null = deliberate gap in the line
+  isAlone?: boolean // no neighbour on either side, so no line reaches it: draw a dot
+  point?: HistoryPoint
+}
+
+/** Turn API points into chart points, adding a null wherever slots are missing. */
+export function toChartPoints(points: HistoryPoint[]): ChartPoint[] {
+  const times = points.map((point) => Date.parse(point.slot_time))
+  const isGapBefore = (index: number) => index > 0 && times[index] - times[index - 1] > GAP_AFTER_MS
+  const chartPoints: ChartPoint[] = []
+  points.forEach((point, index) => {
+    if (isGapBefore(index)) chartPoints.push({ time: times[index] - 1, ratio: null })
+    const startsRun = index === 0 || isGapBefore(index)
+    const endsRun = index === points.length - 1 || isGapBefore(index + 1)
+    chartPoints.push({ time: times[index], ratio: point.congestion_ratio, isAlone: startsRun && endsRun, point })
+  })
+  return chartPoints
+}
+
+/** Position of a ratio in the plot, as an SVG gradient offset (0 = top, 1 = bottom). */
+function offsetOf(ratio: number, minRatio: number): number {
+  return Math.min(1, Math.max(0, (1 - ratio) / (1 - minRatio)))
+}
+
+/**
+ * Vertical gradient with hard steps at the level thresholds. `top` and `bottom`
+ * are the plot's edges in pixels. Called as a function (not <SignalGradient />)
+ * because Recharts only renders plain SVG elements among its children.
+ */
+export function signalGradient(id: string, top: number, bottom: number, minRatio = 0) {
+  return (
+    <defs>
+      <linearGradient id={id} gradientUnits="userSpaceOnUse" x1={0} x2={0} y1={top} y2={bottom}>
+        {LEVEL_ORDER.flatMap((level) => [
+          <stop key={`${level}-from`} offset={offsetOf(levelMaxRatio(level), minRatio)} stopColor={LEVELS[level].fill} />,
+          <stop key={`${level}-to`} offset={offsetOf(LEVELS[level].minRatio, minRatio)} stopColor={LEVELS[level].fill} />,
+        ])}
+      </linearGradient>
+    </defs>
+  )
+}
+
+/** Recharts `dot` renderer: only readings with no neighbours get a dot. */
+export function aloneDot(props: { cx?: number; cy?: number; index?: number; payload?: ChartPoint }) {
+  const { cx, cy, index, payload } = props
+  if (!payload?.isAlone || !payload.point || cx == null || cy == null) return <g key={index} />
+  return <circle key={index} cx={cx} cy={cy} r={3.5} fill={LEVELS[payload.point.level].fill} />
+}

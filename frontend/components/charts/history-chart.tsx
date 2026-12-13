@@ -1,43 +1,24 @@
 "use client"
 
 /**
- * history-chart.tsx: area chart of the congestion ratio over time
- * (0-100 % of free-flow speed) with a dashed line where each level starts.
+ * history-chart.tsx: the congestion ratio over time (0-100 % of free-flow speed)
+ * as a line in the colour of the level it is in; grid lines mark where levels start.
  * Missing collection slots are drawn as gaps, never filled in.
  */
 
-import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { useState } from "react"
+import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { aloneDot, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
 import { LevelBadge } from "@/components/traffic/level-badge"
 import { formatIstDay, formatIstTime, formatPercent, formatSpeed } from "@/lib/format"
-import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
 
-const SLOT_MS = 30 * 60_000 // collection interval (COLLECT_INTERVAL_MIN = 30)
-const GAP_AFTER_MS = SLOT_MS * 1.5 // a longer jump between points means slots are missing
 const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
-const LINE_COLOR = "var(--accent)"
+const TOP_PX = 8
+const AXIS_PX = 30 // height of the time axis under the plot
+const START_HEIGHT_PX = 420
 const AXIS_GREY = "var(--muted-foreground)"
 const GRID_LINE = "var(--border)"
-
-interface ChartPoint {
-  time: number // ms since epoch (UTC)
-  ratio: number | null // null = deliberate gap in the line
-  point?: HistoryPoint
-}
-
-/** Turn API points into chart points, adding a null wherever slots are missing. */
-export function toChartPoints(points: HistoryPoint[]): ChartPoint[] {
-  const chartPoints: ChartPoint[] = []
-  points.forEach((point, index) => {
-    const time = Date.parse(point.slot_time)
-    const previous = points[index - 1]
-    if (previous && time - Date.parse(previous.slot_time) > GAP_AFTER_MS) {
-      chartPoints.push({ time: time - 1, ratio: null })
-    }
-    chartPoints.push({ time, ratio: point.congestion_ratio, point })
-  })
-  return chartPoints
-}
 
 function PointTooltip({ active, payload }: { active?: boolean; payload?: { payload?: ChartPoint }[] }) {
   const point = payload?.[0]?.payload?.point
@@ -58,6 +39,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 }
 
 export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours: number }) {
+  const [height, setHeight] = useState(START_HEIGHT_PX) // the gradient needs the plot height in pixels
   const formatTick = (time: number) => {
     const iso = new Date(time).toISOString()
     return hours <= 24 ? formatIstTime(iso) : formatIstDay(iso)
@@ -66,28 +48,24 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
 
   return (
     <div className="h-64 w-full lg:h-[420px]">
-      <ResponsiveContainer width="100%" height="100%">
-        <AreaChart data={toChartPoints(points)} margin={{ top: 8, right: 8, bottom: 0, left: -12 }}>
-          {/* Where each level starts, as a dashed line in that level's colour. */}
-          {LEVEL_ORDER.filter((level) => LEVELS[level].minRatio > 0).map((level) => (
-            <ReferenceLine key={level} y={LEVELS[level].minRatio} stroke={LEVELS[level].color} strokeOpacity={0.45} strokeDasharray="4 4" />
-          ))}
+      <ResponsiveContainer width="100%" height="100%" onResize={(_, newHeight) => setHeight(newHeight)}>
+        <LineChart data={toChartPoints(points)} margin={{ top: TOP_PX, right: 8, bottom: 0, left: -12 }}>
+          {signalGradient("history-signal", TOP_PX, height - AXIS_PX)}
           <CartesianGrid stroke={GRID_LINE} vertical={false} />
-          <XAxis dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={formatTick} minTickGap={28} {...axisProps} />
+          <XAxis height={AXIS_PX} dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} tickFormatter={formatTick} minTickGap={28} {...axisProps} />
           <YAxis domain={[0, 1]} ticks={Y_TICKS} tickFormatter={formatPercent} {...axisProps} />
           <Tooltip content={<PointTooltip />} cursor={{ stroke: "var(--border-strong)" }} />
-          <Area
+          <Line
             type="monotone"
             dataKey="ratio"
-            stroke={LINE_COLOR}
-            strokeWidth={2}
-            fill={LINE_COLOR}
-            fillOpacity={0.08}
-            dot={points.length < 3 ? { r: 4, fill: LINE_COLOR, stroke: "none" } : false}
-            activeDot={{ r: 5, fill: LINE_COLOR, stroke: "var(--card)", strokeWidth: 2 }}
+            stroke="url(#history-signal)"
+            strokeWidth={2.5}
+            strokeLinecap="round"
+            dot={aloneDot}
+            activeDot={{ r: 5, fill: "var(--foreground)", stroke: "var(--card)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
-        </AreaChart>
+        </LineChart>
       </ResponsiveContainer>
     </div>
   )

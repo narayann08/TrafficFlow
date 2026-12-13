@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * updated-ago.tsx: "updated 7 min ago", in amber when the reading is stale.
+ * updated-ago.tsx: "Updated 7 min ago", in amber when the reading is stale.
  * Client-only text (it depends on the clock), so it never causes hydration mismatches.
  */
 
@@ -13,7 +13,7 @@ export function UpdatedAgo({ isoUtc, isStale, className }: { isoUtc: string; isS
   const now = useNow()
   return (
     <span className={cn(isStale ? "font-medium text-warning" : "text-muted-foreground", className)}>
-      updated {formatAgo(minutesAgo(isoUtc, now))}
+      Updated {formatAgo(minutesAgo(isoUtc, now))}
       {isStale && ", data delayed"}
     </span>
   )

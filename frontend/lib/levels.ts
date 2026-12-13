@@ -16,7 +16,8 @@ export interface LevelInfo {
   label: string
   description: string
   cityPhrase: string // finishes "Ahmedabad is ..."
-  color: string // a CSS colour such as "var(--level-low)", usable in style props and SVG
+  color: string // for text: a CSS colour such as "var(--level-low)", usable in style props and SVG
+  fill: string // for bars, dots, lines and markers: the brighter lamp colour
   pulse: boolean // slow and jammed junctions pulse on the map to draw the eye
   minRatio: number // the level applies from this ratio up to the next level's minRatio
 }
@@ -24,19 +25,19 @@ export interface LevelInfo {
 export const LEVELS: Record<Level, LevelInfo> = {
   low: {
     label: "Low", description: "Free flowing", cityPhrase: "moving freely",
-    color: "var(--level-low)", pulse: false, minRatio: 0.8,
+    color: "var(--level-low)", fill: "var(--lamp-low)", pulse: false, minRatio: 0.8,
   },
   normal: {
     label: "Normal", description: "Moderate", cityPhrase: "busy but moving",
-    color: "var(--level-normal)", pulse: false, minRatio: 0.6,
+    color: "var(--level-normal)", fill: "var(--lamp-normal)", pulse: false, minRatio: 0.6,
   },
   high: {
     label: "High", description: "Slow", cityPhrase: "running slow",
-    color: "var(--level-high)", pulse: true, minRatio: 0.4,
+    color: "var(--level-high)", fill: "var(--lamp-high)", pulse: true, minRatio: 0.4,
   },
   heavy: {
     label: "Heavy", description: "Jammed", cityPhrase: "jammed",
-    color: "var(--level-heavy)", pulse: true, minRatio: 0,
+    color: "var(--level-heavy)", fill: "var(--lamp-heavy)", pulse: true, minRatio: 0,
   },
 }
 

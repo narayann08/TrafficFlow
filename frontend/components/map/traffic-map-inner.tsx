@@ -26,12 +26,12 @@ export interface TrafficMapProps {
 
 /** A CSS-only marker (no image files, which break in bundlers). */
 function markerIcon(hotspot: LiveHotspot, isFocused: boolean): L.DivIcon {
-  const { color, pulse } = LEVELS[hotspot.level]
+  const { fill, pulse } = LEVELS[hotspot.level]
   const shouldPulse = pulse && !hotspot.is_stale
   return L.divIcon({
     className: "",
     iconSize: [MARKER_SIZE_PX, MARKER_SIZE_PX],
-    html: `<span class="tf-marker" style="--c:${color}" data-pulse="${shouldPulse}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"></span>`,
+    html: `<span class="tf-marker" style="--c:${fill}" data-pulse="${shouldPulse}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"></span>`,
   })
 }
 

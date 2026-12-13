@@ -8,7 +8,7 @@ import { LEVELS, type Level } from "@/lib/levels"
 import { cn } from "@/lib/utils"
 
 export function SpeedBar({ ratio, level, className }: { ratio: number; level: Level; className?: string }) {
-  const { color } = LEVELS[level]
+  const { fill } = LEVELS[level]
   return (
     <div
       className={cn("h-1.5 w-full overflow-hidden rounded-full bg-muted", className)}
@@ -17,7 +17,7 @@ export function SpeedBar({ ratio, level, className }: { ratio: number; level: Le
     >
       <div
         className="animate-bar-grow h-full rounded-full"
-        style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, backgroundColor: color }}
+        style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, backgroundColor: fill }}
       />
     </div>
   )
