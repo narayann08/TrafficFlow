@@ -11,12 +11,14 @@ Why it exists:   a tiny entry point whose exit code tells GitHub if the run work
 import argparse
 import logging
 import sys
+from datetime import datetime
 
 from pymongo.errors import PyMongoError
 
 from app.config import settings
 from app.db import create_indexes
 from app.services.collector import run_collection
+from app.services.tile_collector import run_tile_collection
 
 logger = logging.getLogger(__name__)
 
@@ -41,6 +43,20 @@ def format_summary(summary: dict) -> str:
     )
 
 
+def run_tile_trial(slot_time: datetime) -> None:
+    """Run the tile trial. It may never break the normal collection, so errors only log."""
+    try:
+        tiles = run_tile_collection(slot_time)
+    except Exception as error:  # noqa: BLE001 - a trial must not turn the run red
+        # Only the type: the full message may contain the cluster address.
+        logger.error("Tile trial failed (%s)", type(error).__name__)
+        return
+    print(
+        f"Tile trial: {tiles['junctions_ok']}/{tiles['junctions_total']} junctions, "
+        f"{tiles['tiles_fetched']} tiles, {len(tiles['errors'])} errors"
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Run one traffic data collection.")
     parser.add_argument(
@@ -61,6 +77,7 @@ def main() -> int:
         return 1
 
     print(format_summary(summary))
+    run_tile_trial(summary["slot_time"])
     if summary["hotspots_ok"] == 0:
         logger.error("Every hotspot failed; see collection_runs.errors")
         return 1
