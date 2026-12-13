@@ -43,7 +43,7 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
   const [hasRoads, setHasRoads] = useState(false)
   return (
     <>
-      <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom={false} className="h-full w-full">
+      <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom className="h-full w-full">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           className="tf-paper-tiles"
