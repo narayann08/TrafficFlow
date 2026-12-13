@@ -43,6 +43,19 @@ def test_live_city_average_ignores_stale_hotspots(
     assert body["city"]["hotspots_reporting"] == 1
 
 
+def test_live_shows_only_the_newest_reading_of_each_junction(
+    client: TestClient, add_reading: AddReading
+) -> None:
+    earlier = current_slot() - timedelta(minutes=30)
+    add_reading("paldi-cross-roads", ratio=0.9)
+    add_reading("paldi-cross-roads", slot_time=earlier, ratio=0.2)
+    add_reading("iskcon-cross-roads", slot_time=earlier, ratio=0.3)
+    add_reading("iskcon-cross-roads", ratio=0.7)
+    hotspots = client.get("/api/traffic/live").json()["hotspots"]
+    ratios = {h["id"]: h["congestion_ratio"] for h in hotspots}
+    assert ratios == {"paldi-cross-roads": 0.9, "iskcon-cross-roads": 0.7}
+
+
 def test_live_without_any_data(client: TestClient) -> None:
     body = client.get("/api/traffic/live").json()
     assert body["hotspots"] == []

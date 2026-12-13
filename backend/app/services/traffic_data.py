@@ -58,6 +58,20 @@ def get_latest_reading(hotspot_id: str) -> dict | None:
     return reading_to_latest(reading) if reading else None
 
 
+def get_latest_readings(hotspot_ids: list[str]) -> dict[str, dict]:
+    """The newest reading of each hotspot by id, in ONE database trip (Atlas is ~50 ms away)."""
+    rows = get_db()["readings"].aggregate(
+        [
+            {"$match": {"hotspot_id": {"$in": hotspot_ids}}},
+            # same order as the (hotspot_id, slot_time) index read backwards, so
+            # MongoDB jumps to each newest reading instead of scanning them all
+            {"$sort": {"hotspot_id": -1, "slot_time": -1}},
+            {"$group": {"_id": "$hotspot_id", "reading": {"$first": "$$ROOT"}}},
+        ]
+    )
+    return {row["_id"]: reading_to_latest(row["reading"]) for row in rows}
+
+
 def get_latest_weather() -> dict | None:
     """The newest weather document, trimmed to what the website shows."""
     return get_db()["weather"].find_one(
@@ -81,9 +95,11 @@ def build_city_summary(live_hotspots: list[dict]) -> dict:
 
 def get_live_overview() -> dict:
     """Latest status of every active hotspot (worst first), city summary and weather."""
+    hotspots = load_hotspots(active_only=True)
+    latest_by_id = get_latest_readings([hotspot["id"] for hotspot in hotspots])
     live_hotspots = []
-    for hotspot in load_hotspots(active_only=True):
-        latest = get_latest_reading(hotspot["id"])
+    for hotspot in hotspots:
+        latest = latest_by_id.get(hotspot["id"])
         if latest is None:
             continue  # no data yet: nothing to show for this junction
         info = {key: hotspot[key] for key in ("id", "name", "area", "lat", "lon")}
