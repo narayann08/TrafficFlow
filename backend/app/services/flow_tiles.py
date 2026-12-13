@@ -1,0 +1,166 @@
+"""
+flow_tiles.py: measures traffic on the roads right around a junction, using
+TomTom's traffic map tiles (one tile covers many junctions at once).
+
+Who calls this:  services/tile_collector.py
+Why it exists:   the per-point API (tomtom.py) averages a road that can be 17 km
+                 long, which hides jams at the junction itself. Tiles split roads into
+                 pieces, so we keep only the metres inside a small circle.
+"""
+
+import logging
+import math
+from itertools import pairwise
+
+import mapbox_vector_tile
+import requests
+
+from app.config import settings
+from app.services.tomtom import TomTomError
+
+logger = logging.getLogger(__name__)
+
+TILE_URL = "https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf"
+ZOOM = 12  # 12 tiles cover the city; closer zooms gave the same scores
+ATTEMPTS = 2
+REQUEST_TIMEOUT_S = 8
+EARTH_CIRCUMFERENCE_M = 40_075_016.7
+RADIUS_M = 250  # roads further than this from the junction do not count
+STEP_M = 5  # roads are measured in steps of about this length
+SLOWEST_SHARE = 0.25  # the score is the average of the slowest quarter of the road
+MAIN_ROADS = {
+    "Motorway",
+    "International road",
+    "Major road",
+    "Secondary road",
+    "Connecting road",
+    "Major local road",
+}
+
+Tile = tuple[int, int]  # (x, y) at ZOOM
+Point = tuple[float, float]
+
+
+def tile_position(lat: float, lon: float) -> Point:
+    """Where a place is on the tile grid: 2874.25 = a quarter into tile 2874."""
+    lat_rad = math.radians(lat)
+    x = (lon + 180) / 360 * 2**ZOOM
+    y = (1 - math.asinh(math.tan(lat_rad)) / math.pi) / 2 * 2**ZOOM
+    return x, y
+
+
+def tile_width_m(lat: float) -> float:
+    """Width of one tile in metres (tiles shrink away from the equator)."""
+    return EARTH_CIRCUMFERENCE_M * math.cos(math.radians(lat)) / 2**ZOOM
+
+
+def tiles_around(lat: float, lon: float) -> set[Tile]:
+    """The tiles touched by the junction's circle (more than one near a tile edge)."""
+    x, y = tile_position(lat, lon)
+    radius = RADIUS_M / tile_width_m(lat)
+    return {
+        (tile_x, tile_y)
+        for tile_x in range(int(x - radius), int(x + radius) + 1)
+        for tile_y in range(int(y - radius), int(y + radius) + 1)
+    }
+
+
+def fetch_tile(tile: Tile) -> list[dict]:
+    """Download one tile and return its road lines. Raises TomTomError (never with our key)."""
+    url = TILE_URL.format(z=ZOOM, x=tile[0], y=tile[1])
+    problem = ""
+    for _ in range(ATTEMPTS):
+        try:
+            response = requests.get(
+                url, params={"key": settings.tomtom_api_key}, timeout=REQUEST_TIMEOUT_S
+            )
+        except requests.RequestException as error:
+            problem = type(error).__name__
+            continue
+        if response.status_code == 200:
+            return parse_tile(response.content)
+        # Don't use raise_for_status(): its message contains the URL WITH our key.
+        problem = f"HTTP {response.status_code}"
+    raise TomTomError(f"Tile {tile[0]}/{tile[1]} failed: {problem}")
+
+
+def parse_tile(content: bytes) -> list[dict]:
+    """Decode a tile into main-road lines, with points as 0..1 positions in the tile."""
+    lines = []
+    layers = mapbox_vector_tile.decode(content, default_options={"y_coord_down": True})
+    for layer in layers.values():
+        extent = layer["extent"]
+        for feature in layer["features"]:
+            properties = feature["properties"]
+            if properties.get("road_type") not in MAIN_ROADS:
+                continue
+            geometry = feature["geometry"]
+            parts = geometry["coordinates"]
+            if geometry["type"] == "LineString":
+                parts = [parts]
+            lines.append(
+                {
+                    "road_type": properties["road_type"],
+                    "ratio": round(properties["traffic_level"], 2),
+                    "closed": bool(properties.get("road_closure")),
+                    "parts": [
+                        [(px / extent, py / extent) for px, py in part]
+                        for part in parts
+                    ],
+                }
+            )
+    return lines
+
+
+def metres_inside(start: Point, end: Point, centre: Point, width_m: float) -> float:
+    """How many metres of a straight line are in this tile AND in the junction's circle."""
+    length_m = math.dist(start, end) * width_m
+    steps = max(1, math.ceil(length_m / STEP_M))
+    inside = 0
+    for step in range(steps):
+        share = (step + 0.5) / steps
+        x = start[0] + (end[0] - start[0]) * share
+        y = start[1] + (end[1] - start[1]) * share
+        # Tiles repeat a little of their neighbours' roads: skip it, or it counts twice.
+        in_tile = 0 <= x < 1 and 0 <= y < 1
+        if in_tile and math.dist((x, y), centre) * width_m <= RADIUS_M:
+            inside += 1
+    return length_m * inside / steps
+
+
+def roads_near(lat: float, lon: float, tiles: dict[Tile, list[dict]]) -> list[dict]:
+    """Main-road metres inside the circle, summed per road type and speed ratio."""
+    x, y = tile_position(lat, lon)
+    width_m = tile_width_m(lat)
+    totals: dict[tuple, float] = {}
+    for tile in tiles_around(lat, lon):
+        centre = (x - tile[0], y - tile[1])
+        for line in tiles[tile]:
+            metres = sum(
+                metres_inside(start, end, centre, width_m)
+                for part in line["parts"]
+                for start, end in pairwise(part)
+            )
+            if metres > 0:
+                key = (line["road_type"], line["ratio"], line["closed"])
+                totals[key] = totals.get(key, 0) + metres
+    return [
+        {"road_type": road_type, "ratio": ratio, "closed": closed, "metres": round(m)}
+        for (road_type, ratio, closed), m in sorted(totals.items())
+        if round(m) > 0
+    ]
+
+
+def slowest_average(roads: list[dict], share: float = SLOWEST_SHARE) -> float | None:
+    """Average ratio of the slowest `share` of the open road. share=1 averages all of it."""
+    open_roads = sorted((r for r in roads if not r["closed"]), key=lambda r: r["ratio"])
+    wanted_m = sum(road["metres"] for road in open_roads) * share
+    if wanted_m <= 0:
+        return None
+    left_m = wanted_m
+    total = 0.0
+    for road in open_roads:
+        used_m = min(road["metres"], left_m)
+        total += road["ratio"] * used_m
+        left_m -= used_m
+    return round(total / wanted_m, 3)
