@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * hotspot-list.tsx: junctions ranked slowest first (the API's order). Hovering
+ * hotspot-list.tsx: junctions ranked slowest first, with starred ones on top. Hovering
  * or focusing a row lights up its marker on the map; clicking opens the junction.
  */
 
@@ -10,6 +10,7 @@ import { LevelBadge } from "@/components/traffic/level-badge"
 import { SpeedBar } from "@/components/traffic/speed-bar"
 import { StarButton } from "@/components/traffic/star-button"
 import { UpdatedAgo } from "@/components/traffic/updated-ago"
+import { useStarred } from "@/hooks/use-starred"
 import { formatDelay, formatNumber } from "@/lib/format"
 import type { LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -69,14 +70,17 @@ export function HotspotList({
   onFocusChange,
 }: {
   hotspots: LiveHotspot[]
-  matches: LiveHotspot[] // the rows to show; ranks still count every junction
+  matches: LiveHotspot[] // the rows in display order; ranks still count every junction
   focusedId: string | null
   onFocusChange: (id: string | null) => void
 }) {
+  const { starredIds } = useStarred()
+  const hasStarred = matches.some((hotspot) => starredIds.includes(hotspot.id))
+  const order = hasStarred ? "Starred, then slowest" : "Slowest first"
   return (
-    <section className="flex min-h-0 flex-col" aria-label="Junctions, slowest first">
+    <section className="flex min-h-0 flex-col" aria-label={`Junctions: ${order}`}>
       <div className="flex items-baseline justify-between border-b border-border px-4 py-3">
-        <h3 className="font-semibold">Slowest first</h3>
+        <h3 className="font-semibold">{order}</h3>
         <span className="text-xs text-muted-foreground">km/h now / free flow</span>
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto">

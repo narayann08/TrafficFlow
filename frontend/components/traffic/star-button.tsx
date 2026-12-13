@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * star-button.tsx: adds a junction to "My junctions" or takes it out. Never put
+ * star-button.tsx: keeps a junction at the top of the Live page's list. Never put
  * it inside a link: place it beside one.
  */
 
@@ -18,7 +18,7 @@ export function StarButton({ id, name, className }: { id: string; name: string; 
       onClick={() => toggleStar(id)}
       aria-pressed={isStarred}
       aria-label={`Star ${name}`}
-      title={isStarred ? "Remove from My junctions" : "Add to My junctions"}
+      title={isStarred ? "Unstar this junction" : "Keep at the top of the list"}
       className={cn(
         "grid size-11 shrink-0 place-items-center rounded-[10px] transition-colors hover:text-accent",
         isStarred ? "text-accent" : "text-muted-foreground",

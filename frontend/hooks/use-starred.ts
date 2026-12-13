@@ -1,5 +1,5 @@
 /**
- * use-starred.ts: the junctions this visitor starred ("My junctions").
+ * use-starred.ts: the junctions this visitor starred.
  *
  * Saved in localStorage, so they stay on this device and need no account. Every
  * star button and list on the page reads the same value, and other open tabs follow.
