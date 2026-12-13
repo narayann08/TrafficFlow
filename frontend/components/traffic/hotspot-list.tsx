@@ -8,6 +8,7 @@
 import Link from "next/link"
 import { LevelBadge } from "@/components/traffic/level-badge"
 import { SpeedBar } from "@/components/traffic/speed-bar"
+import { StarButton } from "@/components/traffic/star-button"
 import { UpdatedAgo } from "@/components/traffic/updated-ago"
 import { formatDelay, formatNumber } from "@/lib/format"
 import type { LiveHotspot } from "@/lib/types"
@@ -22,22 +23,24 @@ interface RowProps {
 
 function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
   return (
-    <li className="border-b border-border last:border-none">
+    <li
+      className={cn(
+        "flex items-center border-b border-border pr-1 transition-colors last:border-none",
+        isFocused ? "bg-muted" : "hover:bg-muted/60",
+      )}
+    >
       <Link
         href={`/hotspots/${hotspot.id}`}
         onMouseEnter={() => onFocusChange(hotspot.id)}
         onMouseLeave={() => onFocusChange(null)}
         onFocus={() => onFocusChange(hotspot.id)}
         onBlur={() => onFocusChange(null)}
-        className={cn(
-          "grid grid-cols-[1.5rem_1fr_auto] items-center gap-x-3 px-4 py-3.5 transition-colors",
-          isFocused ? "bg-muted" : "hover:bg-muted/60",
-        )}
+        className="grid min-w-0 flex-1 grid-cols-[1.5rem_1fr_auto] items-center gap-x-3 py-3.5 pl-4 pr-1"
       >
         <span className="readout text-xs text-muted-foreground">{rank}</span>
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2">
-            <span className="truncate text-[15px] font-medium">{hotspot.name}</span>
+            <span className="min-w-0 text-[15px] leading-snug font-medium">{hotspot.name}</span>
             {hotspot.road_closure && <span className="text-xs font-semibold text-destructive">Closed</span>}
           </div>
           <SpeedBar ratio={hotspot.congestion_ratio} level={hotspot.level} />
@@ -54,6 +57,7 @@ function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
           <LevelBadge level={hotspot.level} />
         </div>
       </Link>
+      <StarButton id={hotspot.id} name={hotspot.name} />
     </li>
   )
 }

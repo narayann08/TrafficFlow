@@ -17,6 +17,7 @@ import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { HotspotLiveCard } from "@/components/traffic/hotspot-live-card"
+import { StarButton } from "@/components/traffic/star-button"
 import { useHotspot } from "@/hooks/use-api"
 import { ApiError } from "@/lib/api"
 
@@ -59,7 +60,10 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
   return (
     <PageContainer className="space-y-8">
       <div className="space-y-5 border-b border-border pb-8">
-        {backLink}
+        <div className="flex items-center justify-between gap-3">
+          {backLink}
+          <StarButton id={hotspot.id} name={hotspot.name} className="border border-border bg-card" />
+        </div>
         <h1 className="display text-[40px] text-balance sm:text-6xl">{hotspot.name}</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
           <span className="text-foreground">{hotspot.area}.</span> {hotspot.road}
