@@ -4,32 +4,32 @@
     "name": "ISKCON Cross Roads",
     "area": "SG Highway",
     "road": "Main road at ISKCON Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0267,
-    "lon": 72.5072,
+    "lat": 23.0272,
+    "lon": 72.5075,
     "active": true,
-    "verified_on": "2026-12-12",
-    "verified_frc": "FRC1"
+    "verified_on": "2026-12-13",
+    "verified_frc": "FRC2"
   },
   {
     "id": "thaltej-cross-roads",
     "name": "Thaltej Cross Roads",
     "area": "SG Highway",
     "road": "Main road at Thaltej Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0509,
-    "lon": 72.5115,
+    "lat": 23.0498,
+    "lon": 72.5173,
     "active": true,
-    "verified_on": "2026-12-12",
-    "verified_frc": "FRC3"
+    "verified_on": "2026-12-13",
+    "verified_frc": "FRC2"
   },
   {
     "id": "shivranjani-cross-roads",
     "name": "Shivranjani Cross Roads",
     "area": "132 Ft Ring Rd, Satellite",
     "road": "Main road at Shivranjani Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0237,
-    "lon": 72.5295,
+    "lat": 23.02452,
+    "lon": 72.5303,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC1"
   },
   {
@@ -37,10 +37,10 @@
     "name": "Paldi Cross Roads",
     "area": "Paldi",
     "road": "Main road at Paldi Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0139,
-    "lon": 72.563,
+    "lat": 23.0144,
+    "lon": 72.56456,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC2"
   },
   {
@@ -48,21 +48,21 @@
     "name": "Income Tax Circle",
     "area": "Ashram Road",
     "road": "Main road at Income Tax Circle (segment matched by TomTom; direction not recorded)",
-    "lat": 23.04682,
-    "lon": 72.56739,
+    "lat": 23.0403,
+    "lon": 72.5693,
     "active": true,
-    "verified_on": "2026-12-12",
-    "verified_frc": "FRC3"
+    "verified_on": "2026-12-13",
+    "verified_frc": "FRC2"
   },
   {
     "id": "nehrunagar-cross-roads",
     "name": "Nehrunagar Cross Roads",
     "area": "132 Ft Ring Rd",
     "road": "Main road at Nehrunagar Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0245,
-    "lon": 72.544,
+    "lat": 23.0223,
+    "lon": 72.54304,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC3"
   },
   {
@@ -70,10 +70,10 @@
     "name": "Kalupur Railway Station",
     "area": "Old city / Sarangpur",
     "road": "Main road at Kalupur Railway Station (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0265,
-    "lon": 72.5996,
+    "lat": 23.0282,
+    "lon": 72.6001,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC2"
   },
   {
@@ -81,10 +81,10 @@
     "name": "Geeta Mandir",
     "area": "ST bus stand area",
     "road": "Main road at Geeta Mandir (segment matched by TomTom; direction not recorded)",
-    "lat": 23.0125,
-    "lon": 72.5925,
+    "lat": 23.01422,
+    "lon": 72.5913,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC2"
   },
   {
@@ -92,10 +92,10 @@
     "name": "CTM Cross Roads",
     "area": "NH-48, Ramol",
     "road": "Main road at CTM Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 22.9969,
-    "lon": 72.6345,
+    "lat": 22.9913,
+    "lon": 72.6318,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC1"
   },
   {
@@ -103,10 +103,10 @@
     "name": "Narol Cross Roads",
     "area": "Narol-Aslali highway",
     "road": "Main road at Narol Cross Roads (segment matched by TomTom; direction not recorded)",
-    "lat": 22.97451,
-    "lon": 72.59715,
+    "lat": 22.9728,
+    "lon": 72.5884,
     "active": true,
-    "verified_on": "2026-12-12",
+    "verified_on": "2026-12-13",
     "verified_frc": "FRC1"
   }
 ]
