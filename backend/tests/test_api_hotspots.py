@@ -29,7 +29,7 @@ def test_detail_has_latest_reading(
     body = client.get(f"/api/hotspots/{HOTSPOT_ID}").json()
     assert body["hotspot"]["id"] == HOTSPOT_ID
     assert body["latest"]["congestion_ratio"] == 0.5
-    assert body["latest"]["average_ratio"] == 0.95
+    assert body["latest"]["slowest_ratio"] == 0.25
     assert body["latest"]["road_closure"] is False
     assert body["latest"]["is_stale"] is False
     assert body["latest"]["slot_time"].endswith("Z")

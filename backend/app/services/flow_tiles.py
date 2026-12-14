@@ -27,7 +27,8 @@ REQUEST_TIMEOUT_S = 8
 EARTH_CIRCUMFERENCE_M = 40_075_016.7
 RADIUS_M = 250  # roads further than this from the junction do not count
 STEP_M = 5  # roads are measured in steps of about this length
-SLOWEST_SHARE = 0.25  # the score is the average of the slowest quarter of the road
+SLOWEST_SHARE = 0.25  # slowest_average() looks at the slowest quarter of the road
+MIN_RATIO = 0.05  # a standstill counts as this, so the travel time stays finite
 MAIN_ROADS = {
     "Motorway",
     "International road",
@@ -156,6 +157,21 @@ def closure_is_nearby(lat: float, lon: float) -> bool:
     tiles = {tile: fetch_tile(tile) for tile in tiles_around(lat, lon)}
     roads = roads_near(lat, lon, tiles)
     return not roads or any(road["closed"] for road in roads)
+
+
+def travel_time_ratio(roads: list[dict]) -> float | None:
+    """Time to drive the open roads when empty / time it takes now (0.5 = twice as long).
+
+    Why not the average speed: a jam costs more time than a fast road wins back.
+    """
+    open_roads = [road for road in roads if not road["closed"]]
+    time_empty = sum(road["metres"] for road in open_roads)
+    if time_empty <= 0:
+        return None
+    time_now = sum(
+        road["metres"] / max(road["ratio"], MIN_RATIO) for road in open_roads
+    )
+    return round(min(time_empty / time_now, 1.0), 3)
 
 
 def slowest_average(roads: list[dict], share: float = SLOWEST_SHARE) -> float | None:

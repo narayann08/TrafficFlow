@@ -1,6 +1,6 @@
 """
 test_tiles.py: checks the tile method: reading a tile, measuring only the road near a
-junction, the slowest-quarter score, saving, and that a broken tile step never breaks
+junction, the scores, saving, and that a broken tile step never breaks
 the normal collection.
 
 Tiles are built in memory; no real TomTom request is made.
@@ -17,7 +17,7 @@ import requests
 from app import db
 from app.hotspots import load_hotspots
 from app.services import flow_tiles, tile_collector, tomtom, weather
-from scripts import collect_once, compare_methods
+from scripts import collect_once, compare_methods, rescore_tiles
 
 SLOT = datetime(2027, 1, 20, 12, 30, tzinfo=UTC)
 LAT, LON = 23.0272, 72.5300  # far from a tile edge, so one tile holds the circle
@@ -101,6 +101,16 @@ def test_slowest_average() -> None:
     assert flow_tiles.slowest_average([]) is None
 
 
+def test_travel_time_ratio() -> None:
+    # 500 m at full speed (500) + 500 m at a quarter (2000): 1000 / 2500
+    half_jammed = [road(1.0, 500), road(0.25, 500), road(0.0, 900, closed=True)]
+    assert flow_tiles.travel_time_ratio(half_jammed) == 0.4
+    assert flow_tiles.travel_time_ratio([road(1.0, 500)]) == 1.0
+    assert flow_tiles.travel_time_ratio([road(0.0, 500)]) == flow_tiles.MIN_RATIO
+    assert flow_tiles.travel_time_ratio([road(0.5, 100, closed=True)]) is None
+    assert flow_tiles.travel_time_ratio([]) is None
+
+
 def test_fetch_tile_error_never_shows_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
     def broken_get(url: str, **kwargs) -> None:
         raise requests.ConnectionError(f"{url}?key={kwargs['params']['key']}")
@@ -147,6 +157,26 @@ def test_two_runs_in_one_slot_save_one_reading(fake_db: mongomock.Database) -> N
     assert reading["congestion_ratio"] == 0.3
     assert reading["level"] == "heavy"
     assert reading["roads"][0]["metres"] > 0
+
+
+def test_rescore_updates_old_readings(
+    fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    tile_collector.run_tile_collection(SLOT)
+    expected = fake_db["tile_readings"].find_one()
+    fake_db["tile_readings"].update_one(
+        {},
+        {
+            "$set": {"congestion_ratio": 0.9, "level": "low", "average_ratio": 0.9},
+            "$unset": {"slowest_ratio": ""},
+        },
+    )
+    monkeypatch.setattr(sys, "argv", ["rescore_tiles"])
+    rescore_tiles.main()  # only reports
+    assert fake_db["tile_readings"].find_one()["level"] == "low"
+    monkeypatch.setattr(sys, "argv", ["rescore_tiles", "--write"])
+    rescore_tiles.main()
+    assert fake_db["tile_readings"].find_one() == expected
 
 
 def test_missing_tile_skips_the_junction(

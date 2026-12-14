@@ -61,7 +61,7 @@ def add_reading(fake_db: mongomock.Database) -> Callable[..., datetime]:
                 "hotspot_id": hotspot_id,
                 "slot_time": slot_time,
                 "congestion_ratio": ratio,
-                "average_ratio": 0.95,
+                "slowest_ratio": 0.25,
                 "level": level,
                 "roads": roads,
                 "source": "tomtom-tiles",

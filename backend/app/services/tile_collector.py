@@ -49,16 +49,23 @@ def fetch_tiles(junctions: list[dict]) -> tuple[dict, list[str]]:
     return tiles, errors
 
 
+def score_roads(roads: list[dict]) -> dict:
+    """The fields worked out from the roads, which must include some open road."""
+    ratio = flow_tiles.travel_time_ratio(roads)
+    return {
+        "congestion_ratio": ratio,
+        "level": ratio_to_level(ratio),
+        "slowest_ratio": flow_tiles.slowest_average(roads),
+    }
+
+
 def make_tile_reading(junction: dict, slot_time: datetime, roads: list[dict]) -> dict:
     """One document for `tile_readings`. The roads must include some open road."""
-    score = flow_tiles.slowest_average(roads)
     return {
         "hotspot_id": junction["id"],
         "slot_time": slot_time,
         "fetched_at": datetime.now(UTC),
-        "congestion_ratio": score,
-        "level": ratio_to_level(score),
-        "average_ratio": flow_tiles.slowest_average(roads, share=1),
+        **score_roads(roads),
         "roads": roads,
         "source": "tomtom-tiles",
     }
@@ -77,7 +84,7 @@ def run_tile_collection(slot_time: datetime) -> dict:
         ):
             continue  # a tile is missing: half a junction would give a wrong score
         roads = flow_tiles.roads_near(junction["lat"], junction["lon"], tiles)
-        if flow_tiles.slowest_average(roads) is None:
+        if flow_tiles.travel_time_ratio(roads) is None:
             errors.append(f"{junction['id']}: no open main road found")
             continue
         reading = make_tile_reading(junction, slot_time, roads)

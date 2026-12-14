@@ -34,7 +34,7 @@ def reading_to_latest(reading: dict) -> dict:
         "slot_time": reading["slot_time"],
         "local_time": to_local_hhmm(reading["slot_time"]),
         "congestion_ratio": reading["congestion_ratio"],
-        "average_ratio": reading["average_ratio"],
+        "slowest_ratio": reading["slowest_ratio"],
         "level": reading["level"],
         # a closed stretch is only a note: the level comes from the roads still open
         "road_closure": any(road["closed"] for road in reading["roads"]),

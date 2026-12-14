@@ -30,8 +30,8 @@ class HotspotList(BaseModel):
 class LatestReading(BaseModel):
     slot_time: datetime
     local_time: str  # "HH:MM" in IST
-    congestion_ratio: float  # the slowest quarter of the roads here, 1.0 = empty road
-    average_ratio: float  # all the roads here
+    congestion_ratio: float  # travel time when empty / now, 1.0 = empty road
+    slowest_ratio: float  # only the slowest quarter of the roads here
     level: Level
     road_closure: bool  # part of a road here is closed
     is_stale: bool
