@@ -15,7 +15,7 @@ import type {
   PatternResponse,
 } from "@/lib/types"
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000"
+const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "" // "" = this site, see rewrites in next.config.mjs
 
 /** Error thrown when the API is unreachable or answers with {"error": {...}}. */
 export class ApiError extends Error {
