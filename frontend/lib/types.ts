@@ -21,8 +21,8 @@ export interface Hotspot {
 export interface LatestReading {
   slot_time: string
   local_time: string // "HH:MM" in IST
-  congestion_ratio: number // the slowest quarter of the roads here
-  average_ratio: number // all the roads here
+  congestion_ratio: number // travel time on the roads here when empty / now
+  slowest_ratio: number // only the slowest quarter of the roads here
   level: Level
   road_closure: boolean // part of a road here is closed
   is_stale: boolean

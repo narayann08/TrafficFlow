@@ -24,7 +24,7 @@ function Headline({ live }: { live: LiveResponse }) {
 function Summary({ live }: { live: LiveResponse }) {
   const { average_ratio: ratio, hotspots_reporting: reporting } = live.city
   const slowest = live.hotspots[0]
-  const flow = ratio == null ? "No junction has a fresh reading." : `On the slowest roads at ${reporting} junctions, traffic moves at ${formatPercent(ratio)} of free-flow speed on average.`
+  const flow = ratio == null ? "No junction has a fresh reading." : `Traffic around ${reporting} junctions moves at ${formatPercent(ratio)} of free-flow speed on average.`
   return (
     <>
       {flow} Slowest right now: <span className="font-semibold text-foreground">{slowest.name}</span> ({LEVELS[slowest.level].label}).

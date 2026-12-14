@@ -28,7 +28,7 @@ const SOURCES = [
 ]
 
 const LIMITATIONS = [
-  "A junction is scored on the slowest quarter of its main roads within 250 m, so one jammed approach can lower it while the others move.",
+  "A junction is scored on all its main roads within 250 m together, so one jammed approach can be worse than the score suggests. Its page also shows the slowest quarter of those roads.",
   "Speeds are TomTom's view of traffic. At night there is little live data, so values lean on TomTom's history.",
   "Accidents, VIP movements and sudden road work can't be known in advance.",
   "Forecasts will be estimates. Don't use this app while driving.",

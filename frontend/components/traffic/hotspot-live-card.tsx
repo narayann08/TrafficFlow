@@ -42,10 +42,10 @@ export function HotspotLiveCard({ latest }: { latest: LatestReading | null }) {
         <span className="font-medium" style={{ color }}>
           {description}
         </span>
-        . Measured on the slowest quarter of the main roads within 250 m.
+        . Measured by travel time on the main roads within 250 m.
       </p>
       <dl className="grid grid-cols-2 gap-2">
-        <Stat label="All main roads here" value={formatPercent(latest.average_ratio)} />
+        <Stat label="Slowest quarter" value={formatPercent(latest.slowest_ratio)} />
         <Stat label="Reading for" value={`${latest.local_time} IST`} />
       </dl>
       {latest.road_closure && <p className="text-sm font-semibold text-destructive">Part of a road here is reported closed.</p>}
