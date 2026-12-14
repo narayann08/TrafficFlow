@@ -1,9 +1,10 @@
 """
-tile_collector.py: TRIAL of the tile method, next to the normal collector. Saves one
-document per junction and slot to `tile_readings`; the website does not read it.
+tile_collector.py: measures every junction with traffic tiles and saves one document
+per junction and slot to `tile_readings`, which is what the website shows.
 
-Who calls this:  scripts/collect_once.py, after the normal collection is saved
-Why it exists:   we compare both methods over real rush hours before switching.
+Who calls this:  scripts/collect_once.py, after the per-point collection is saved
+Why it exists:   tiles see the jam at the junction itself, which the per-point
+                 readings (collector.py) average away over a road of many km.
                  The road pieces are stored too, so another score can be tried later
                  without collecting again.
 """
@@ -27,7 +28,7 @@ MAX_FAILED_TILES = (
 
 
 def load_junctions() -> list[dict]:
-    """The junctions in the trial (the 10 live ones with corrected pins, plus 30 new)."""
+    """Every junction we measure: the 10 on the website, plus 30 not shown yet."""
     return json.loads(JUNCTIONS_FILE.read_text(encoding="utf-8"))
 
 
@@ -64,7 +65,7 @@ def make_tile_reading(junction: dict, slot_time: datetime, roads: list[dict]) ->
 
 
 def run_tile_collection(slot_time: datetime) -> dict:
-    """Measure every trial junction for this slot and save it. Returns a run summary."""
+    """Measure every junction for this slot and save it. Returns a run summary."""
     junctions = load_junctions()
     tiles, errors = fetch_tiles(junctions)
     database = get_db()

@@ -48,23 +48,23 @@ def add_reading(fake_db: mongomock.Database) -> Callable[..., datetime]:
         slot_time: datetime | None = None,
         ratio: float = 0.5,
         level: str = "high",
-        current_travel_time_s: int = 180,
+        closed_m: int = 0,
     ) -> datetime:
         slot_time = slot_time or current_slot()
-        fake_db["readings"].insert_one(
+        roads = [
+            {"road_type": "Major road", "ratio": ratio, "closed": False, "metres": 900}
+        ]
+        if closed_m:
+            roads.append({**roads[0], "closed": True, "metres": closed_m})
+        fake_db["tile_readings"].insert_one(
             {
                 "hotspot_id": hotspot_id,
                 "slot_time": slot_time,
-                "current_speed_kmph": 40 * ratio,
-                "free_flow_speed_kmph": 40,
-                "current_travel_time_s": current_travel_time_s,
-                "free_flow_travel_time_s": 90,
                 "congestion_ratio": ratio,
+                "average_ratio": 0.95,
                 "level": level,
-                "confidence": 0.9,
-                "road_closure": False,
-                "frc": "FRC2",
-                "source": "tomtom",
+                "roads": roads,
+                "source": "tomtom-tiles",
             }
         )
         return slot_time

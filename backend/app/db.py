@@ -46,10 +46,11 @@ def create_indexes() -> None:
     database["readings"].create_index("slot_time")
     database["weather"].create_index("slot_time", unique=True)
     database["collection_runs"].create_index("started_at")
-    # trial of the tile method (services/tile_collector.py)
+    # what the website shows (services/tile_collector.py)
     database["tile_readings"].create_index(
         [("hotspot_id", 1), ("slot_time", 1)], unique=True
     )
+    database["tile_readings"].create_index("slot_time")
 
 
 def ping() -> bool:

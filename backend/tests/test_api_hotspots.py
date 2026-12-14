@@ -25,12 +25,28 @@ def test_list_has_only_public_fields(client: TestClient) -> None:
 def test_detail_has_latest_reading(
     client: TestClient, add_reading: Callable[..., datetime]
 ) -> None:
-    add_reading(ratio=0.5, level="high", current_travel_time_s=180)
+    add_reading(ratio=0.5, level="high")
     body = client.get(f"/api/hotspots/{HOTSPOT_ID}").json()
     assert body["hotspot"]["id"] == HOTSPOT_ID
-    assert body["latest"]["delay_min"] == 1.5
+    assert body["latest"]["congestion_ratio"] == 0.5
+    assert body["latest"]["average_ratio"] == 0.95
+    assert body["latest"]["road_closure"] is False
     assert body["latest"]["is_stale"] is False
     assert body["latest"]["slot_time"].endswith("Z")
+
+
+def test_partly_closed_road_is_shown_but_keeps_the_level(
+    client: TestClient, add_reading: Callable[..., datetime]
+) -> None:
+    add_reading(ratio=0.9, level="low", closed_m=40)
+    latest = client.get(f"/api/hotspots/{HOTSPOT_ID}").json()["latest"]
+    assert latest["road_closure"] is True
+    assert latest["level"] == "low"
+
+
+def test_point_readings_are_not_shown(client: TestClient, fake_db: object) -> None:
+    fake_db["readings"].insert_one({"hotspot_id": HOTSPOT_ID})
+    assert client.get(f"/api/hotspots/{HOTSPOT_ID}").json()["latest"] is None
 
 
 def test_detail_latest_is_null_without_readings(client: TestClient) -> None:

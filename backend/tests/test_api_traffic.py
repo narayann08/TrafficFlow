@@ -145,21 +145,6 @@ def test_pattern_rejects_bad_weeks(client: TestClient) -> None:
     assert client.get(f"/api/traffic/{HOTSPOT_ID}/pattern?weeks=13").status_code == 422
 
 
-def test_delay_minutes() -> None:
-    reading = {
-        "slot_time": datetime.now(UTC),
-        "current_speed_kmph": 20,
-        "free_flow_speed_kmph": 40,
-        "current_travel_time_s": 180,
-        "free_flow_travel_time_s": 90,
-        "congestion_ratio": 0.5,
-        "level": "high",
-        "confidence": 0.9,
-        "road_closure": False,
-    }
-    assert traffic_data.reading_to_latest(reading)["delay_min"] == 1.5  # (180-90)/60
-
-
 def test_local_time_is_ist() -> None:
     assert (
         traffic_data.to_local_hhmm(datetime(2027, 1, 20, 12, 30, tzinfo=UTC)) == "18:00"

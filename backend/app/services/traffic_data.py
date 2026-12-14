@@ -1,5 +1,5 @@
 """
-traffic_data.py: reads readings and weather from MongoDB and prepares them for the API.
+traffic_data.py: reads tile readings and weather from MongoDB and prepares them for the API.
 
 Who calls this:  routers/traffic.py, routers/hotspots.py, routers/health.py
 Why it exists:   freshness, worst-first sorting, IST conversion and weekly averages
@@ -19,13 +19,8 @@ from app.timeutil import minutes_since, to_local_hhmm
 
 FRESHNESS_SLOTS = 2  # tolerate this many missed slots ...
 FRESHNESS_EXTRA_MIN = 15  # ... plus this much delay (GitHub Actions can start late)
-HISTORY_FIELDS = (
-    "slot_time",
-    "congestion_ratio",
-    "level",
-    "current_speed_kmph",
-    "free_flow_speed_kmph",
-)
+READINGS = "tile_readings"  # saved by tile_collector.py; speeds are relative, no km/h
+HISTORY_FIELDS = ("slot_time", "congestion_ratio", "level")
 
 
 def freshness_limit_min() -> int:
@@ -34,25 +29,22 @@ def freshness_limit_min() -> int:
 
 
 def reading_to_latest(reading: dict) -> dict:
-    """Turn a stored reading into the API's "latest" shape (adds local_time, delay_min, is_stale)."""
-    delay_s = reading["current_travel_time_s"] - reading["free_flow_travel_time_s"]
+    """Turn a stored reading into the API's "latest" shape (adds local_time, road_closure, is_stale)."""
     return {
         "slot_time": reading["slot_time"],
         "local_time": to_local_hhmm(reading["slot_time"]),
-        "current_speed_kmph": reading["current_speed_kmph"],
-        "free_flow_speed_kmph": reading["free_flow_speed_kmph"],
         "congestion_ratio": reading["congestion_ratio"],
+        "average_ratio": reading["average_ratio"],
         "level": reading["level"],
-        "delay_min": round(delay_s / 60, 1),
-        "confidence": reading["confidence"],
-        "road_closure": reading["road_closure"],
+        # a closed stretch is only a note: the level comes from the roads still open
+        "road_closure": any(road["closed"] for road in reading["roads"]),
         "is_stale": minutes_since(reading["slot_time"]) > freshness_limit_min(),
     }
 
 
 def get_latest_reading(hotspot_id: str) -> dict | None:
     """The newest reading of one hotspot in the API's "latest" shape, or None if it has none."""
-    reading = get_db()["readings"].find_one(
+    reading = get_db()[READINGS].find_one(
         {"hotspot_id": hotspot_id}, {"_id": 0}, sort=[("slot_time", -1)]
     )
     return reading_to_latest(reading) if reading else None
@@ -60,7 +52,7 @@ def get_latest_reading(hotspot_id: str) -> dict | None:
 
 def get_latest_readings(hotspot_ids: list[str]) -> dict[str, dict]:
     """The newest reading of each hotspot by id, in ONE database trip (Atlas is ~50 ms away)."""
-    rows = get_db()["readings"].aggregate(
+    rows = get_db()[READINGS].aggregate(
         [
             {"$match": {"hotspot_id": {"$in": hotspot_ids}}},
             # same order as the (hotspot_id, slot_time) index read backwards, so
@@ -118,7 +110,7 @@ def get_history(hotspot_id: str, hours: int) -> list[dict]:
     """Readings for one hotspot from the last `hours` hours, oldest first."""
     since = datetime.now(UTC) - timedelta(hours=hours)
     cursor = (
-        get_db()["readings"]
+        get_db()[READINGS]
         .find(
             {"hotspot_id": hotspot_id, "slot_time": {"$gte": since}},
             {"_id": 0, **dict.fromkeys(HISTORY_FIELDS, 1)},
@@ -151,7 +143,7 @@ def get_weekly_pattern(hotspot_id: str, weeks: int) -> dict:
     """Average congestion by IST day-of-week and hour over the last `weeks` weeks."""
     since = datetime.now(UTC) - timedelta(weeks=weeks)
     rows = list(
-        get_db()["readings"].find(
+        get_db()[READINGS].find(
             {"hotspot_id": hotspot_id, "slot_time": {"$gte": since}},
             {"_id": 0, "slot_time": 1, "congestion_ratio": 1},
         )
@@ -181,8 +173,8 @@ def get_weekly_pattern(hotspot_id: str, weeks: int) -> dict:
 
 def count_days_collected() -> int:
     """Number of distinct IST dates that have readings."""
-    # distinct() returns each slot once (48 a day), not every reading (480 a day)
-    slot_times = get_db()["readings"].distinct("slot_time")
+    # distinct() returns each slot once (48 a day), not every reading (1,920 a day)
+    slot_times = get_db()[READINGS].distinct("slot_time")
     if not slot_times:
         return 0
     local_time = pd.to_datetime(pd.Series(slot_times), utc=True).dt.tz_convert(
@@ -193,7 +185,7 @@ def count_days_collected() -> int:
 
 def get_data_status() -> dict:
     """How fresh and how complete the collected data is (the `data` block of /api/health)."""
-    newest = get_db()["readings"].find_one(
+    newest = get_db()[READINGS].find_one(
         {}, {"_id": 0, "slot_time": 1}, sort=[("slot_time", -1)]
     )
     last_slot_time = newest["slot_time"] if newest else None
