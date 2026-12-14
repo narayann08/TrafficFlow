@@ -4,8 +4,9 @@ collect_once.py: runs ONE collection and prints a one-line summary.
 Who calls this:  GitHub Actions every 30 min (.github/workflows/collect.yml),
                  or you, by hand: python -m scripts.collect_once   (run from backend/)
 Why it exists:   a tiny entry point whose exit code tells GitHub if the run worked.
-                 Exit 1 (red run + email) only if MongoDB is unreachable or EVERY
-                 hotspot failed; partial failures are logged in collection_runs.
+                 Exit 1 (red run + email) only if MongoDB is unreachable, or if one
+                 of the two methods saved nothing. Partial failures are logged in
+                 collection_runs and tile_runs.
 """
 
 import argparse
@@ -43,18 +44,19 @@ def format_summary(summary: dict) -> str:
     )
 
 
-def run_tile_trial(slot_time: datetime) -> None:
-    """Run the tile trial. It may never break the normal collection, so errors only log."""
+def collect_tiles(slot_time: datetime) -> bool:
+    """Measure all junctions with traffic tiles. True if at least one was saved."""
     try:
         tiles = run_tile_collection(slot_time)
-    except Exception as error:  # noqa: BLE001 - a trial must not turn the run red
+    except Exception as error:  # noqa: BLE001 - reported through the exit code
         # Only the type: the full message may contain the cluster address.
-        logger.error("Tile trial failed (%s)", type(error).__name__)
-        return
+        logger.error("Tile collection failed (%s)", type(error).__name__)
+        return False
     print(
-        f"Tile trial: {tiles['junctions_ok']}/{tiles['junctions_total']} junctions, "
+        f"Tiles: {tiles['junctions_ok']}/{tiles['junctions_total']} junctions, "
         f"{tiles['tiles_fetched']} tiles, {len(tiles['errors'])} errors"
     )
+    return tiles["junctions_ok"] > 0
 
 
 def main() -> int:
@@ -77,9 +79,12 @@ def main() -> int:
         return 1
 
     print(format_summary(summary))
-    run_tile_trial(summary["slot_time"])
+    tiles_ok = collect_tiles(summary["slot_time"])
     if summary["hotspots_ok"] == 0:
         logger.error("Every hotspot failed; see collection_runs.errors")
+        return 1
+    if not tiles_ok:
+        logger.error("No junction was measured with tiles; see tile_runs.errors")
         return 1
     return 0
 

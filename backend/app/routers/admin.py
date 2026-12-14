@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.services.collector import run_collection
+from app.services.tile_collector import run_tile_collection
 
 router = APIRouter(prefix="/api/admin")
 
@@ -41,7 +42,8 @@ def unauthorized() -> JSONResponse:
 
 @router.post("/collect", response_model=None)
 def collect(x_admin_token: str = Header(default="")) -> dict | JSONResponse:
-    """Run one collection now and return its collection_runs summary."""
+    """Run one collection now, tiles included, and return both run summaries."""
     if not token_is_valid(x_admin_token):
         return unauthorized()
-    return run_collection("admin-endpoint")
+    summary = run_collection("admin-endpoint")
+    return {**summary, "tiles": run_tile_collection(summary["slot_time"])}

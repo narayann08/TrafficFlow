@@ -1,6 +1,7 @@
 # Collects live traffic (TomTom) and weather (Open-Meteo) every 30 minutes
 # and saves it to the PRODUCTION database (MONGODB_DB secret = trafficflow).
-# A red run (= email) means MongoDB was unreachable or every hotspot failed.
+# A red run (= email) means MongoDB was unreachable, or that one of the
+# two methods (per point, tiles) saved nothing.
 #
 # WHO TRIGGERS THIS: cron-job.org, at :07 and :37 (UTC), by calling the GitHub
 # workflow_dispatch API. GitHub's own cron below has never fired for this repo, so it

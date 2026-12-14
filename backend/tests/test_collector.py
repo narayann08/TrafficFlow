@@ -154,7 +154,18 @@ def run_script(monkeypatch: pytest.MonkeyPatch) -> int:
 def test_collect_once_exit_code(
     fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    tiles = {
+        "junctions_ok": 40,
+        "junctions_total": 40,
+        "tiles_fetched": 7,
+        "errors": [],
+    }
+    monkeypatch.setattr(collect_once, "run_tile_collection", lambda slot: tiles)
     assert run_script(monkeypatch) == 0
+
+    tiles["junctions_ok"] = 0
+    assert run_script(monkeypatch) == 1  # the website would go stale -> red run
+    tiles["junctions_ok"] = 40
 
     def always_fail(lat: float, lon: float) -> dict:
         raise tomtom.TomTomError("TomTom returned HTTP 403")
@@ -175,7 +186,10 @@ def test_collect_once_fails_when_mongodb_is_unreachable(
 
 def test_admin_collect_needs_the_right_token(monkeypatch: pytest.MonkeyPatch) -> None:
     client = TestClient(app)
-    monkeypatch.setattr(admin, "run_collection", lambda trigger: {"trigger": trigger})
+    monkeypatch.setattr(
+        admin, "run_collection", lambda trigger: {"trigger": trigger, "slot_time": SLOT}
+    )
+    monkeypatch.setattr(admin, "run_tile_collection", lambda slot: {"junctions_ok": 40})
     monkeypatch.setattr(admin.settings, "admin_token", "")
     assert client.post("/api/admin/collect").status_code == 401  # disabled
 
@@ -186,4 +200,5 @@ def test_admin_collect_needs_the_right_token(monkeypatch: pytest.MonkeyPatch) ->
 
     right = client.post("/api/admin/collect", headers={"X-Admin-Token": "right-token"})
     assert right.status_code == 200
-    assert right.json() == {"trigger": "admin-endpoint"}
+    assert right.json()["trigger"] == "admin-endpoint"
+    assert right.json()["tiles"] == {"junctions_ok": 40}  # what the website shows

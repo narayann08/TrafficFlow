@@ -1,9 +1,9 @@
 """
-compare_methods.py: puts the normal readings and the tile trial side by side, per
+compare_methods.py: puts the per-point readings and the tile readings side by side, per
 junction, for the slots that have both.
 
 Who calls this:  you, by hand: python -m scripts.compare_methods --days 5
-Why it exists:   to decide, with real rush hours, whether to switch to the tile method.
+Why it exists:   to check, with real rush hours, what the tile method sees that points miss.
 """
 
 import argparse

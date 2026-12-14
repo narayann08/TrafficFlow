@@ -1,6 +1,6 @@
 """
-test_tiles.py: checks the tile trial: reading a tile, measuring only the road near a
-junction, the slowest-quarter score, saving, and that a broken trial never breaks
+test_tiles.py: checks the tile method: reading a tile, measuring only the road near a
+junction, the slowest-quarter score, saving, and that a broken tile step never breaks
 the normal collection.
 
 Tiles are built in memory; no real TomTom request is made.
@@ -162,7 +162,7 @@ def test_missing_tile_skips_the_junction(
     assert fake_db["tile_readings"].count_documents({}) == 0
 
 
-def test_broken_trial_does_not_break_the_collection(
+def test_broken_tile_step_keeps_the_rest_but_fails_the_run(
     fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     flow = {
@@ -178,11 +178,11 @@ def test_broken_trial_does_not_break_the_collection(
     monkeypatch.setattr(weather, "fetch_current_weather", dict)
 
     def crash(slot_time: datetime) -> None:
-        raise RuntimeError("bug in the trial")
+        raise RuntimeError("bug in the tile step")
 
     monkeypatch.setattr(collect_once, "run_tile_collection", crash)
     monkeypatch.setattr(sys, "argv", ["collect_once"])
-    assert collect_once.main() == 0
+    assert collect_once.main() == 1  # red run, so we get an email
     assert fake_db["readings"].count_documents({}) == len(load_hotspots())
 
 
