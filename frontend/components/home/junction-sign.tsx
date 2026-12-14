@@ -6,7 +6,7 @@
 
 import Link from "next/link"
 import { ChevronRight } from "lucide-react"
-import { formatSpeed } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
@@ -27,7 +27,7 @@ export function JunctionSign({ hotspots }: { hotspots: LiveHotspot[] }) {
                   <span className="min-w-0">
                     <span className="block truncate font-semibold underline-offset-4 group-hover:underline">{hotspot.name}</span>
                     <span className="readout block text-[13px] text-white/85">
-                      {LEVELS[hotspot.level].label}, {formatSpeed(hotspot.current_speed_kmph)}
+                      {LEVELS[hotspot.level].label}, {formatPercent(hotspot.congestion_ratio)} of free flow
                     </span>
                   </span>
                   <ChevronRight className="size-4 shrink-0" aria-hidden />

@@ -17,17 +17,14 @@ export interface Hotspot {
   lon: number
 }
 
-/** One TomTom reading for one junction (the newest one in /live and /hotspots/{id}). */
+/** The newest reading of one junction. Ratios compare with an empty road (1 = empty). */
 export interface LatestReading {
   slot_time: string
   local_time: string // "HH:MM" in IST
-  current_speed_kmph: number
-  free_flow_speed_kmph: number
-  congestion_ratio: number
+  congestion_ratio: number // the slowest quarter of the roads here
+  average_ratio: number // all the roads here
   level: Level
-  delay_min: number
-  confidence: number
-  road_closure: boolean
+  road_closure: boolean // part of a road here is closed
   is_stale: boolean
 }
 
@@ -85,8 +82,6 @@ export interface HistoryPoint {
   local_time: string
   congestion_ratio: number
   level: Level
-  current_speed_kmph: number
-  free_flow_speed_kmph: number
 }
 
 export interface HistoryResponse {

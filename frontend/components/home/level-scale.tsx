@@ -63,7 +63,7 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:py-24">
         <h2 className="display text-4xl sm:text-5xl">What the colours mean</h2>
         <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-          Each dot is a junction right now, placed by its speed compared with an empty road. Further left is slower.
+          Each dot is a junction right now, placed by how fast its slowest roads move compared with an empty road. Further left is slower.
         </p>
 
         <div className="mt-6">

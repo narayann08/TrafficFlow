@@ -10,7 +10,7 @@ import { useState } from "react"
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { aloneDot, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
 import { LevelBadge } from "@/components/traffic/level-badge"
-import { formatIstDay, formatIstTime, formatPercent, formatSpeed } from "@/lib/format"
+import { formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
 import type { HistoryPoint } from "@/lib/types"
 
 const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
@@ -31,9 +31,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
       <p className="flex items-center gap-2">
         <LevelBadge level={point.level} /> <span className="readout">{formatPercent(point.congestion_ratio)}</span>
       </p>
-      <p className="readout text-muted-foreground">
-        {formatSpeed(point.current_speed_kmph)} of {formatSpeed(point.free_flow_speed_kmph)}
-      </p>
+      <p className="text-muted-foreground">of free-flow speed</p>
     </div>
   )
 }

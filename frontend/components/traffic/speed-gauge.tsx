@@ -3,11 +3,11 @@
 /**
  * speed-gauge.tsx: a 240° dial for one junction. The arc fills to
  * current ÷ free-flow speed in the level colour; small ticks mark where each
- * level starts (40 %, 60 %, 80 %). The current speed rolls up in the centre.
+ * level starts (40 %, 60 %, 80 %). The percentage rolls up in the centre.
  */
 
 import { useCountUp } from "@/hooks/use-count-up"
-import { formatNumber, formatPercent } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, type Level } from "@/lib/levels"
 
 const SIZE = 220
@@ -24,14 +24,13 @@ function pointOnDial(position: number, radius: number): [number, number] {
   return [CENTRE + radius * Math.cos(radians), CENTRE + radius * Math.sin(radians)]
 }
 
-export function SpeedGauge({ speedKmph, ratio, level }: { speedKmph: number; ratio: number; level: Level }) {
-  const { color, fill } = LEVELS[level]
+export function SpeedGauge({ ratio, level }: { ratio: number; level: Level }) {
+  const { fill } = LEVELS[level]
   const shownRatio = useCountUp(Math.min(1, Math.max(0, ratio)) * 1000) / 1000
-  const shownSpeed = useCountUp(speedKmph)
   const thresholds = LEVEL_ORDER.map((name) => LEVELS[name].minRatio).filter((minRatio) => minRatio > 0)
 
   return (
-    <div className="relative mx-auto -mb-[16%] aspect-square w-full max-w-[260px]" role="img" aria-label={`${formatNumber(speedKmph)} km/h, ${formatPercent(ratio)} of free-flow speed`}>
+    <div className="relative mx-auto -mb-[16%] aspect-square w-full max-w-[260px]" role="img" aria-label={`${formatPercent(ratio)} of free-flow speed`}>
       <svg viewBox={`0 0 ${SIZE} ${SIZE}`} className="h-full w-full">
         <g transform={`rotate(${START_DEG} ${CENTRE} ${CENTRE})`} fill="none" strokeLinecap="round" strokeWidth="12">
           <circle cx={CENTRE} cy={CENTRE} r={RADIUS} stroke="var(--muted)" strokeDasharray={`${ARC_LENGTH} ${CIRCUMFERENCE}`} />
@@ -50,11 +49,8 @@ export function SpeedGauge({ speedKmph, ratio, level }: { speedKmph: number; rat
         })}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
-        <span className="figure text-6xl">{Math.round(shownSpeed)}</span>
-        <span className="mt-1 text-sm text-muted-foreground">km/h now</span>
-        <span className="readout mt-3 text-sm font-medium" style={{ color }}>
-          {formatPercent(ratio)}
-        </span>
+        <span className="figure text-6xl">{formatPercent(shownRatio)}</span>
+        <span className="mt-1 text-sm text-muted-foreground">of free-flow speed</span>
       </div>
     </div>
   )

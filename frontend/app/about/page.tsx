@@ -10,7 +10,7 @@ const SOURCES = [
   {
     name: "TomTom Traffic Flow",
     href: "https://developer.tomtom.com",
-    what: "Live speed and free-flow speed at each junction, from GPS data of many vehicles.",
+    what: "How fast the roads around each junction move compared with free flow, from GPS data of many vehicles.",
     licence: "© TomTom, used under TomTom's developer terms. Raw readings are never redistributed.",
   },
   {
@@ -28,7 +28,7 @@ const SOURCES = [
 ]
 
 const LIMITATIONS = [
-  "Each junction is measured on one road segment in one direction, while a junction has many approaches.",
+  "A junction is scored on the slowest quarter of its main roads within 250 m, so one jammed approach can lower it while the others move.",
   "Speeds are TomTom's view of traffic. At night there is little live data, so values lean on TomTom's history.",
   "Accidents, VIP movements and sudden road work can't be known in advance.",
   "Forecasts will be estimates. Don't use this app while driving.",
@@ -60,7 +60,7 @@ export default function AboutPage() {
 
       <Section title="How often it updates">
         <p className="text-lg leading-relaxed text-muted-foreground">
-          Every 30 minutes, TrafficFlow reads the speed at each junction from TomTom and saves the weather at the same
+          Every 30 minutes, TrafficFlow reads how traffic is moving around each junction from TomTom and saves the weather at the same
           time. The site checks for new readings every minute, and the header on every page shows how fresh they are.
         </p>
       </Section>

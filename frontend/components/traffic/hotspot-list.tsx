@@ -11,7 +11,7 @@ import { SpeedBar } from "@/components/traffic/speed-bar"
 import { StarButton } from "@/components/traffic/star-button"
 import { UpdatedAgo } from "@/components/traffic/updated-ago"
 import { useStarred } from "@/hooks/use-starred"
-import { formatDelay, formatNumber } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 import type { LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -42,19 +42,16 @@ function HotspotRow({ hotspot, rank, isFocused, onFocusChange }: RowProps) {
         <div className="min-w-0 space-y-1.5">
           <div className="flex items-center gap-2">
             <span className="min-w-0 text-[15px] leading-snug font-medium">{hotspot.name}</span>
-            {hotspot.road_closure && <span className="text-xs font-semibold text-destructive">Closed</span>}
+            {hotspot.road_closure && <span className="text-xs font-semibold text-destructive">Part closed</span>}
           </div>
           <SpeedBar ratio={hotspot.congestion_ratio} level={hotspot.level} />
           <div className="flex flex-wrap gap-x-3 text-xs">
-            <span className="readout text-muted-foreground">{formatDelay(hotspot.delay_min)} delay</span>
+            <span className="text-muted-foreground">{hotspot.area}</span>
             {hotspot.is_stale && <UpdatedAgo isoUtc={hotspot.slot_time} isStale />}
           </div>
         </div>
         <div className="space-y-1.5 text-right">
-          <p className="readout text-lg leading-none">
-            {formatNumber(hotspot.current_speed_kmph)}
-            <span className="text-xs text-muted-foreground">/{formatNumber(hotspot.free_flow_speed_kmph)}</span>
-          </p>
+          <p className="readout text-lg leading-none">{formatPercent(hotspot.congestion_ratio)}</p>
           <LevelBadge level={hotspot.level} />
         </div>
       </Link>
@@ -81,7 +78,7 @@ export function HotspotList({
     <section className="flex min-h-0 flex-col" aria-label={`Junctions: ${order}`}>
       <div className="flex items-baseline justify-between border-b border-border px-4 py-3">
         <h3 className="font-semibold">{order}</h3>
-        <span className="text-xs text-muted-foreground">km/h now / free flow</span>
+        <span className="text-xs text-muted-foreground">% of free-flow speed</span>
       </div>
       <ol className="min-h-0 flex-1 overflow-y-auto">
         {matches.length === 0 && (

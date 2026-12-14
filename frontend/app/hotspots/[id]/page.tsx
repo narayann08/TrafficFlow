@@ -66,7 +66,7 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
         </div>
         <h1 className="display text-[40px] text-balance sm:text-6xl">{hotspot.name}</h1>
         <p className="max-w-2xl text-lg text-muted-foreground">
-          <span className="text-foreground">{hotspot.area}.</span> {hotspot.road}
+          <span className="text-foreground">{hotspot.area}.</span> Main roads within 250 m of the junction.
         </p>
       </div>
       <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">

@@ -1,5 +1,5 @@
 /**
- * format.ts: how times, speeds and ratios are written on screen.
+ * format.ts: how times, numbers and ratios are written on screen.
  *
  * Why it exists: the API sends UTC, but people in Ahmedabad read IST. Formatting
  * in one place keeps every page in Indian time (never the browser's own zone).
@@ -47,18 +47,7 @@ export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
-/** 18 -> "18 km/h". */
-export function formatSpeed(kmph: number): string {
-  return `${formatNumber(kmph)} km/h`
-}
-
-/** 0.429 -> "43%". */
+/** 0.429 -> "42%". Rounds down, so 0.598 never shows as "60%" next to the level below 60%. */
 export function formatPercent(ratio: number): string {
-  return `${Math.round(ratio * 100)}%`
-}
-
-/** 2 -> "+2.0 min", -0.3 -> "-0.3 min" (extra time on this road segment). */
-export function formatDelay(delayMin: number): string {
-  const sign = delayMin >= 0 ? "+" : "-"
-  return `${sign}${Math.abs(delayMin).toFixed(1)} min`
+  return `${Math.floor(ratio * 100 + 1e-6)}%` // 1e-6: 0.57 * 100 is 56.99999...
 }

@@ -32,14 +32,14 @@ function Figure({ label, value, note }: { label: string; value: string; note: Re
 
 function Figures({ live }: { live: LiveResponse }) {
   const { city, weather, updated_at: updatedAt } = live
-  const flow = useCountUp(Math.round((city.average_ratio ?? 0) * 100))
+  const flow = useCountUp((city.average_ratio ?? 0) * 100)
   const hasFlow = city.average_ratio != null && city.level != null
 
   return (
     <dl className="grid grid-cols-3 gap-3 sm:gap-6">
       <Figure
         label="City flow"
-        value={hasFlow ? `${Math.round(flow)}%` : "n/a"}
+        value={hasFlow ? formatPercent(flow / 100) : "n/a"}
         note={hasFlow ? "of free-flow speed" : "no fresh readings"}
       />
       <Figure

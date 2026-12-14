@@ -14,7 +14,7 @@ import { MapContainer, Marker, Popup, TileLayer, Tooltip } from "react-leaflet"
 import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
-import { formatNumber, formatSpeed } from "@/lib/format"
+import { formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
@@ -67,8 +67,7 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
             <Popup>
               <p className="text-sm font-semibold">{hotspot.name}</p>
               <p className="mt-1 text-xs font-medium" style={{ color: LEVELS[hotspot.level].color }}>
-                {LEVELS[hotspot.level].label}, {formatNumber(hotspot.current_speed_kmph)} of{" "}
-                {formatSpeed(hotspot.free_flow_speed_kmph)}
+                {LEVELS[hotspot.level].label}, {formatPercent(hotspot.congestion_ratio)} of free-flow speed
                 {hotspot.is_stale && ", reading delayed"}
               </p>
               <Link href={`/hotspots/${hotspot.id}`} className="mt-2 inline-block text-xs font-semibold !text-accent">
