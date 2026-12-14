@@ -2,7 +2,7 @@
 flow_tiles.py: measures traffic on the roads right around a junction, using
 TomTom's traffic map tiles (one tile covers many junctions at once).
 
-Who calls this:  services/tile_collector.py
+Who calls this:  services/tile_collector.py, and services/collector.py to check closures
 Why it exists:   the per-point API (tomtom.py) averages a road that can be 17 km
                  long, which hides jams at the junction itself. Tiles split roads into
                  pieces, so we keep only the metres inside a small circle.
@@ -149,6 +149,13 @@ def roads_near(lat: float, lon: float, tiles: dict[Tile, list[dict]]) -> list[di
         for (road_type, ratio, closed), m in sorted(totals.items())
         if round(m) > 0
     ]
+
+
+def closure_is_nearby(lat: float, lon: float) -> bool:
+    """False only if the tiles show open main roads here and not one closed metre."""
+    tiles = {tile: fetch_tile(tile) for tile in tiles_around(lat, lon)}
+    roads = roads_near(lat, lon, tiles)
+    return not roads or any(road["closed"] for road in roads)
 
 
 def slowest_average(roads: list[dict], share: float = SLOWEST_SHARE) -> float | None:

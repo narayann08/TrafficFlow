@@ -16,7 +16,7 @@ from app.config import settings
 from app.db import get_db
 from app.hotspots import load_hotspots
 from app.levels import congestion_ratio, ratio_to_level
-from app.services import tomtom, weather
+from app.services import flow_tiles, tomtom, weather
 
 logger = logging.getLogger(__name__)
 
@@ -48,6 +48,17 @@ def make_reading(hotspot_id: str, slot_time: datetime, flow: dict) -> dict:
     }
 
 
+def is_closed_here(hotspot: dict, flow: dict) -> bool:
+    """Is the road closed AT the junction? TomTom's flag covers a road up to 12 km long."""
+    if not flow["road_closure"]:
+        return False
+    try:
+        return flow_tiles.closure_is_nearby(hotspot["lat"], hotspot["lon"])
+    except tomtom.TomTomError as error:
+        logger.warning("Closure check for %s failed: %s", hotspot["id"], error)
+        return True  # can't check, so believe TomTom
+
+
 def save_hotspots(database: Database, slot_time: datetime) -> tuple[int, list[dict]]:
     """Fetch and upsert one reading per active hotspot. Returns (hotspot count, errors)."""
     hotspots = load_hotspots(active_only=True)
@@ -55,6 +66,7 @@ def save_hotspots(database: Database, slot_time: datetime) -> tuple[int, list[di
     for hotspot in hotspots:
         try:
             flow = tomtom.fetch_flow(hotspot["lat"], hotspot["lon"])
+            flow["road_closure"] = is_closed_here(hotspot, flow)
             reading = make_reading(hotspot["id"], slot_time, flow)
             # Upsert = insert, or overwrite if this hotspot+slot already exists (no duplicates).
             database["readings"].update_one(

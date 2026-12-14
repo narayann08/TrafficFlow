@@ -99,6 +99,41 @@ def test_one_failing_hotspot_does_not_stop_the_others(
     assert "_id" not in summary
 
 
+@pytest.mark.parametrize(
+    ("nearby_closed", "closed", "level"),
+    [
+        ([False], False, "high"),  # closed kilometres away: the speed decides
+        ([False, True], True, "heavy"),  # really closed at the junction
+        ([], True, "heavy"),  # no roads in the tiles: believe TomTom
+        (None, True, "heavy"),  # tiles unavailable: believe TomTom
+    ],
+)
+def test_closure_only_counts_at_the_junction(
+    fake_db: mongomock.Database,
+    monkeypatch: pytest.MonkeyPatch,
+    nearby_closed: list[bool] | None,
+    closed: bool,
+    level: str,
+) -> None:
+    def fake_tile(tile: tuple) -> list:
+        if nearby_closed is None:
+            raise tomtom.TomTomError("Tile failed: HTTP 503")
+        return []
+
+    roads = [
+        {"road_type": "Major road", "ratio": 0.5, "closed": is_closed, "metres": 100}
+        for is_closed in nearby_closed or []
+    ]
+    flow = {**SAMPLE_FLOW, "road_closure": True}
+    monkeypatch.setattr(tomtom, "fetch_flow", lambda lat, lon: dict(flow))
+    monkeypatch.setattr(flow_tiles, "fetch_tile", fake_tile)
+    monkeypatch.setattr(flow_tiles, "roads_near", lambda lat, lon, tiles: roads)
+    collector.run_collection("manual")
+    reading = fake_db["readings"].find_one()
+    assert reading["road_closure"] is closed
+    assert reading["level"] == level
+
+
 def test_weather_failure_is_recorded(
     fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
