@@ -1,6 +1,6 @@
 /**
  * use-count-up.ts: animates a number from its previous value to a new one
- * (about 0.9 s, easing out). Jumps straight to the value if the visitor
+ * (about 0.25 s, easing out). Jumps straight to the value if the visitor
  * prefers reduced motion.
  *
  * Why it exists: readouts that roll to their value make fresh data noticeable.
@@ -8,7 +8,7 @@
 
 import { useEffect, useRef, useState } from "react"
 
-const DURATION_MS = 900
+const DURATION_MS = 240
 
 const easeOutCubic = (progress: number) => 1 - (1 - progress) ** 3
 

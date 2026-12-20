@@ -2,10 +2,10 @@
 @import 'tw-animate-css';
 
 /*
- * TrafficFlow design tokens: a bright, quiet page in road-sign ink and blue,
- * where the only other colours are the three traffic signals, which are also
- * the congestion levels: green = low, yellow = normal, orange/red = high and
- * heavy. Light ("day") is the default theme; dark ("night") is its twin.
+ * TrafficFlow design tokens: a quiet graphite control room. Surfaces, borders
+ * and text are near-neutral greys; road-sign blue is the one accent (primary
+ * action, selection, the figure that matters); the four signal colours appear
+ * only where they mean a congestion level.
  *
  * Every colour is a CSS variable set twice (:root = light, .dark = dark), so
  * components and lib/levels.ts never need to know which theme is on.
@@ -15,25 +15,29 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --background: #f6f8fc;
-  --foreground: #101a33;
+  --background: #f7f7f8;
+  --foreground: #17171a;
+  --soft: #4f5157; /* secondary text */
+  --muted-foreground: #6c6e75; /* meta and captions, ~4.7:1 on the page */
   --card: #ffffff;
-  --muted: #eef2f9;
-  --muted-foreground: #55607a;
-  --secondary: #eaeff8;
-  --secondary-hover: #dfe6f3;
+  --muted: #f1f1f3; /* raised: active rows, inputs, tracks */
+  --secondary: #f1f1f3;
+  --secondary-hover: #e8e8eb;
   --primary: #1f4ac9; /* road-sign blue */
+  --primary-hover: #1a3fae;
   --primary-foreground: #ffffff;
   --accent: #1f4ac9;
-  --destructive: #be123c;
-  --warning: #a16207;
-  --border: #e1e7f2;
-  --border-strong: #cbd4e6;
-  --shadow: rgb(16 26 51 / 0.05);
-  --shadow-lift: rgb(16 26 51 / 0.14);
+  --destructive: #c42b2b;
+  --warning: #9a5b00;
+  --border: rgb(23 23 26 / 0.08);
+  --border-strong: rgb(23 23 26 / 0.15);
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.05);
+  --shadow-float: 0 1px 2px rgb(0 0 0 / 0.04), 0 12px 32px -8px rgb(0 0 0 / 0.12);
+  --inverse: #17171a; /* tooltips and the map's hover label */
+  --inverse-foreground: #f4f4f5;
 
   --level-low: #15803d;
-  --level-normal: #a16207;
+  --level-normal: #946200;
   --level-high: #c2410c;
   --level-heavy: #be123c;
   /* The same levels as lamps: for bars, dots, lines and markers, never text. */
@@ -41,28 +45,31 @@
   --lamp-normal: #f2b705;
   --lamp-high: #f97316;
   --lamp-heavy: #e11d48;
-  --sign: #1f4ac9;
 
-  --map-tiles: grayscale(1) contrast(0.92) brightness(1.04);
+  --map-tiles: grayscale(1) contrast(0.9) brightness(1.05);
 }
 
 .dark {
-  --background: #0b101c;
-  --foreground: #edf1fa;
-  --card: #121929;
-  --muted: #1a2336;
-  --muted-foreground: #9aa6c0;
-  --secondary: #1c263b;
-  --secondary-hover: #26324c;
+  --background: #111113;
+  --foreground: #ededee;
+  --soft: #a6a6ac;
+  --muted-foreground: #8a8a91;
+  --card: #18181b;
+  --muted: #222225;
+  --secondary: #222225;
+  --secondary-hover: #2b2b2f;
   --primary: #8fabff;
-  --primary-foreground: #0b101c;
+  --primary-hover: #a6bcff;
+  --primary-foreground: #0d0f16;
   --accent: #8fabff;
-  --destructive: #fb7185;
-  --warning: #facc15;
-  --border: #222d45;
-  --border-strong: #334061;
-  --shadow: rgb(0 0 0 / 0.3);
-  --shadow-lift: rgb(0 0 0 / 0.5);
+  --destructive: #f16d6d;
+  --warning: #f2b705;
+  --border: rgb(237 237 238 / 0.08);
+  --border-strong: rgb(237 237 238 / 0.15);
+  --shadow-sm: 0 0 0 transparent;
+  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / 0.6);
+  --inverse: #ededee;
+  --inverse-foreground: #17171a;
 
   --level-low: #4ade80;
   --level-normal: #facc15;
@@ -72,23 +79,23 @@
   --lamp-normal: #facc15;
   --lamp-high: #fb923c;
   --lamp-heavy: #fb7185;
-  --sign: #1c3fa6;
 
-  --map-tiles: grayscale(1) invert(1) brightness(0.82) contrast(0.92);
+  --map-tiles: grayscale(1) invert(1) brightness(0.78) contrast(0.9);
 }
 
 @theme inline {
-  --font-sans: var(--font-instrument), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-overpass), var(--font-instrument), ui-sans-serif, sans-serif;
+  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-soft: var(--soft);
   --color-card: var(--card);
   --color-card-foreground: var(--foreground);
   --color-popover: var(--card);
   --color-popover-foreground: var(--foreground);
   --color-primary: var(--primary);
+  --color-primary-hover: var(--primary-hover);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
   --color-secondary-hover: var(--secondary-hover);
@@ -98,18 +105,20 @@
   --color-accent: var(--accent);
   --color-accent-foreground: var(--primary-foreground);
   --color-destructive: var(--destructive);
-  --color-destructive-foreground: var(--primary-foreground);
   --color-warning: var(--warning);
-  --color-sign: var(--sign);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
   --color-border: var(--border);
   --color-border-strong: var(--border-strong);
-  --color-input: var(--border);
+  --color-input: var(--border-strong);
   --color-ring: var(--accent);
 
   --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --radius-xl: 20px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @layer base {
@@ -118,6 +127,7 @@
   }
   html {
     color-scheme: light;
+    -webkit-text-size-adjust: 100%;
   }
   @media (prefers-reduced-motion: no-preference) {
     html {
@@ -127,77 +137,175 @@
   html.dark {
     color-scheme: dark;
   }
+  body {
+    font-feature-settings: "ss01", "cv11";
+  }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
   button,
-  a {
+  a,
+  summary {
     cursor: pointer;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
   }
 }
 
 @layer components {
-  /* Card with a hairline border, like a dashboard tile. */
+  /* The page width every section and the header share. */
+  .shell {
+    width: 100%;
+    max-width: 1240px;
+    margin-inline: auto;
+    padding-inline: 16px;
+  }
+  @media (min-width: 640px) {
+    .shell {
+      padding-inline: 24px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .shell {
+      padding-inline: 32px;
+    }
+  }
+  /* Card with a hairline border. */
   .panel {
     background: var(--card);
     border: 1px solid var(--border);
     border-radius: var(--radius-xl);
-    box-shadow: 0 1px 2px var(--shadow);
+    box-shadow: var(--shadow-sm);
   }
-  /* The one card that floats: the live summary beside the headline. */
-  .panel-lift {
-    box-shadow: 0 24px 48px -24px var(--shadow-lift), 0 1px 2px var(--shadow);
-  }
+  /* Figures that change: mono, tabular. */
   .readout {
+    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
+    letter-spacing: 0;
   }
-  /* Large headlines and large figures. */
+  /* Large headlines. */
   .display {
-    font-family: var(--font-display);
-    font-weight: 700;
-    letter-spacing: -0.035em;
-    line-height: 1.02;
+    font-weight: 500;
+    letter-spacing: -0.03em;
+    line-height: 1.04;
   }
+  /* Large figures in the interface face. */
   .figure {
-    font-family: var(--font-display);
-    font-weight: 600;
+    font-weight: 500;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
+    letter-spacing: -0.025em;
     line-height: 1;
   }
+
+  /* One button: same height, radius and type everywhere. */
   .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
-    min-height: 44px;
+    height: 40px;
     padding: 0 16px;
     border: 1px solid transparent;
     border-radius: var(--radius-md);
-    font-size: 15px;
-    font-weight: 600;
-    transition: background-color 150ms ease, border-color 150ms ease;
+    font-size: 14px;
+    font-weight: 500;
+    white-space: nowrap;
+    user-select: none;
+    transition-property: background-color, border-color, color, transform, opacity;
+    transition-duration: 150ms;
+    transition-timing-function: var(--ease-out);
   }
-  @media (min-width: 640px) {
-    .btn {
-      padding: 0 20px;
-    }
+  .btn:active:not(:disabled) {
+    transform: scale(0.98);
+  }
+  .btn:disabled,
+  .btn[aria-disabled="true"] {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+  .btn-lg {
+    height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
+  }
+  .btn-icon {
+    width: 40px;
+    padding: 0;
   }
   .btn-primary {
     background: var(--primary);
     color: var(--primary-foreground);
   }
-  .btn-primary:hover {
-    background: color-mix(in srgb, var(--primary) 88%, var(--foreground));
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
   }
   .btn-secondary {
     background: var(--card);
     border-color: var(--border-strong);
     color: var(--foreground);
+    box-shadow: var(--shadow-sm);
   }
-  .btn-secondary:hover {
-    background: var(--secondary);
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--muted);
+  }
+  .btn-ghost {
+    color: var(--soft);
+  }
+  .btn-ghost:hover:not(:disabled) {
+    background: var(--muted);
+    color: var(--foreground);
+  }
+
+  /* One text field: the same height and radius as a button. */
+  .field {
+    height: 40px;
+    width: 100%;
+    border: 1px solid var(--border-strong);
+    border-radius: var(--radius-md);
+    background: var(--card);
+    padding: 0 12px;
+    font-size: 16px; /* 16px: anything smaller makes iPhones zoom in on focus */
+    color: var(--foreground);
+    transition: border-color 150ms var(--ease-out);
+  }
+  @media (min-width: 640px) {
+    .field {
+      font-size: 14px;
+    }
+  }
+  .field::placeholder {
+    color: var(--muted-foreground);
+  }
+  .field:hover {
+    border-color: color-mix(in srgb, var(--foreground) 25%, transparent);
+  }
+  .field:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -1px;
+    border-color: transparent;
+  }
+
+  /* A text link inside prose. */
+  .link {
+    color: var(--foreground);
+    font-weight: 500;
+    text-decoration: underline;
+    text-decoration-color: var(--border-strong);
+    text-underline-offset: 4px;
+    transition: text-decoration-color 150ms var(--ease-out), color 150ms var(--ease-out);
+  }
+  .link:hover {
+    color: var(--accent);
+    text-decoration-color: var(--accent);
+  }
+}
+
+@utility scrollbar-none {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
   }
 }
 
@@ -212,16 +320,26 @@
 .leaflet-control-attribution {
   background: color-mix(in srgb, var(--card) 85%, transparent) !important;
   color: var(--muted-foreground) !important;
+  font-size: 11px;
 }
 .leaflet-control-attribution a {
-  color: var(--foreground) !important;
+  color: var(--soft) !important;
 }
 /* .leaflet-container raises specificity: leaflet.css loads after this file. */
+.leaflet-container .leaflet-bar {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: var(--shadow-sm);
+}
 .leaflet-container .leaflet-bar a,
 .leaflet-container .leaflet-bar a:hover {
   background: var(--card);
   color: var(--foreground);
   border-color: var(--border);
+}
+.leaflet-container .leaflet-bar a:hover {
+  background: var(--muted);
 }
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
@@ -230,13 +348,17 @@
 }
 .leaflet-popup-content-wrapper {
   border-radius: var(--radius-lg);
-  box-shadow: 0 12px 32px -12px rgb(20 20 19 / 0.35);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-float);
+}
+.leaflet-popup-content {
+  margin: 12px 14px;
 }
 .leaflet-container a.leaflet-popup-close-button {
   color: var(--muted-foreground);
 }
 
-/* Junction marker: level-coloured dot with a ring; slow and jammed ones pulse. */
+/* Junction marker: a lamp in its level colour with a ring. Slow ones are bigger, never blinking. */
 .tf-marker {
   position: relative;
   display: block;
@@ -244,43 +366,33 @@
   height: 100%;
   border-radius: 9999px;
   background: var(--c);
-  border: 2.5px solid var(--card);
-  box-shadow: 0 2px 6px rgb(20 20 19 / 0.35);
-  transition: transform 200ms ease;
+  border: 2px solid var(--card);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 2px 4px rgb(0 0 0 / 0.2);
+  transition: transform 180ms var(--ease-out);
+}
+.tf-marker[data-alert="true"] {
+  transform: scale(1.2);
 }
 .tf-marker[data-focused="true"] {
-  transform: scale(1.5);
+  transform: scale(1.55);
 }
 .tf-marker[data-stale="true"] {
   opacity: 0.45;
 }
-.tf-marker[data-pulse="true"]::after {
-  content: "";
-  position: absolute;
-  inset: -3px;
-  border-radius: 9999px;
-  border: 2px solid var(--c);
-  animation: tf-ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
-}
-@keyframes tf-ping {
-  to {
-    transform: scale(2.6);
-    opacity: 0;
-  }
-}
 
 .leaflet-tooltip.tf-tooltip {
-  background: var(--primary);
-  color: var(--primary-foreground);
+  background: var(--inverse);
+  color: var(--inverse-foreground);
   border: none;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px -8px rgb(20 20 19 / 0.5);
+  border-radius: 6px;
+  padding: 4px 8px;
+  box-shadow: var(--shadow-float);
   font-family: var(--font-sans);
   font-size: 12px;
   font-weight: 500;
 }
 .leaflet-tooltip-top.tf-tooltip::before {
-  border-top-color: var(--primary);
+  border-top-color: var(--inverse);
 }
 
 /* Theme switch: the toggle grows the new theme over the old one as a circle
@@ -291,7 +403,9 @@
   mix-blend-mode: normal;
 }
 
-/* The speed bars grow once when data arrives. */
+/* ---- Motion: one curve, short durations, only where something changes ---- */
+
+/* Bars grow once when data arrives. */
 @keyframes bar-grow {
   from {
     transform: scaleX(0);
@@ -299,12 +413,35 @@
 }
 .animate-bar-grow {
   transform-origin: left;
-  animation: bar-grow 800ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+  animation: bar-grow 240ms var(--ease-out) both;
+}
+
+/* The page's main content rises in once on load. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.animate-rise {
+  animation: rise 240ms var(--ease-out) both;
+}
+
+/* Popovers and toasts. */
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+}
+.animate-pop {
+  animation: pop-in 180ms var(--ease-out) both;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-bar-grow,
-  .tf-marker[data-pulse="true"]::after {
+  .animate-rise,
+  .animate-pop {
     animation: none;
   }
 }
