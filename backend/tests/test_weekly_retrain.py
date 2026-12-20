@@ -35,8 +35,6 @@ def fake_training(monkeypatch: pytest.MonkeyPatch) -> dict:
         "train_and_compare",
         lambda data, quick, test_from=None: {
             "results": {"gradient_boosting": {"mae_ratio": 0.07}},
-            "X_test": None,
-            "test_rows": None,
             "test_days": 4,
         },
     )
@@ -73,8 +71,8 @@ def use(
     )
     monkeypatch.setattr(
         train_models,
-        "evaluate_model",
-        lambda model, X, rows: {"mae_ratio": current_mae},
+        "score_on_windows",
+        lambda model, run: {"mae_ratio": current_mae},
     )
 
 

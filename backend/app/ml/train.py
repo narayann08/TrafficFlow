@@ -4,9 +4,13 @@ train.py: trains the four models, compares them fairly and picks the champion.
 Who calls this:  scripts/train_models.py (by hand, and the daily/weekly workflow).
 Why it exists:   the honest answer to "does machine learning beat a simple average?".
 Rules (docs/reference/ml-design.md):
-  - the newest days are the test set; rows are never shuffled;
-  - settings are tuned with TimeSeriesSplit on the training days only;
-  - an ML model is champion only if it beats the baseline by at least 5%.
+  - every model is tested on several consecutive windows of the newest days
+    ("walk forward"): each window's models learn only from the days before it;
+    rows are never shuffled;
+  - settings are tuned once, with TimeSeriesSplit, on the days before the first
+    window, so tuning never sees a test day;
+  - an ML model is champion only if it beats the baseline by at least 5% on
+    average AND in more than half of the windows. One lucky window is not enough.
 """
 
 import io
@@ -48,26 +52,40 @@ MODEL_LABELS = {
     "gradient_boosting": "Gradient Boosting",
 }
 MIN_IMPROVEMENT_PCT = 5.0  # an ML model must beat the baseline by this much
-TEST_FRACTION = 0.2
-MIN_TEST_DAYS = 3
+MAX_WINDOWS = 5  # test windows at most
+MIN_TRAIN_DAYS = 4  # even the first window learns from at least this many days
+DAYS_PER_WINDOW_DAY = 10  # windows are 1 day long per 10 days of data
 MAX_MODEL_MB = 50  # Render's free server has 512 MB of memory
 TOP_FEATURES = 10
 
 
-def split_by_time(
-    data: pd.DataFrame, test_from: date | None = None
-) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Oldest days for training, newest days for testing. Never shuffle time-series data.
+def make_windows(data: pd.DataFrame, test_from: date | None = None) -> list[list[date]]:
+    """Consecutive test windows (lists of IST days), oldest first, ending at the newest day.
 
-    With test_from, the test days are exactly the days on or after it (weekly retrain).
+    Without test_from: up to 5 windows at the end, each 1 day long per 10 days of
+    data, leaving at least 4 days to learn from. With test_from (weekly retrain):
+    exactly the days from test_from on, cut into up to 5 consecutive windows.
     """
+    all_days = sorted(data["local_date"].unique())
     if test_from is not None:
-        is_test = data["local_date"] >= test_from
-    else:
-        days = sorted(data["local_date"].unique())
-        n_test_days = max(MIN_TEST_DAYS, round(len(days) * TEST_FRACTION))
-        is_test = data["local_date"].isin(set(days[-n_test_days:]))
-    return data[~is_test], data[is_test]
+        test_days = [day for day in all_days if day >= test_from]
+        if not test_days or test_days[0] == all_days[0]:
+            raise ValueError("Need days before and after test_from to compare models.")
+        count = min(MAX_WINDOWS, len(test_days))
+        return [list(chunk) for chunk in np.array_split(np.array(test_days), count)]
+
+    window_length = max(1, len(all_days) // DAYS_PER_WINDOW_DAY)
+    count = min(MAX_WINDOWS, (len(all_days) - MIN_TRAIN_DAYS) // window_length)
+    if count < 1:
+        raise ValueError(
+            f"Need at least {MIN_TRAIN_DAYS + 1} days to compare models "
+            f"({len(all_days)} so far)."
+        )
+    test_days = all_days[-count * window_length :]
+    return [
+        test_days[i : i + window_length]
+        for i in range(0, len(test_days), window_length)
+    ]
 
 
 def make_preprocessor() -> ColumnTransformer:
@@ -135,38 +153,11 @@ def predict(model: object, features: pd.DataFrame) -> np.ndarray:
     return np.clip(np.asarray(model.predict(features), dtype=float), 0.0, 1.0)
 
 
-def evaluate_model(model: object, features: pd.DataFrame, rows: pd.DataFrame) -> dict:
-    """The metrics of one fitted model on some rows (and their features)."""
-    return compute_metrics(
-        rows["congestion_ratio"].to_numpy(), predict(model, features)
-    )
-
-
-def add_vs_baseline(results: dict) -> None:
-    """How much lower each model's error is than the baseline's, in percent."""
-    baseline_mae = results["baseline"]["mae_ratio"]
-    for metrics in results.values():
-        improvement = (
-            (baseline_mae - metrics["mae_ratio"]) / baseline_mae * 100
-            if baseline_mae > 0
-            else 0.0
-        )
-        metrics["vs_baseline_pct"] = round(float(improvement), 1)
-
-
-def train_and_compare(
-    data: pd.DataFrame, quick: bool = False, test_from: date | None = None
-) -> dict:
-    """Train the 4 models on old days, test them on the newest days, return everything."""
-    data = data.sort_values("slot_time", kind="stable").reset_index(drop=True)
-    train_rows, test_rows = split_by_time(data, test_from)
-    if train_rows.empty or test_rows.empty:
-        raise ValueError("Need both training days and test days to compare models.")
-    X_train, y_train = build_features(train_rows), train_rows["congestion_ratio"]
-    X_test = build_features(test_rows)
-
-    fitted = {"baseline": BaselineModel().fit(X_train, y_train)}
-    results = {"baseline": evaluate_model(fitted["baseline"], X_test, test_rows)}
+def tune(
+    features: pd.DataFrame, target: pd.Series, quick: bool
+) -> dict[str, tuple[Pipeline, dict]]:
+    """Best settings per ML model, as (unfitted pipeline with them, the settings)."""
+    tuned = {}
     for name, (pipeline, grid) in make_candidates(quick).items():
         search = GridSearchCV(
             pipeline,
@@ -175,44 +166,144 @@ def train_and_compare(
             scoring="neg_mean_absolute_error",
             n_jobs=-1,
         )
-        search.fit(X_train, y_train)
-        fitted[name] = search.best_estimator_
-        results[name] = evaluate_model(search.best_estimator_, X_test, test_rows)
-        results[name]["best_params"] = dict(search.best_params_)
+        search.fit(features, target)
+        tuned[name] = (clone(search.best_estimator_), dict(search.best_params_))
+    return tuned
+
+
+def summarize(per_window: list[dict]) -> dict:
+    """Mean of each metric over the windows, and the spread (standard deviation) of the error."""
+    maes = [window["mae_ratio"] for window in per_window]
+    return {
+        "mae_ratio": round(float(np.mean(maes)), 4),
+        "mae_ratio_std": round(
+            float(np.std(maes, ddof=1)) if len(maes) > 1 else 0.0, 4
+        ),
+        "level_accuracy": round(
+            float(np.mean([w["level_accuracy"] for w in per_window])), 4
+        ),
+        "macro_f1": round(float(np.mean([w["macro_f1"] for w in per_window])), 4),
+        "per_window": per_window,
+    }
+
+
+def add_vs_baseline(results: dict) -> None:
+    """How much lower each model's average error is than the baseline's (in percent),
+    and in how many windows its error was lower than the baseline's."""
+    baseline = results["baseline"]
+    for name, metrics in results.items():
+        improvement = (
+            (baseline["mae_ratio"] - metrics["mae_ratio"]) / baseline["mae_ratio"] * 100
+            if baseline["mae_ratio"] > 0
+            else 0.0
+        )
+        metrics["vs_baseline_pct"] = round(float(improvement), 1)
+        if name != "baseline":
+            metrics["windows_beaten"] = sum(
+                mine["mae_ratio"] < theirs["mae_ratio"]
+                for mine, theirs in zip(
+                    metrics["per_window"], baseline["per_window"], strict=True
+                )
+            )
+
+
+def window_masks(data: pd.DataFrame, window: list[date]) -> tuple[pd.Series, pd.Series]:
+    """(rows to learn from = all days before the window, rows of the window)."""
+    return data["local_date"] < window[0], data["local_date"].isin(window)
+
+
+def score_on_windows(model: object, run: dict) -> dict:
+    """A model trained elsewhere (e.g. the current champion), scored on the same windows."""
+    per_window = []
+    for window in run["windows"]:
+        _, is_test = window_masks(run["data"], window)
+        per_window.append(
+            compute_metrics(
+                run["data"].loc[is_test, "congestion_ratio"].to_numpy(),
+                predict(model, run["features"][is_test]),
+            )
+        )
+    return summarize(per_window)
+
+
+def train_and_compare(
+    data: pd.DataFrame, quick: bool = False, test_from: date | None = None
+) -> dict:
+    """Train the 4 models and test them, window by window, on days they never saw."""
+    data = data.sort_values("slot_time", kind="stable").reset_index(drop=True)
+    windows = make_windows(data, test_from)
+    features, target = build_features(data), data["congestion_ratio"]
+
+    before_first_window, _ = window_masks(data, windows[0])
+    tuned = tune(features[before_first_window], target[before_first_window], quick)
+
+    names = ["baseline", *tuned]
+    per_window: dict[str, list[dict]] = {name: [] for name in names}
+    fitted: dict[str, list[object]] = {name: [] for name in names}
+    predicted = {name: np.full(len(data), np.nan) for name in names}
+    for window in windows:
+        is_train, is_test = window_masks(data, window)
+        models = {"baseline": BaselineModel()} | {
+            name: clone(pipeline) for name, (pipeline, _) in tuned.items()
+        }
+        for name, model in models.items():
+            model.fit(features[is_train], target[is_train])
+            guesses = predict(model, features[is_test])
+            predicted[name][is_test.to_numpy()] = guesses
+            fitted[name].append(model)
+            per_window[name].append(
+                {
+                    "from": window[0].isoformat(),
+                    "to": window[-1].isoformat(),
+                    **compute_metrics(target[is_test].to_numpy(), guesses),
+                }
+            )
+
+    results = {name: summarize(per_window[name]) for name in names}
+    for name, (_, params) in tuned.items():
+        results[name]["best_params"] = params
         logger.info("%s: %s", name, results[name])
     add_vs_baseline(results)
+    first_test_day = windows[0][0]
     return {
         "results": results,
-        "fitted": fitted,
-        "X_test": X_test,
-        "train_rows": train_rows,
-        "test_rows": test_rows,
-        "train_days": int(train_rows["local_date"].nunique()),
-        "test_days": int(test_rows["local_date"].nunique()),
+        "tuned": {name: pipeline for name, (pipeline, _) in tuned.items()},
+        "fitted": fitted,  # per model, one fitted copy per window
+        "predicted": predicted,  # per model, its guess for every row in a window
+        "windows": windows,
+        "data": data,
+        "features": features,
+        "train_days": int(data.loc[before_first_window, "local_date"].nunique()),
+        "test_days": sum(len(window) for window in windows),
+        "test_from": first_test_day,
     }
 
 
 def ranked_picks(results: dict) -> list[str]:
-    """ML models that beat the baseline by >= 5%, best first, then 'baseline'."""
-    good = [
-        name
-        for name in ML_MODELS
-        if name in results and results[name]["vs_baseline_pct"] >= MIN_IMPROVEMENT_PCT
-    ]
-    return sorted(good, key=lambda name: results[name]["mae_ratio"]) + ["baseline"]
+    """ML models that beat the baseline by >= 5% on average and in most windows,
+    best first, then 'baseline'."""
+
+    def good(name: str) -> bool:
+        metrics = results[name]
+        return metrics["vs_baseline_pct"] >= MIN_IMPROVEMENT_PCT and metrics[
+            "windows_beaten"
+        ] * 2 > len(metrics["per_window"])
+
+    picks = [name for name in ML_MODELS if name in results and good(name)]
+    return sorted(picks, key=lambda name: results[name]["mae_ratio"]) + ["baseline"]
 
 
 def choose_champion(results: dict) -> str:
-    """Best ML model by MAE, but only if it beats the baseline by >= 5%. Otherwise 'baseline'."""
+    """Best ML model by average error, if it clearly beats the baseline. Else 'baseline'."""
     return ranked_picks(results)[0]
 
 
 def refit_on_all(name: str, run: dict, data: pd.DataFrame) -> object:
-    """The chosen model with its best settings, trained again on ALL days (train + test)."""
+    """The chosen model with its best settings, trained again on ALL days (incl. the windows)."""
     features, target = build_features(data), data["congestion_ratio"]
     if name == "baseline":
         return BaselineModel().fit(features, target)
-    return clone(run["fitted"][name]).fit(features, target)
+    return clone(run["tuned"][name]).fit(features, target)
 
 
 def model_size_mb(model: object) -> float:
@@ -222,19 +313,29 @@ def model_size_mb(model: object) -> float:
     return len(buffer.getvalue()) / 1e6
 
 
+def negative_mae(model: object, features: pd.DataFrame, target: pd.Series) -> float:
+    """Scorer for permutation_importance that works for any model with predict(),
+    including BaselineModel, which is not a scikit-learn estimator."""
+    return -float(np.mean(np.abs(np.asarray(target) - predict(model, features))))
+
+
 def feature_importance(name: str, run: dict) -> list[dict]:
-    """Permutation importance on the test days: how much worse the model gets per shuffled input."""
-    model = run["fitted"][name]  # fitted on training days only, so the test is fair
-    result = permutation_importance(
-        model,
-        run["X_test"],
-        run["test_rows"]["congestion_ratio"],
-        scoring="neg_mean_absolute_error",
-        n_repeats=5,
-        random_state=42,
-    )
+    """Permutation importance, averaged over the windows: how much worse the model
+    gets on days it never saw when one input is shuffled."""
+    importances = []
+    for model, window in zip(run["fitted"][name], run["windows"], strict=True):
+        _, is_test = window_masks(run["data"], window)
+        result = permutation_importance(
+            model,
+            run["features"][is_test],
+            run["data"].loc[is_test, "congestion_ratio"],
+            scoring=negative_mae,
+            n_repeats=5,
+            random_state=42,
+        )
+        importances.append(result.importances_mean)
     ranked = sorted(
-        zip(FEATURES, result.importances_mean, strict=True),
+        zip(FEATURES, np.mean(importances, axis=0), strict=True),
         key=lambda pair: pair[1],
         reverse=True,
     )
@@ -277,8 +378,7 @@ def full_days_by_type(data: pd.DataFrame) -> dict[str, int]:
 def build_card(name: str, run: dict, data: pd.DataFrame, notes: str = "") -> dict:
     """The model card saved with the model (data-model.md §2.4), without version/file."""
     results = run["results"]
-    test_rows = run["test_rows"]
-    champion_predictions = predict(run["fitted"][name], run["X_test"])
+    in_a_window = ~np.isnan(run["predicted"][name])
     return {
         "model_name": name,
         "created_at": datetime.now(UTC),
@@ -289,9 +389,10 @@ def build_card(name: str, run: dict, data: pd.DataFrame, notes: str = "") -> dic
             "to": max(data["local_date"]).isoformat(),
             "days": days_with_data(data),
             "days_by_type": full_days_by_type(data),
-            "train_days": run["train_days"],
+            "train_days": run["train_days"],  # before the first window
             "test_days": run["test_days"],
-            "test_from": min(test_rows["local_date"]).isoformat(),
+            "test_from": run["test_from"].isoformat(),
+            "test_windows": len(run["windows"]),
             "rows": len(data),
             "hotspots": int(data["hotspot_id"].nunique()),
         },
@@ -302,8 +403,10 @@ def build_card(name: str, run: dict, data: pd.DataFrame, notes: str = "") -> dic
         ],
         "best_params": results[name].get("best_params", {}),
         "feature_importance": feature_importance(name, run),
+        # all windows together; each window's guesses come from models that never saw it
         "confusion_matrix": level_confusion_matrix(
-            test_rows["congestion_ratio"].to_numpy(), champion_predictions
+            run["data"].loc[in_a_window, "congestion_ratio"].to_numpy(),
+            run["predicted"][name][in_a_window],
         ),
         "library_versions": {
             "scikit-learn": sklearn.__version__,

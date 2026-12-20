@@ -144,13 +144,26 @@ export interface BestTimeResponse extends ModelStatus {
   worst: BestTimeOption
 }
 
+/** One test window: the model learned only from the days before `from`. */
+export interface WindowScore {
+  from: string
+  to: string
+  mae_ratio: number
+  level_accuracy: number
+  macro_f1: number
+}
+
+/** Averages over the test windows. */
 export interface ModelScore {
   name: string
   label: string
   mae_ratio: number
+  mae_ratio_std: number // spread of the error between windows
   level_accuracy: number // 0-1
   macro_f1: number
-  vs_baseline_pct: number // how much lower the error is than the baseline's
+  vs_baseline_pct: number // how much lower the average error is than the baseline's
+  windows_beaten: number | null // windows with a lower error than the baseline (null for the baseline)
+  per_window: WindowScore[]
 }
 
 export interface FeatureImportance {
@@ -167,8 +180,10 @@ export interface Champion {
     from: string
     to: string
     days: number
-    train_days: number
+    train_days: number // days before the first test window
     test_days: number
+    test_windows: number
+    days_by_type?: Record<string, number> | null
     rows: number
     hotspots: number
   }

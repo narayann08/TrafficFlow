@@ -318,6 +318,31 @@ def test_model_endpoint_shows_the_card(
     assert "best_params" not in body["comparison"][1]
 
 
+def test_model_endpoint_serves_a_card_from_training(
+    client: TestClient, loaded: None, fake_db: object
+) -> None:
+    from app.ml.train import build_card, pick_and_refit, train_and_compare
+    from tests.ml_data import make_rows
+
+    rows = make_rows(date(2026, 12, 14), 9)
+    run = train_and_compare(rows, quick=True)
+    name, _ = pick_and_refit(run, rows)
+    card = build_card(name, run, rows)
+    fake_db["model_registry"].insert_one(
+        {**card, "version": f"2026-12-23-{name}", "is_champion": True}
+    )
+    body = client.get("/api/model").json()
+    assert body["champion"]["training_data"]["test_windows"] == 5
+    assert body["champion"]["training_data"]["train_days"] == 4
+    knn = next(score for score in body["comparison"] if score["name"] == "knn")
+    assert len(knn["per_window"]) == 5
+    assert knn["per_window"][0]["from"] == "2026-12-18"
+    assert 0 <= knn["windows_beaten"] <= 5
+    assert knn["mae_ratio_std"] >= 0
+    baseline = body["comparison"][0]
+    assert baseline["name"] == "baseline" and baseline["windows_beaten"] is None
+
+
 def test_reload_needs_the_token(
     client: TestClient, loaded: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

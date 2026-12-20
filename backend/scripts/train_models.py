@@ -11,8 +11,9 @@ Why it exists:   one command for the whole ML pipeline (docs/specs/phase-5, phas
 --weekly does nothing until it is due, so it is safe to run every night:
   - no champion yet: trains the first one once there are 14 days of data ("first");
   - champion younger than ~7 days: "not due";
-  - otherwise: retrain, test old and new on the days since the last training, and
-    replace the champion only if the new pick is at least as good ("promoted"/"kept").
+  - otherwise: retrain, test old and new on the days since the last training (the
+    new models walk forward through them in windows), and replace the champion only
+    if the new pick's average error is at least as low ("promoted"/"kept").
 Only complete IST days are used: today's partial day is left out.
 """
 
@@ -30,9 +31,9 @@ from app.ml.evaluate import LEVEL_ORDER
 from app.ml.train import (
     MODEL_LABELS,
     build_card,
-    evaluate_model,
     model_size_mb,
     pick_and_refit,
+    score_on_windows,
     train_and_compare,
 )
 from app.timeutil import today_local
@@ -46,17 +47,37 @@ MIN_NEW_DAYS = 3
 
 
 def print_table(run: dict, champion: str) -> None:
-    """The comparison of all four models on the test days."""
+    """The comparison of all four models: averages over the test windows, then each window."""
+    windows = len(run["windows"])
     print(
-        f"\n{'model':<32}{'MAE ratio':>10}{'level acc':>11}{'macro F1':>10}{'vs baseline':>13}"
+        f"\n{'model':<32}{'MAE ratio (+/- spread)':>24}{'level acc':>11}"
+        f"{'macro F1':>10}{'vs baseline':>13}{'windows won':>13}"
     )
     for name, metrics in run["results"].items():
-        vs = "-" if name == "baseline" else f"{metrics['vs_baseline_pct']:+.1f}%"
+        error = f"{metrics['mae_ratio']:.3f} +/- {metrics['mae_ratio_std']:.3f}"
+        if name == "baseline":
+            vs, won = "-", "-"
+        else:
+            vs = f"{metrics['vs_baseline_pct']:+.1f}%"
+            won = f"{metrics['windows_beaten']} of {windows}"
         mark = "   <- champion" if name == champion else ""
         print(
-            f"{MODEL_LABELS[name]:<32}{metrics['mae_ratio']:>10.3f}"
+            f"{MODEL_LABELS[name]:<32}{error:>24}"
             f"{metrics['level_accuracy'] * 100:>10.1f}%{metrics['macro_f1']:>10.2f}"
-            f"{vs:>13}{mark}"
+            f"{vs:>13}{won:>13}{mark}"
+        )
+    print(
+        "\nMAE ratio per test window (each model learned only from the days before it):"
+    )
+    labels = [
+        w["from"][5:] if w["from"] == w["to"] else f"{w['from'][5:]}..{w['to'][5:]}"
+        for w in run["results"]["baseline"]["per_window"]
+    ]
+    print(f"{'':<32}" + "".join(f"{label:>13}" for label in labels))
+    for name, metrics in run["results"].items():
+        print(
+            f"{MODEL_LABELS[name]:<32}"
+            + "".join(f"{w['mae_ratio']:>13.3f}" for w in metrics["per_window"])
         )
 
 
@@ -74,15 +95,17 @@ def print_card(card: dict) -> None:
 
 
 def describe_data(data: pd.DataFrame, run: dict) -> None:
-    """One line about the training data and one about the test days."""
-    test_days = sorted(run["test_rows"]["local_date"].unique())
+    """One line about the training data and one about the test windows."""
+    windows = run["windows"]
     print(
         f"Training data: {min(data['local_date'])} -> {max(data['local_date'])} "
         f"({days_with_data(data)} full days, {len(data):,} rows, "
         f"{data['hotspot_id'].nunique()} junctions)"
     )
     print(
-        f"Test days (newest): {test_days[0]} ... {test_days[-1]} ({len(test_days)} days)"
+        f"Test windows: {len(windows)} x {len(windows[-1])} day(s), "
+        f"{windows[0][0]} ... {windows[-1][-1]}, walking forward; "
+        f"settings tuned on the {run['train_days']} days before them"
     )
 
 
@@ -161,9 +184,7 @@ def weekly_retrain(quick: bool = False) -> str:
     picked = pick_and_refit(run, data)
     name = picked[0]
     new_mae = run["results"][name]["mae_ratio"]
-    old_mae = evaluate_model(current_model, run["X_test"], run["test_rows"])[
-        "mae_ratio"
-    ]
+    old_mae = score_on_windows(current_model, run)["mae_ratio"]
     promoted = new_mae <= old_mae
     note = (
         f"Weekly retrain: {'promoted' if promoted else 'not promoted'} "

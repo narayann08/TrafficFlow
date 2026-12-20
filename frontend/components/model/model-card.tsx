@@ -13,7 +13,7 @@ import { LevelBadge } from "@/components/traffic/level-badge"
 import { useModel } from "@/hooks/use-api"
 import { formatIstDay } from "@/lib/format"
 import { LEVEL_ORDER } from "@/lib/levels"
-import type { FeatureImportance, ModelResponse } from "@/lib/types"
+import type { FeatureImportance, ModelResponse, ModelScore } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 /** Plain names for the model's inputs (backend/app/ml/features.py). */
@@ -37,6 +37,12 @@ const MAX_FEATURES = 8
 /** 0.074 -> "7.4 pts": the error in percentage points of free-flow speed. */
 export function formatPoints(ratio: number): string {
   return `${(ratio * 100).toFixed(1)} pts`
+}
+
+/** 0.074 and 0.006 -> "7.4 ± 0.6 pts" (no spread with a single test window). */
+function formatError(score: ModelScore): string {
+  if (!score.mae_ratio_std) return formatPoints(score.mae_ratio)
+  return `${(score.mae_ratio * 100).toFixed(1)} ± ${(score.mae_ratio_std * 100).toFixed(1)} pts`
 }
 
 export function formatShare(share: number): string {
@@ -78,16 +84,18 @@ function Progress({ data }: { data: ModelResponse }) {
 
 function ComparisonTable({ data }: { data: ModelResponse }) {
   const championName = data.champion?.name
+  const windows = data.champion?.training_data.test_windows ?? 1
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[520px] text-left text-sm">
+      <table className="w-full min-w-[620px] text-left text-sm">
         <thead className="text-xs text-muted-foreground">
           <tr className="border-b border-border">
             <th className="py-2 pr-3 font-medium">Model</th>
             <th className="px-3 py-2 text-right font-medium">Average error</th>
             <th className="px-3 py-2 text-right font-medium">Level right</th>
             <th className="px-3 py-2 text-right font-medium">Macro-F1</th>
-            <th className="py-2 pl-3 text-right font-medium">Error vs baseline</th>
+            <th className="px-3 py-2 text-right font-medium">Error vs baseline</th>
+            {windows > 1 && <th className="py-2 pl-3 text-right font-medium">Better than baseline</th>}
           </tr>
         </thead>
         <tbody className="readout">
@@ -97,12 +105,17 @@ function ComparisonTable({ data }: { data: ModelResponse }) {
                 {score.label}
                 {score.name === championName && <span className="ml-2 text-xs font-semibold text-accent">In use</span>}
               </td>
-              <td className="px-3 py-2.5 text-right">{formatPoints(score.mae_ratio)}</td>
+              <td className="px-3 py-2.5 text-right">{formatError(score)}</td>
               <td className="px-3 py-2.5 text-right">{formatShare(score.level_accuracy)}</td>
               <td className="px-3 py-2.5 text-right">{score.macro_f1.toFixed(2)}</td>
-              <td className="py-2.5 pl-3 text-right">
+              <td className="px-3 py-2.5 text-right">
                 {score.name === "baseline" ? "-" : `${score.vs_baseline_pct > 0 ? "-" : "+"}${Math.abs(score.vs_baseline_pct).toFixed(0)}%`}
               </td>
+              {windows > 1 && (
+                <td className="py-2.5 pl-3 text-right">
+                  {score.windows_beaten == null ? "-" : `${score.windows_beaten} of ${windows}`}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>
@@ -190,12 +203,14 @@ export function ModelCard() {
         </div>
         <p className="text-sm text-muted-foreground">
           Trained on {training.days} days of readings ({training.from} to {training.to}, {training.rows.toLocaleString("en-IN")} half
-          hours at {training.hotspots} junctions). All four models learned from the first {training.train_days} days and were tested on the
-          newest {training.test_days}, which none of them had seen. The winner must beat the baseline by at least 5%.
+          hours at {training.hotspots} junctions).{" "}
+          {training.test_windows > 1
+            ? `All four models were tested on the newest ${training.test_days} days, in ${training.test_windows} windows one after another; for each window they learned only from the days before it. The winner must beat the baseline by at least 5% on average and in most windows.`
+            : `All four models learned from the first ${training.train_days} days and were tested on the newest ${training.test_days}, which none of them had seen. The winner must beat the baseline by at least 5%.`}
         </p>
         <ComparisonTable data={data} />
         <p className="text-xs text-muted-foreground">
-          Average error is in percentage points of free-flow speed (lower is better). Level right is how often the predicted level
+          Average error is in percentage points of free-flow speed (lower is better); the ± is how much it moved between windows. Level right is how often the predicted level
           (Low, Normal, High, Heavy) was the real one. Macro-F1 weighs all four levels equally, so rare jams count as much as free roads.
         </p>
       </section>
@@ -213,7 +228,7 @@ export function ModelCard() {
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
               <h2 className="font-semibold">Right level, by level</h2>
-              <p className="text-sm text-muted-foreground">On the test days. Jams are rarer, so they are harder to learn.</p>
+              <p className="text-sm text-muted-foreground">On all test days together. Jams are rarer, so they are harder to learn.</p>
             </div>
             <ConfusionTable matrix={data.confusion_matrix} />
           </section>

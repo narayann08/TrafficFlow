@@ -22,8 +22,9 @@ from app.ml.features import FEATURES, build_features
 from app.ml.train import (
     build_card,
     choose_champion,
+    make_windows,
     pick_and_refit,
-    split_by_time,
+    score_on_windows,
     train_and_compare,
 )
 from tests.ml_data import make_rows
@@ -131,20 +132,38 @@ def test_perfect_predictions_score_perfectly() -> None:
     ]
 
 
-def test_split_is_by_date_never_shuffled() -> None:
-    rows = make_rows(date(2026, 12, 14), 20)
-    train, test = split_by_time(rows)
-    assert max(train["local_date"]) < min(test["local_date"])
-    assert test["local_date"].nunique() == 4  # 20% of 20 days
+def test_windows_are_consecutive_and_newest_last() -> None:
+    def day(n: int) -> date:
+        return date(2026, 12, 13) + timedelta(days=n)
 
-    train, test = split_by_time(rows, test_from=date(2027, 1, 1))
-    assert set(test["local_date"]) == {date(2027, 1, 1), date(2027, 1, 2)}
-    assert max(train["local_date"]) == date(2026, 12, 31)
+    nine_days = make_rows(day(1), 9)  # 14..22 Dec: 5 one-day windows, 4 days to learn
+    assert make_windows(nine_days) == [[day(n)] for n in range(5, 10)]
+
+    thirty = make_rows(day(1), 30)  # 3-day windows, the newest 15 days
+    windows = make_windows(thirty)
+    assert len(windows) == 5
+    assert all(len(window) == 3 for window in windows)
+    assert windows[-1][-1] == day(30)
+    flat = [d for window in windows for d in window]
+    assert flat == sorted(flat) == [day(n) for n in range(16, 31)]
+
+    # weekly retrain: exactly the days from test_from, in order
+    windows = make_windows(thirty, test_from=day(24))
+    assert [d for window in windows for d in window] == [day(n) for n in range(24, 31)]
+    assert len(windows) == 5
+
+    with pytest.raises(ValueError):
+        make_windows(make_rows(day(1), 4))
 
 
-def test_champion_needs_five_percent() -> None:
-    def result(mae: float, vs: float) -> dict:
-        return {"mae_ratio": mae, "vs_baseline_pct": vs}
+def test_champion_must_win_on_average_and_in_most_windows() -> None:
+    def result(mae: float, vs: float, won: int = 3) -> dict:
+        return {
+            "mae_ratio": mae,
+            "vs_baseline_pct": vs,
+            "windows_beaten": won,
+            "per_window": [{}] * 5,
+        }
 
     results = {
         "baseline": result(0.1, 0.0),
@@ -155,26 +174,62 @@ def test_champion_needs_five_percent() -> None:
     assert choose_champion(results) == "baseline"
     results["random_forest"] = result(0.09, 10.0)
     assert choose_champion(results) == "random_forest"
+    # 10% better on average, but only thanks to 2 lucky windows of 5
+    results["random_forest"] = result(0.09, 10.0, won=2)
+    assert choose_champion(results) == "baseline"
 
 
 def test_training_on_a_clear_pattern_beats_the_baseline() -> None:
     rows = make_rows(date(2026, 12, 14), 14)
     run = train_and_compare(rows, quick=True)
-    assert set(run["results"]) == {
-        "baseline",
-        "knn",
-        "random_forest",
-        "gradient_boosting",
-    }
-    for metrics in run["results"].values():
+    results = run["results"]
+    assert set(results) == {"baseline", "knn", "random_forest", "gradient_boosting"}
+    assert len(run["windows"]) == 5
+    for metrics in results.values():
         assert 0 <= metrics["mae_ratio"] < 0.2
+        assert len(metrics["per_window"]) == 5
+        assert metrics["mae_ratio"] == pytest.approx(
+            np.mean([w["mae_ratio"] for w in metrics["per_window"]]), abs=1e-4
+        )
+    # the weekday peaks need more than "same slot, same day type" can learn from
+    # a few noisy days; at least the trees must not lose to it
+    assert results["random_forest"]["mae_ratio"] <= results["baseline"]["mae_ratio"]
+    assert run["train_days"] == 9  # 14 days, 5 one-day windows
+    # the baseline scored "from outside" gives exactly its own window scores
+    assert score_on_windows(run["fitted"]["baseline"][-1], run)["per_window"][-1] == {
+        key: value
+        for key, value in results["baseline"]["per_window"][-1].items()
+        if key not in ("from", "to")
+    }
     name, model = pick_and_refit(run, rows)
     card = build_card(name, run, rows)
     assert card["training_data"]["rows"] == len(rows)
     assert card["training_data"]["hotspots"] == 2
+    assert card["training_data"]["test_windows"] == 5
+    assert card["training_data"]["days_by_type"] == {
+        "weekday": 9,
+        "saturday": 2,
+        "sunday_or_holiday": 3,  # 2 Sundays and Christmas Day
+    }
     assert len(card["comparison"]) == 4
+    # every slot of the 5 test days is in the confusion matrix, once
+    assert sum(map(sum, card["confusion_matrix"])) == 5 * 48 * 2
     assert card["feature_importance"]
     assert model.predict(build_features(rows.iloc[:3])).shape == (3,)
+
+
+def test_a_baseline_champion_gets_a_full_card() -> None:
+    # the card is built for whichever model won, and the baseline is not a
+    # scikit-learn estimator: importance and confusion matrix must still work
+    rows = make_rows(date(2026, 12, 14), 9)
+    run = train_and_compare(rows, quick=True)
+    card = build_card("baseline", run, rows)
+    importance = {
+        item["feature"]: item["importance"] for item in card["feature_importance"]
+    }
+    assert importance["minute_of_day"] > 0  # the baseline looks up the half hour
+    assert importance.get("rain_mm", 0) == 0  # and never looks at rain
+    assert sum(map(sum, card["confusion_matrix"])) == 5 * 48 * 2
 
 
 def test_days_with_data_ignores_partial_days() -> None:

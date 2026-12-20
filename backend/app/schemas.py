@@ -154,13 +154,28 @@ class BestTimeResponse(ModelStatus):
     worst: BestTimeOption
 
 
-class ModelScore(BaseModel):
-    name: str
-    label: str
+class WindowScore(BaseModel):
+    """One test window: the model learned only from the days before `from`."""
+
+    from_: str = Field(alias="from", serialization_alias="from")
+    to: str
     mae_ratio: float
     level_accuracy: float
     macro_f1: float
+
+
+class ModelScore(BaseModel):
+    """Averages over the test windows (cards from before windows have one test block)."""
+
+    name: str
+    label: str
+    mae_ratio: float
+    mae_ratio_std: float = 0.0  # spread of the error between windows
+    level_accuracy: float
+    macro_f1: float
     vs_baseline_pct: float
+    windows_beaten: int | None = None  # windows with a lower error than the baseline
+    per_window: list[WindowScore] = []
 
 
 class FeatureImportance(BaseModel):
@@ -174,8 +189,10 @@ class TrainingData(BaseModel):
     from_: str = Field(alias="from", serialization_alias="from")
     to: str
     days: int
-    train_days: int
+    train_days: int  # days before the first test window
     test_days: int
+    test_windows: int = 1
+    days_by_type: dict[str, int] | None = None
     rows: int
     hotspots: int
 
