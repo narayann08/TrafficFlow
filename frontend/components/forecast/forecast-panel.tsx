@@ -2,16 +2,18 @@
 
 /**
  * forecast-panel.tsx: the junction page's forecast (GET /api/forecast/{id}):
- * day chips (today + 6 days), the chart, hints, and what made the forecast.
+ * a day picker (today + 6 days), the chart, hints, and what made the forecast.
  * Before there is enough data (409) it shows the collecting-data progress instead.
  */
 
+import { ChevronRight, Info } from "lucide-react"
 import { useState } from "react"
 import { ForecastChart, ForecastLegend } from "@/components/forecast/forecast-chart"
 import { CollectingDataCard } from "@/components/states/collecting-data-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
-import { LevelBadge } from "@/components/traffic/level-badge"
+import { LevelTag } from "@/components/ui/lamp"
+import { Segmented } from "@/components/ui/segmented"
 import { useForecast } from "@/hooks/use-api"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { ApiError } from "@/lib/api"
@@ -19,53 +21,34 @@ import { addDays, dayChipLabel, FORECAST_DAYS } from "@/lib/dates"
 import { methodNote } from "@/lib/forecast-method"
 import { formatPercent } from "@/lib/format"
 import type { ForecastResponse } from "@/lib/types"
-import { cn } from "@/lib/utils"
-
-function DayChips({ today, offset, onChange }: { today: string; offset: number; onChange: (offset: number) => void }) {
-  return (
-    <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="group" aria-label="Forecast day">
-      {Array.from({ length: FORECAST_DAYS }, (_, day) => (
-        <button
-          key={day}
-          type="button"
-          aria-pressed={day === offset}
-          onClick={() => onChange(day)}
-          className={cn(
-            "whitespace-nowrap rounded-[10px] px-3 py-1.5 text-xs font-medium transition-colors sm:text-sm",
-            day === offset ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
-          )}
-        >
-          {dayChipLabel(addDays(today, day), today)}
-        </button>
-      ))}
-    </div>
-  )
-}
 
 /** The whole day as a table, for screen readers and anyone who prefers numbers. */
 function ForecastTable({ data }: { data: ForecastResponse }) {
   return (
-    <details className="text-sm">
-      <summary className="cursor-pointer text-muted-foreground hover:text-foreground">Show as a table</summary>
-      <div className="mt-3 max-h-72 overflow-y-auto rounded-xl border border-border">
+    <details className="group text-sm">
+      <summary className="inline-flex list-none items-center gap-1.5 rounded-[6px] text-[13px] text-soft transition-colors hover:text-foreground [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="size-4 transition-transform duration-150 group-open:rotate-90" strokeWidth={1.75} aria-hidden />
+        Show as a table
+      </summary>
+      <div className="mt-3 max-h-80 overflow-y-auto rounded-[12px] border border-border">
         <table className="w-full text-left">
-          <thead className="sticky top-0 bg-card text-xs text-muted-foreground">
+          <thead className="sticky top-0 bg-muted text-[12px] text-muted-foreground">
             <tr>
-              <th className="px-3 py-2 font-medium">Time (IST)</th>
-              <th className="px-3 py-2 font-medium">Forecast</th>
-              <th className="px-3 py-2 font-medium">Level</th>
-              <th className="px-3 py-2 font-medium">Measured</th>
+              <th className="px-4 py-2 font-normal">Time, IST</th>
+              <th className="px-4 py-2 text-right font-normal">Forecast</th>
+              <th className="px-4 py-2 font-normal">Level</th>
+              <th className="px-4 py-2 text-right font-normal">Measured</th>
             </tr>
           </thead>
-          <tbody className="readout">
+          <tbody className="divide-y divide-border">
             {data.slots.map((slot) => (
-              <tr key={slot.slot_time} className="border-t border-border">
-                <td className="px-3 py-1.5">{slot.local_time}</td>
-                <td className="px-3 py-1.5">{formatPercent(slot.predicted_ratio)}</td>
-                <td className="px-3 py-1.5">
-                  <LevelBadge level={slot.level} />
+              <tr key={slot.slot_time} className="transition-colors hover:bg-muted/60">
+                <td className="readout px-4 py-2">{slot.local_time}</td>
+                <td className="readout px-4 py-2 text-right">{formatPercent(slot.predicted_ratio)}</td>
+                <td className="px-4 py-2">
+                  <LevelTag level={slot.level} className="text-[12px]" />
                 </td>
-                <td className="px-3 py-1.5">{slot.actual_ratio === null ? "-" : formatPercent(slot.actual_ratio)}</td>
+                <td className="readout px-4 py-2 text-right text-soft">{slot.actual_ratio === null ? "–" : formatPercent(slot.actual_ratio)}</td>
               </tr>
             ))}
           </tbody>
@@ -77,29 +60,31 @@ function ForecastTable({ data }: { data: ForecastResponse }) {
 
 function ForecastBody({ id, date }: { id: string; date: string }) {
   const { data, error, isLoading, mutate } = useForecast(id, date)
-  if (isLoading) return <LoadingCard className="border-none bg-transparent p-0 shadow-none" lines={5} />
+  if (isLoading) return <LoadingCard bare lines={6} className="py-4" />
   if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
   const hasMeasured = data.slots.some((slot) => slot.actual_ratio !== null)
   return (
-    <div className="space-y-4">
-      <div className="space-y-2">
+    <div className="space-y-5">
+      <div className="space-y-3">
         <ForecastLegend hasMeasured={hasMeasured} />
         <ForecastChart slots={data.slots} />
       </div>
       {data.hints.length > 0 && (
-        <ul className="space-y-1.5 rounded-xl bg-muted/60 p-4 text-sm">
+        <ul className="space-y-2 rounded-[12px] bg-muted/70 p-4 text-sm leading-6">
           {data.hints.map((hint) => (
-            <li key={hint} className="flex gap-2">
-              <span className="mt-2 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden />
+            <li key={hint} className="flex gap-2.5">
+              <Info className="mt-1 size-4 shrink-0 text-muted-foreground" strokeWidth={1.75} aria-hidden />
               {hint}
             </li>
           ))}
         </ul>
       )}
-      <p className="text-xs text-muted-foreground">
-        {methodNote(data)} Percentages are speed compared with an empty road.
-      </p>
-      <ForecastTable data={data} />
+      <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
+        <ForecastTable data={data} />
+        <p className="max-w-md text-[12px] leading-5 text-muted-foreground">
+          {methodNote(data)} Percentages are speed compared with an empty road.
+        </p>
+      </div>
     </div>
   )
 }
@@ -111,17 +96,17 @@ export function ForecastPanel({ id }: { id: string }) {
   const probe = useForecast(id, today)
   if (probe.error instanceof ApiError && probe.error.status === 409) return <CollectingDataCard />
 
+  const days = today
+    ? Array.from({ length: FORECAST_DAYS }, (_, day) => ({ value: day, label: dayChipLabel(addDays(today, day), today) }))
+    : []
+
   return (
-    <section className="panel space-y-4 p-5 sm:p-6">
+    <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Forecast</h2>
-        {today && <DayChips today={today} offset={offset} onChange={setOffset} />}
+        <h2 className="font-medium">Forecast</h2>
+        {today && <Segmented label="Forecast day" options={days} value={offset} onChange={setOffset} size="sm" />}
       </div>
-      {today ? (
-        <ForecastBody id={id} date={addDays(today, offset)} />
-      ) : (
-        <LoadingCard className="border-none bg-transparent p-0 shadow-none" lines={5} />
-      )}
+      {today ? <ForecastBody id={id} date={addDays(today, offset)} /> : <LoadingCard bare lines={6} />}
     </section>
   )
 }

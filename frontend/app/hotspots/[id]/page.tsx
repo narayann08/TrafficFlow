@@ -1,13 +1,13 @@
 "use client"
 
 /**
- * hotspots/[id]/page.tsx: the Junction page. Live reading, congestion history,
- * the forecast for today and the next 6 days, and the typical-week heatmap.
+ * hotspots/[id]/page.tsx: the Junction page. Live reading against the usual,
+ * congestion history, the forecast for today and the next 6 days, and the typical-week heatmap.
  */
 
 import { use } from "react"
 import Link from "next/link"
-import { ChevronLeft } from "lucide-react"
+import { ChevronRight, MapPinOff } from "lucide-react"
 import { HistoryPanel } from "@/components/charts/history-panel"
 import { PatternPanel } from "@/components/charts/pattern-panel"
 import { PageContainer } from "@/components/layout/page-container"
@@ -17,15 +17,23 @@ import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { HotspotLiveCard } from "@/components/traffic/hotspot-live-card"
 import { StarButton } from "@/components/traffic/star-button"
+import { Skeleton } from "@/components/ui/skeleton"
 import { useHotspot } from "@/hooks/use-api"
 import { ApiError } from "@/lib/api"
 
-const backLink = (
-  <Link href="/" className="inline-flex items-center gap-1 rounded-[10px] border border-border bg-card px-3.5 py-2 text-[13px] font-medium text-muted-foreground transition-colors hover:text-foreground">
-    <ChevronLeft className="size-4" aria-hidden />
-    Live map
-  </Link>
-)
+function Breadcrumb({ name }: { name?: string }) {
+  return (
+    <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+      <Link href="/#live-map" className="transition-colors hover:text-foreground">
+        Live map
+      </Link>
+      <ChevronRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+      <span className="truncate text-soft" aria-current="page">
+        {name ?? "Junction"}
+      </span>
+    </nav>
+  )
+}
 
 export default function JunctionPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params)
@@ -33,17 +41,27 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
 
   if (isLoading) {
     return (
-      <PageContainer className="grid gap-5 lg:grid-cols-[380px_1fr]">
-        <LoadingCard lines={6} />
-        <LoadingCard lines={8} />
+      <PageContainer className="space-y-8">
+        <div className="space-y-4">
+          <Skeleton className="h-3 w-40" />
+          <Skeleton className="h-12 w-full max-w-md" />
+        </div>
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[380px_minmax(0,1fr)]">
+          <LoadingCard lines={7} />
+          <LoadingCard lines={9} />
+        </div>
       </PageContainer>
     )
   }
   if (error instanceof ApiError && error.status === 404) {
     return (
-      <PageContainer className="max-w-xl space-y-4">
-        {backLink}
-        <EmptyCard title="Junction not found" message={`No monitored junction has the id "${id}". Pick one from the live map.`} />
+      <PageContainer className="max-w-xl space-y-6">
+        <Breadcrumb />
+        <EmptyCard icon={MapPinOff} title="Junction not found" message={`No monitored junction has the id "${id}". Pick one from the live map.`}>
+          <Link href="/#live-map" className="btn btn-secondary mt-5">
+            Back to the live map
+          </Link>
+        </EmptyCard>
       </PageContainer>
     )
   }
@@ -57,19 +75,21 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
 
   const { hotspot, latest } = data
   return (
-    <PageContainer className="space-y-8">
-      <div className="space-y-5 border-b border-border pb-8">
-        <div className="flex items-center justify-between gap-3">
-          {backLink}
-          <StarButton id={hotspot.id} name={hotspot.name} className="border border-border bg-card" />
+    <PageContainer className="space-y-10">
+      <div className="animate-rise space-y-5">
+        <Breadcrumb name={hotspot.name} />
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <div>
+            <h1 className="display text-[36px] text-balance sm:text-[48px]">{hotspot.name}</h1>
+            <p className="mt-3 text-[15px] text-soft">
+              {hotspot.area} <span className="text-muted-foreground">· main roads within 250 m</span>
+            </p>
+          </div>
+          <StarButton id={hotspot.id} name={hotspot.name} withLabel />
         </div>
-        <h1 className="display text-[40px] text-balance sm:text-6xl">{hotspot.name}</h1>
-        <p className="max-w-2xl text-lg text-muted-foreground">
-          <span className="text-foreground">{hotspot.area}.</span> Main roads within 250 m of the junction.
-        </p>
       </div>
-      <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-        <HotspotLiveCard latest={latest} />
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-stretch">
+        <HotspotLiveCard id={hotspot.id} latest={latest} />
         <HistoryPanel id={id} />
       </div>
       <ForecastPanel id={id} />

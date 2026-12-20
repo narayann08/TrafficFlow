@@ -1,19 +1,31 @@
 "use client"
 
 /**
- * trend-chart.tsx: one junction's last 24 hours as a small signal-coloured line,
- * used on the Live page. Missing slots stay as gaps, like in history-chart.tsx.
+ * trend-chart.tsx: one junction's last 24 hours as a signal-coloured line over a
+ * faint area, used on the Live page. Missing slots stay as gaps, like in history-chart.tsx.
  */
 
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, XAxis, YAxis } from "recharts"
-import { aloneDot, signalGradient, toChartPoints } from "@/components/charts/signal-line"
+import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
+import { aloneDot, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
+import { LevelTag } from "@/components/ui/lamp"
 import { formatIstTime, formatPercent } from "@/lib/format"
 import type { HistoryPoint } from "@/lib/types"
 
-const HEIGHT_PX = 132
+const HEIGHT_PX = 168
 const EDGE_PX = 6 // room above and below so the line is never cut off
 const USUAL_FLOOR = 0.4 // the axis starts at 40% unless the junction was jammed
 const TICKS = [0, 0.4, 0.6, 0.8, 1]
+
+function PointTooltip({ active, payload }: { active?: boolean; payload?: { payload?: ChartPoint }[] }) {
+  const point = payload?.[0]?.payload?.point
+  if (!active || !point) return null
+  return (
+    <ChartTooltip title={`${point.local_time} IST`}>
+      <TooltipRow label={<LevelTag level={point.level} className="text-[12px]" />} value={formatPercent(point.congestion_ratio)} />
+    </ChartTooltip>
+  )
+}
 
 export function TrendChart({ points }: { points: HistoryPoint[] }) {
   const first = points[0]
@@ -22,9 +34,12 @@ export function TrendChart({ points }: { points: HistoryPoint[] }) {
   const floor = lowest < USUAL_FLOOR ? 0 : USUAL_FLOOR
 
   return (
-    <div role="img" aria-label={`Between ${formatIstTime(first.slot_time)} and ${formatIstTime(last.slot_time)} IST the slowest reading was ${formatPercent(lowest)} of free-flow speed`}>
+    <div
+      role="img"
+      aria-label={`Between ${formatIstTime(first.slot_time)} and ${formatIstTime(last.slot_time)} IST the slowest reading was ${formatPercent(lowest)} of free-flow speed`}
+    >
       <ResponsiveContainer width="100%" height={HEIGHT_PX}>
-        <LineChart data={toChartPoints(points)} margin={{ top: EDGE_PX, right: 4, bottom: EDGE_PX, left: 0 }}>
+        <AreaChart data={toChartPoints(points)} margin={{ top: EDGE_PX, right: 2, bottom: EDGE_PX, left: 0 }}>
           {signalGradient("trend-signal", EDGE_PX, HEIGHT_PX - EDGE_PX, floor)}
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis dataKey="time" type="number" domain={["dataMin", "dataMax"]} hide />
@@ -33,25 +48,26 @@ export function TrendChart({ points }: { points: HistoryPoint[] }) {
             ticks={TICKS.filter((tick) => tick >= floor)}
             tickFormatter={formatPercent}
             interval={0}
-            width={40}
-            stroke="var(--muted-foreground)"
-            fontSize={11}
-            tickLine={false}
-            axisLine={false}
+            width={38}
+            {...AXIS_PROPS}
           />
-          <Line
+          <Tooltip content={<PointTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
+          <Area
             type="monotone"
             dataKey="ratio"
+            baseValue={floor}
             stroke="url(#trend-signal)"
-            strokeWidth={2.5}
+            strokeWidth={2}
             strokeLinecap="round"
+            fill="var(--foreground)"
+            fillOpacity={0.04}
             dot={aloneDot}
-            activeDot={false}
+            activeDot={{ r: 4, fill: "var(--foreground)", stroke: "var(--card)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
-        </LineChart>
+        </AreaChart>
       </ResponsiveContainer>
-      <div className="readout flex justify-between pl-10 text-xs text-muted-foreground">
+      <div className="readout flex justify-between pl-[38px] text-[11px] text-muted-foreground">
         <span>{formatIstTime(first.slot_time)}</span>
         <span>{formatIstTime(last.slot_time)} IST</span>
       </div>
