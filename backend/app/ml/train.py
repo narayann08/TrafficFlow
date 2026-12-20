@@ -36,7 +36,6 @@ from app.ml.dataset import MIN_SLOTS_FOR_A_DAY, days_with_data
 from app.ml.evaluate import compute_metrics, level_confusion_matrix
 from app.ml.features import (
     CATEGORICAL_FEATURES,
-    FEATURES,
     NUMERIC_FEATURES,
     build_features,
 )
@@ -88,8 +87,11 @@ def make_windows(data: pd.DataFrame, test_from: date | None = None) -> list[list
     ]
 
 
-def make_preprocessor() -> ColumnTransformer:
-    """One-hot encode categories, scale numbers (KNN needs scaling; trees don't mind it)."""
+def make_preprocessor(numeric: list[str] = NUMERIC_FEATURES) -> ColumnTransformer:
+    """One-hot encode categories, scale numbers (KNN needs scaling; trees don't mind it).
+
+    Only the listed inputs reach the model; other columns of build_features() are dropped.
+    """
     return ColumnTransformer(
         [
             (
@@ -97,16 +99,18 @@ def make_preprocessor() -> ColumnTransformer:
                 OneHotEncoder(handle_unknown="ignore", sparse_output=False),
                 CATEGORICAL_FEATURES,
             ),
-            ("numbers", StandardScaler(), NUMERIC_FEATURES),
+            ("numbers", StandardScaler(), numeric),
         ]
     )
 
 
-def make_candidates(quick: bool = False) -> dict[str, tuple[Pipeline, dict]]:
+def make_candidates(
+    quick: bool = False, numeric: list[str] = NUMERIC_FEATURES
+) -> dict[str, tuple[Pipeline, dict]]:
     """Each ML model as (pipeline, small grid of settings to try). quick = tests only."""
 
     def pipeline(model: object) -> Pipeline:
-        return Pipeline([("prep", make_preprocessor()), ("model", model)])
+        return Pipeline([("prep", make_preprocessor(numeric)), ("model", model)])
 
     if quick:
         return {
@@ -154,11 +158,11 @@ def predict(model: object, features: pd.DataFrame) -> np.ndarray:
 
 
 def tune(
-    features: pd.DataFrame, target: pd.Series, quick: bool
+    features: pd.DataFrame, target: pd.Series, quick: bool, numeric: list[str]
 ) -> dict[str, tuple[Pipeline, dict]]:
     """Best settings per ML model, as (unfitted pipeline with them, the settings)."""
     tuned = {}
-    for name, (pipeline, grid) in make_candidates(quick).items():
+    for name, (pipeline, grid) in make_candidates(quick, numeric).items():
         search = GridSearchCV(
             pipeline,
             grid,
@@ -227,15 +231,24 @@ def score_on_windows(model: object, run: dict) -> dict:
 
 
 def train_and_compare(
-    data: pd.DataFrame, quick: bool = False, test_from: date | None = None
+    data: pd.DataFrame,
+    quick: bool = False,
+    test_from: date | None = None,
+    numeric: list[str] = NUMERIC_FEATURES,
 ) -> dict:
-    """Train the 4 models and test them, window by window, on days they never saw."""
+    """Train the 4 models and test them, window by window, on days they never saw.
+
+    `numeric` picks the number inputs of the ML models (scripts/compare_inputs.py
+    tries other sets); the baseline only ever uses junction, day type and time.
+    """
     data = data.sort_values("slot_time", kind="stable").reset_index(drop=True)
     windows = make_windows(data, test_from)
     features, target = build_features(data), data["congestion_ratio"]
 
     before_first_window, _ = window_masks(data, windows[0])
-    tuned = tune(features[before_first_window], target[before_first_window], quick)
+    tuned = tune(
+        features[before_first_window], target[before_first_window], quick, numeric
+    )
 
     names = ["baseline", *tuned]
     per_window: dict[str, list[dict]] = {name: [] for name in names}
@@ -271,6 +284,7 @@ def train_and_compare(
         "fitted": fitted,  # per model, one fitted copy per window
         "predicted": predicted,  # per model, its guess for every row in a window
         "windows": windows,
+        "inputs": CATEGORICAL_FEATURES + list(numeric),
         "data": data,
         "features": features,
         "train_days": int(data.loc[before_first_window, "local_date"].nunique()),
@@ -335,7 +349,13 @@ def feature_importance(name: str, run: dict) -> list[dict]:
         )
         importances.append(result.importances_mean)
     ranked = sorted(
-        zip(FEATURES, np.mean(importances, axis=0), strict=True),
+        (
+            (feature, value)
+            for feature, value in zip(
+                run["features"].columns, np.mean(importances, axis=0), strict=True
+            )
+            if feature in run["inputs"]  # columns the model never sees score 0 anyway
+        ),
         key=lambda pair: pair[1],
         reverse=True,
     )
@@ -396,7 +416,7 @@ def build_card(name: str, run: dict, data: pd.DataFrame, notes: str = "") -> dic
             "rows": len(data),
             "hotspots": int(data["hotspot_id"].nunique()),
         },
-        "features": FEATURES,
+        "features": run["inputs"],
         "level_thresholds": {level: minimum for minimum, level in LEVEL_THRESHOLDS},
         "comparison": [
             {"name": model_name, **metrics} for model_name, metrics in results.items()

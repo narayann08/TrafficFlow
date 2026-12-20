@@ -5,6 +5,12 @@ Who calls this:  ml/train.py (training) and services/predictor.py (live forecast
 Why it exists:   training and forecasting must build inputs in exactly the same way,
                  or the model sees different numbers live than it learned from.
                  Only things known in advance are used (no current speed).
+
+Temperature is computed but NOT a model input (decided 20 Dec 2026 with
+scripts/compare_inputs.py): 99% of its changes are just the time of day, so it adds
+nothing the clock doesn't, while training sees the measured value and forecasts the
+predicted one. Rain stays: it is known in advance and can matter, but there has been
+no rain in the data yet, so its effect is still untested (re-run compare_inputs).
 """
 
 import numpy as np
@@ -16,7 +22,7 @@ from app.services import days
 DEFAULT_TEMPERATURE_C = 28.0  # used when no weather is known for a slot
 RAIN_THRESHOLD_MM = 0.5  # this much rain or more counts as "raining"
 CATEGORICAL_FEATURES = ["hotspot_id", "special_day_type"]
-NUMERIC_FEATURES = [
+NUMERIC_FEATURES = [  # the number inputs the ML models use
     "hour",
     "minute_of_day",
     "time_sin",
@@ -25,14 +31,15 @@ NUMERIC_FEATURES = [
     "is_weekend",
     "is_holiday",
     "rain_mm",
-    "temperature_c",
     "is_raining",
 ]
-FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES
+FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES  # every model input
+NOT_USED = ["temperature_c"]  # computed for comparisons only (see above)
+ALL_FEATURES = FEATURES + NOT_USED  # the columns build_features() returns
 
 
 def build_features(rows: pd.DataFrame) -> pd.DataFrame:
-    """Turn raw rows into model inputs.
+    """Turn raw rows into model inputs (ALL_FEATURES; the models pick FEATURES).
 
     `rows` needs: hotspot_id, slot_time (UTC, timezone-aware), rain_mm, temperature_c.
     Missing weather gets safe defaults (no rain, 28 °C).
@@ -62,4 +69,4 @@ def build_features(rows: pd.DataFrame) -> pd.DataFrame:
     features["rain_mm"] = rain.fillna(0.0).astype(float)
     features["temperature_c"] = temperature.fillna(DEFAULT_TEMPERATURE_C).astype(float)
     features["is_raining"] = (features["rain_mm"] >= RAIN_THRESHOLD_MM).astype(int)
-    return features[FEATURES]
+    return features[ALL_FEATURES]

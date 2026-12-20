@@ -18,7 +18,7 @@ from app.ml import model_store
 from app.ml.baseline import ANY_DAY, EVERYWHERE, SAME_DAY_TYPE, BaselineModel
 from app.ml.dataset import days_with_data, load_training_data
 from app.ml.evaluate import compute_metrics, level_confusion_matrix
-from app.ml.features import FEATURES, build_features
+from app.ml.features import ALL_FEATURES, FEATURES, build_features
 from app.ml.train import (
     build_card,
     choose_champion,
@@ -50,7 +50,7 @@ def test_features_use_indian_time() -> None:
     assert features.loc[0, "hour"] == 9
     assert features.loc[0, "minute_of_day"] == 540
     assert features.loc[0, "day_of_week"] == 2  # Wednesday
-    assert list(features.columns) == FEATURES
+    assert list(features.columns) == ALL_FEATURES
 
 
 def test_republic_day_is_a_holiday_and_missing_weather_is_safe() -> None:
@@ -230,6 +230,23 @@ def test_a_baseline_champion_gets_a_full_card() -> None:
     assert importance["minute_of_day"] > 0  # the baseline looks up the half hour
     assert importance.get("rain_mm", 0) == 0  # and never looks at rain
     assert sum(map(sum, card["confusion_matrix"])) == 5 * 48 * 2
+
+
+def test_models_do_not_use_temperature() -> None:
+    # temperature mostly repeats the time of day (features.py); it must not reach a model
+    rows = make_rows(date(2026, 12, 14), 9)
+    run = train_and_compare(rows, quick=True)
+    assert "temperature_c" not in run["inputs"]
+    features = build_features(rows.iloc[:96])
+    hotter = features.assign(temperature_c=features["temperature_c"] + 15)
+    for name in ("knn", "random_forest", "gradient_boosting"):
+        model = run["fitted"][name][-1]
+        assert np.array_equal(model.predict(features), model.predict(hotter)), name
+    card = build_card("random_forest", run, rows)
+    assert card["features"] == FEATURES
+    assert "temperature_c" not in {
+        item["feature"] for item in card["feature_importance"]
+    }
 
 
 def test_days_with_data_ignores_partial_days() -> None:
