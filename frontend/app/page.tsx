@@ -1,25 +1,27 @@
 "use client"
 
 /**
- * page.tsx (/): the Live page. A headline beside the live city summary, then the
- * framed map with the ranked junction list and a search box for both, what the levels mean, and
- * a road sign listing every junction. All data comes from GET /api/traffic/live via useLive().
+ * page.tsx (/): the Live page. A headline beside the live city board, then the
+ * map with the ranked junction list and a search box for both, what the levels
+ * mean, and every junction A to Z. All data comes from GET /api/traffic/live via useLive().
  */
 
+import { Radio } from "lucide-react"
 import { useRouter } from "next/navigation"
-import { useMemo, useState } from "react"
-import { JunctionSign } from "@/components/home/junction-sign"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { JunctionIndex } from "@/components/home/junction-index"
 import { LevelScale } from "@/components/home/level-scale"
-import { PageContainer } from "@/components/layout/page-container"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
-import { LoadingCard } from "@/components/states/loading-card"
 import { HotspotList } from "@/components/traffic/hotspot-list"
 import { JunctionSearch } from "@/components/traffic/junction-search"
 import { LiveHero } from "@/components/traffic/live-hero"
+import { Skeleton } from "@/components/ui/skeleton"
+import { toast } from "@/components/ui/toaster"
 import { useLive } from "@/hooks/use-api"
 import { useStarred } from "@/hooks/use-starred"
+import { formatIstTime } from "@/lib/format"
 import { matchesSearch } from "@/lib/search"
 import type { LiveHotspot, LiveResponse } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -41,67 +43,83 @@ function LiveBoard({ live }: { live: LiveResponse }) {
   }
 
   return (
-    <section id="live-map" className="mx-auto max-w-7xl scroll-mt-28 px-4 pb-16 sm:px-6 md:scroll-mt-20 lg:pb-24">
-      <h2 className="display text-4xl sm:text-5xl">Every junction, on one screen</h2>
-      <p className="mt-4 max-w-2xl text-lg leading-relaxed text-muted-foreground">
-        The list is ordered slowest first. Point at a row to find it on the map, or open it to see its day and its
-        typical week. Star the ones you use to keep them at the top of the list.
-      </p>
-      <JunctionSearch
-        query={query}
-        onQueryChange={setQuery}
-        onOpenFirst={openFirstMatch}
-        matchCount={matches.length}
-        totalCount={live.hotspots.length}
-      />
-      <div className="mt-4 rounded-[28px] border border-border bg-secondary p-2 sm:p-3">
-        <div className="panel grid overflow-hidden lg:h-[600px] lg:grid-cols-[minmax(0,1fr)_400px]">
-          <div className="h-[340px] lg:h-full">
-            <TrafficMap hotspots={matches} focusedId={focusedId} onFocusChange={setFocusedId} />
-          </div>
-          {/* on phones, search results go above the map: the keyboard would cover them below it */}
-          <div
-            className={cn(
-              "border-border lg:order-none lg:min-h-0 lg:border-y-0 lg:border-l lg:[&>section]:h-full",
-              query.trim() ? "order-first border-b" : "border-t",
-            )}
-          >
-            <HotspotList
-              hotspots={live.hotspots}
-              matches={matches}
-              focusedId={focusedId}
-              onFocusChange={setFocusedId}
-            />
-          </div>
+    <section id="live-map" className="shell scroll-mt-20">
+      <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+        <div>
+          <h2 className="display text-[28px] sm:text-[36px]">Every junction, slowest first</h2>
+          <p className="mt-2 max-w-xl text-[15px] leading-6 text-soft">
+            Point at a row to find it on the map and compare it with its usual. Star the ones you use to keep them on top.
+          </p>
+        </div>
+        <JunctionSearch
+          query={query}
+          onQueryChange={setQuery}
+          onOpenFirst={openFirstMatch}
+          matchCount={matches.length}
+          totalCount={live.hotspots.length}
+        />
+      </div>
+      <div className="panel mt-6 grid overflow-hidden lg:h-[640px] lg:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="h-[360px] lg:h-full">
+          <TrafficMap hotspots={matches} focusedId={focusedId} onFocusChange={setFocusedId} />
+        </div>
+        {/* on phones, search results go above the map: the keyboard would cover them below it */}
+        <div
+          className={cn(
+            "flex max-h-[560px] min-h-0 flex-col lg:order-none lg:max-h-none lg:border-t-0 lg:border-b-0 lg:border-l [&>section]:min-h-0 [&>section]:flex-1",
+            query.trim() ? "order-first border-b" : "border-t",
+          )}
+        >
+          <HotspotList hotspots={live.hotspots} matches={matches} focusedId={focusedId} onFocusChange={setFocusedId} />
         </div>
       </div>
     </section>
   )
 }
 
+/** Says so when a new half-hour reading arrives while the page is open. */
+function useNewReadingToast(updatedAt: string | null | undefined) {
+  const previous = useRef(updatedAt)
+  useEffect(() => {
+    if (updatedAt && previous.current && updatedAt !== previous.current) {
+      toast({ title: `New readings for ${formatIstTime(updatedAt)} IST`, description: "The map, list and figures are up to date" })
+    }
+    previous.current = updatedAt
+  }, [updatedAt])
+}
+
+function LoadingLive() {
+  return (
+    <div className="shell grid items-center gap-10 pt-10 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:pt-20" aria-busy="true" aria-label="Loading">
+      <div className="space-y-5">
+        <Skeleton className="h-3 w-48" />
+        <Skeleton className="h-14 w-full max-w-md" />
+        <Skeleton className="h-14 w-3/4 max-w-sm" />
+        <Skeleton className="h-4 w-full max-w-lg" />
+        <Skeleton className="h-4 w-2/3 max-w-md" />
+      </div>
+      <Skeleton className="h-[520px] w-full rounded-[16px]" />
+    </div>
+  )
+}
+
 export default function LivePage() {
   const { data, error, isLoading, mutate } = useLive()
+  useNewReadingToast(data?.updated_at)
 
-  if (isLoading) {
-    return (
-      <PageContainer className="space-y-5">
-        <LoadingCard lines={3} className="mx-auto max-w-2xl" />
-        <LoadingCard lines={8} />
-      </PageContainer>
-    )
-  }
+  if (isLoading) return <LoadingLive />
   if (error || !data) {
     return (
-      <PageContainer className="max-w-xl">
+      <div className="shell max-w-xl pt-16">
         <ErrorCard error={error} onRetry={() => mutate()} />
-      </PageContainer>
+      </div>
     )
   }
   if (data.hotspots.length === 0) {
     return (
-      <PageContainer className="max-w-xl">
-        <EmptyCard title="No readings yet" message="Traffic readings are saved every 30 minutes. The map fills in after the first one." />
-      </PageContainer>
+      <div className="shell max-w-xl pt-16">
+        <EmptyCard icon={Radio} title="No readings yet" message="Traffic readings are saved every 30 minutes. The map fills in after the first one." />
+      </div>
     )
   }
 
@@ -110,7 +128,7 @@ export default function LivePage() {
       <LiveHero live={data} />
       <LiveBoard live={data} />
       <LevelScale hotspots={data.hotspots} />
-      <JunctionSign hotspots={data.hotspots} />
+      <JunctionIndex hotspots={data.hotspots} />
     </>
   )
 }

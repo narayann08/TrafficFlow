@@ -13,8 +13,8 @@ export function UpdatedAgo({ isoUtc, isStale, className }: { isoUtc: string; isS
   const now = useNow()
   return (
     <span className={cn(isStale ? "font-medium text-warning" : "text-muted-foreground", className)}>
-      Updated {formatAgo(minutesAgo(isoUtc, now))}
-      {isStale && ", data delayed"}
+      {isStale ? "Delayed, " : "Updated "}
+      {formatAgo(minutesAgo(isoUtc, now))}
     </span>
   )
 }

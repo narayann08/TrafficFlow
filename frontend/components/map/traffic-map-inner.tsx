@@ -2,7 +2,7 @@
 
 /**
  * traffic-map-inner.tsx: a soft grey map of Ahmedabad with one level-coloured marker
- * per junction (slow and jammed ones pulse), over roads coloured by live traffic when
+ * per junction (slow and jammed ones a little larger), over roads coloured by live traffic when
  * NEXT_PUBLIC_TOMTOM_MAP_KEY is set. Loaded only via traffic-map.tsx (ssr: false).
  */
 
@@ -32,11 +32,11 @@ export interface TrafficMapProps {
 /** A CSS-only marker (no image files, which break in bundlers). */
 function markerIcon(hotspot: LiveHotspot, isFocused: boolean): L.DivIcon {
   const { fill, pulse } = LEVELS[hotspot.level]
-  const shouldPulse = pulse && !hotspot.is_stale
+  const isAlert = pulse && !hotspot.is_stale
   return L.divIcon({
     className: "",
     iconSize: [MARKER_SIZE_PX, MARKER_SIZE_PX],
-    html: `<span class="tf-marker" style="--c:${fill}" data-pulse="${shouldPulse}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"></span>`,
+    html: `<span class="tf-marker" style="--c:${fill}" data-alert="${isAlert}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"></span>`,
   })
 }
 
@@ -65,12 +65,16 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
               {hotspot.name}
             </Tooltip>
             <Popup>
-              <p className="text-sm font-semibold">{hotspot.name}</p>
-              <p className="mt-1 text-xs font-medium" style={{ color: LEVELS[hotspot.level].color }}>
-                {LEVELS[hotspot.level].label}, {formatPercent(hotspot.congestion_ratio)} of free-flow speed
-                {hotspot.is_stale && ", reading delayed"}
+              <p className="!m-0 text-sm font-medium">{hotspot.name}</p>
+              <p className="!m-0 mt-1 flex items-center gap-2 text-[12px]">
+                <span className="font-medium" style={{ color: LEVELS[hotspot.level].color }}>
+                  {LEVELS[hotspot.level].label}
+                </span>
+                <span className="readout text-muted-foreground">
+                  {formatPercent(hotspot.congestion_ratio)} of free flow{hotspot.is_stale && ", delayed"}
+                </span>
               </p>
-              <Link href={`/hotspots/${hotspot.id}`} className="mt-2 inline-block text-xs font-semibold !text-accent">
+              <Link href={`/hotspots/${hotspot.id}`} className="btn btn-secondary mt-3 h-8 w-full text-[13px] !text-foreground">
                 Open junction
               </Link>
             </Popup>
@@ -78,7 +82,7 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
         ))}
       </MapContainer>
       {hasRoads && (
-        <p className="pointer-events-none absolute bottom-10 left-3 sm:bottom-7 z-[1000] max-w-[calc(100%-1.5rem)] rounded-[10px] border border-border bg-card/95 px-3 py-2 text-xs leading-relaxed text-muted-foreground">
+        <p className="pointer-events-none absolute bottom-8 left-3 z-[1000] max-w-[calc(100%-1.5rem)] rounded-[8px] border border-border bg-card/95 px-3 py-2 text-[12px] leading-5 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm">
           <span className="font-medium text-foreground">Roads:</span> live, faint when free flowing.{" "}
           <span className="font-medium text-foreground">Dots:</span> our readings, every 30 min.
         </p>

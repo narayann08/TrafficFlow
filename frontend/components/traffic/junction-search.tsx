@@ -2,10 +2,12 @@
 
 /**
  * junction-search.tsx: the search box above the live map. Typing narrows the list
- * and the map together; Enter opens the first match. The page holds the text.
+ * and the map together; Enter opens the first match, Escape clears. "/" focuses it
+ * from anywhere on the page. The page holds the text.
  */
 
 import { Search, X } from "lucide-react"
+import { useEffect, useRef } from "react"
 
 interface JunctionSearchProps {
   query: string
@@ -17,43 +19,60 @@ interface JunctionSearchProps {
 
 export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, totalCount }: JunctionSearchProps) {
   const isSearching = query.trim() !== ""
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement
+      if (event.key !== "/" || target.closest("input, textarea, select, [contenteditable]")) return
+      event.preventDefault()
+      inputRef.current?.focus()
+    }
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [])
+
   return (
     <form
       role="search"
-      className="mt-8 flex flex-wrap items-center gap-x-4 gap-y-2"
+      className="flex w-full flex-wrap items-center gap-x-4 gap-y-2 sm:w-auto"
       onSubmit={(event) => {
         event.preventDefault()
         if (isSearching) onOpenFirst()
       }}
     >
-      <div className="relative w-full sm:max-w-md">
-        <Search className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
-        {/* 16px text: anything smaller makes iPhones zoom in on focus */}
+      <p role="status" className="readout order-last text-[12px] text-muted-foreground sm:order-first">
+        {isSearching ? `${matchCount} of ${totalCount}` : ""}
+      </p>
+      <div className="relative w-full sm:w-80">
+        <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
         <input
+          ref={inputRef}
           type="text"
           value={query}
           onChange={(event) => onQueryChange(event.target.value)}
           onKeyDown={(event) => event.key === "Escape" && onQueryChange("")}
           aria-label="Search junctions by name or area"
-          placeholder="Search a junction or area"
+          placeholder="Search junction or area"
           autoComplete="off"
           enterKeyHint="go"
-          className="h-12 w-full rounded-[10px] border border-border-strong bg-card pl-11 pr-12 text-base placeholder:text-muted-foreground"
+          className="field pr-12 pl-9"
         />
-        {query !== "" && (
+        {query !== "" ? (
           <button
             type="button"
             onClick={() => onQueryChange("")}
             aria-label="Clear search"
-            className="absolute right-0.5 top-0.5 grid size-11 place-items-center rounded-[10px] text-muted-foreground hover:text-foreground"
+            className="absolute top-1 right-1 grid size-8 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
           >
-            <X className="size-4" aria-hidden />
+            <X className="size-4" strokeWidth={1.75} aria-hidden />
           </button>
+        ) : (
+          <kbd className="readout pointer-events-none absolute top-1/2 right-2.5 hidden h-5 -translate-y-1/2 place-items-center rounded-[4px] border border-border-strong px-1.5 text-[11px] text-muted-foreground sm:grid">
+            /
+          </kbd>
         )}
       </div>
-      <p role="status" className="readout text-sm text-muted-foreground">
-        {isSearching && `${matchCount} of ${totalCount} junctions`}
-      </p>
     </form>
   )
 }

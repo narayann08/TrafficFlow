@@ -10,7 +10,7 @@ import type { TrafficMapProps } from "@/components/map/traffic-map-inner"
 
 const TrafficMapInner = dynamic(() => import("./traffic-map-inner"), {
   ssr: false,
-  loading: () => <div className="h-full w-full animate-pulse bg-muted" />,
+  loading: () => <div className="h-full w-full animate-pulse bg-muted motion-reduce:animate-none" aria-label="Loading the map" />,
 })
 
 export function TrafficMap(props: TrafficMapProps) {
