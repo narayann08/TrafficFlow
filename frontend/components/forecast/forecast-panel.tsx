@@ -2,7 +2,8 @@
 
 /**
  * forecast-panel.tsx: the junction page's forecast (GET /api/forecast/{id}):
- * a day picker (today + 6 days), the chart, hints, and what made the forecast.
+ * a day picker (today + 6 days), the busiest time beside the title, the chart,
+ * hints, and what made the forecast.
  * Before there is enough data (409) it shows the collecting-data progress instead.
  */
 
@@ -96,12 +97,30 @@ function ForecastBody({ id, date }: { id: string; date: string }) {
   )
 }
 
+/** "Busiest 6–8 pm": the page's most useful fact, so it sits beside the title. */
+function BusiestTime({ id, date }: { id: string; date: string }) {
+  const { data } = useForecast(id, date) // the same request as the body's, shared by SWR
+  if (!data) return null
+  return (
+    <p className="text-[15px] text-soft">
+      {data.busiest ? (
+        <>
+          Busiest <span className="font-semibold text-foreground">{data.busiest.replace(/ (am|pm)$/, "\u00a0$1")}</span>
+        </>
+      ) : (
+        "Free flow expected all day"
+      )}
+    </p>
+  )
+}
+
 export function ForecastPanel({ id }: { id: string }) {
   const today = useTodayIst()
   const [offset, setOffset] = useState(0)
   // one cheap request tells whether forecasts exist yet (409 = still collecting data)
   const probe = useForecast(id, today)
   if (probe.error instanceof ApiError && probe.error.status === 409) return <CollectingDataCard />
+  const date = today ? addDays(today, offset) : null
 
   const days = today
     ? Array.from({ length: FORECAST_DAYS }, (_, day) => ({ value: day, label: dayChipLabel(addDays(today, day), today) }))
@@ -110,10 +129,13 @@ export function ForecastPanel({ id }: { id: string }) {
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-semibold">Forecast</h2>
+        <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+          <h2 className="font-semibold">Forecast</h2>
+          {date && <BusiestTime id={id} date={date} />}
+        </div>
         {today && <Segmented label="Forecast day" options={days} value={offset} onChange={setOffset} size="sm" />}
       </div>
-      {today ? <ForecastBody id={id} date={addDays(today, offset)} /> : <LoadingCard bare lines={6} />}
+      {date ? <ForecastBody id={id} date={date} /> : <LoadingCard bare lines={6} />}
     </section>
   )
 }

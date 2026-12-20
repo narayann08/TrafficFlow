@@ -24,7 +24,7 @@ export function methodNote(status: ModelStatus): string {
   }
   if (status.model_version) {
     // a trained "champion" that is the baseline: no ML model beat it by enough
-    return "Based on historical averages for each half hour. The ML models did not beat them by enough yet."
+    return "Based on the usual traffic for each half hour. Our forecasting models haven't beaten that by enough yet."
   }
-  return "Based on historical averages for each half hour (ML model not trained yet)."
+  return "Based on the usual traffic for each half hour so far, and still learning from more days."
 }

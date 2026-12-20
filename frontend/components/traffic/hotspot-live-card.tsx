@@ -135,10 +135,13 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
       </div>
       <dl className="mt-6 grid grid-cols-2 divide-x divide-border border-t border-border pt-5">
         <Fact label="10 min on empty roads now takes" value={`${tripMinutes(latest.congestion_ratio)} min`} />
-        <Fact label="Slowest quarter of roads" value={formatPercent(latest.slowest_ratio)} />
+        <Fact label="Its slowest roads" value={formatPercent(latest.slowest_ratio)} />
       </dl>
       {latest.road_closure && <p className="mt-4 text-sm font-medium text-destructive">Part of a road here is reported closed</p>}
-      <p className="mt-4 text-[12px] leading-5 text-muted-foreground">Measured by travel time on the main roads within 250 m.</p>
+      <p className="mt-4 text-[12px] leading-5 text-muted-foreground text-pretty">
+        Measured by travel time on the main roads within 250&nbsp;m. Its slowest roads are the worst quarter of them, so
+        one jammed approach doesn&apos;t hide in the average.
+      </p>
     </section>
   )
 }

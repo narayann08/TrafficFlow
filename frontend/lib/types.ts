@@ -152,6 +152,7 @@ export interface ForecastResponse extends ModelStatus {
   date: string // IST date, YYYY-MM-DD
   generated_at: string
   slots: ForecastSlot[] // 48, from 00:00 IST
+  busiest: string | null // the busiest 2-hour window, "6–8 pm"; null = free flow all day
   hints: string[]
 }
 
