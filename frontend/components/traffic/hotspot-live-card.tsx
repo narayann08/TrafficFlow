@@ -22,20 +22,29 @@ import { cn } from "@/lib/utils"
 
 const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
 
+/** A dot sitting on the scale; Now is solid with its label above, Usual hollow with its label below. */
 function Marker({ ratio, label, hollow }: { ratio: number; label: string; hollow?: boolean }) {
   const position = Math.min(1, Math.max(0, ratio)) * 100
   return (
-    <div
-      className={cn("absolute flex -translate-x-1/2 flex-col items-center", hollow ? "top-[18px]" : "bottom-[18px]")}
+    <span
+      className={cn(
+        "absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
+        hollow ? "z-0 border-2 border-foreground bg-card" : "z-10 bg-foreground ring-2 ring-card",
+      )}
       style={{ left: `${position}%` }}
+      aria-hidden
     >
-      {!hollow && <span className="readout mb-1 text-[11px] whitespace-nowrap text-foreground">{label}</span>}
       <span
-        className={cn("size-3 rounded-full", hollow ? "border-2 border-foreground bg-card" : "bg-foreground ring-2 ring-card")}
-        aria-hidden
-      />
-      {hollow && <span className="readout mt-1 text-[11px] whitespace-nowrap text-muted-foreground">{label}</span>}
-    </div>
+        className={cn(
+          "readout absolute text-[11px] whitespace-nowrap",
+          // near the ends the label leans inwards so it stays inside the card
+          position > 85 ? "right-0" : position < 15 ? "left-0" : "left-1/2 -translate-x-1/2",
+          hollow ? "top-full mt-1.5 text-muted-foreground" : "bottom-full mb-1.5 text-foreground",
+        )}
+      >
+        {label} {formatPercent(ratio)}
+      </span>
+    </span>
   )
 }
 
