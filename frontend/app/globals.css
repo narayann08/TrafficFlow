@@ -84,8 +84,8 @@
 }
 
 @theme inline {
-  --font-sans: var(--font-geist), ui-sans-serif, system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-overpass), ui-sans-serif, system-ui, sans-serif; /* no monospace on this site */
 
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -137,9 +137,6 @@
   html.dark {
     color-scheme: dark;
   }
-  body {
-    font-feature-settings: "ss01", "cv11";
-  }
   :focus-visible {
     outline: 2px solid var(--accent);
     outline-offset: 2px;
@@ -179,23 +176,21 @@
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-sm);
   }
-  /* Figures that change: mono, tabular. */
+  /* Figures that change: tabular digits, so numbers don't jitter as they update. */
   .readout {
-    font-family: var(--font-mono);
     font-variant-numeric: tabular-nums;
-    letter-spacing: 0;
   }
-  /* Large headlines. */
+  /* Large headlines: bold like a road sign. */
   .display {
-    font-weight: 500;
-    letter-spacing: -0.03em;
-    line-height: 1.04;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.05;
   }
-  /* Large figures in the interface face. */
+  /* Large figures. */
   .figure {
-    font-weight: 500;
+    font-weight: 600;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
     line-height: 1;
   }
 

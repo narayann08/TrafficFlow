@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * forecast-chart.tsx: one IST day at one junction. The forecast is a dashed line
+ * forecast-chart.tsx: one day (Indian time) at one junction. The forecast is a dashed line
  * in the colour of its level (like the history chart's line); what was really
  * measured so far is a solid line in text ink. Grid lines mark where levels start.
  */
@@ -12,7 +12,7 @@ import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-
 import { signalGradient } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
 import { useNow } from "@/hooks/use-now"
-import { formatPercent } from "@/lib/format"
+import { clock, formatPercent } from "@/lib/format"
 import type { ForecastSlot } from "@/lib/types"
 
 const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
@@ -32,7 +32,7 @@ function SlotTooltip({ active, payload }: { active?: boolean; payload?: { payloa
   const point = payload?.[0]?.payload
   if (!active || !point) return null
   return (
-    <ChartTooltip title={`${point.slot.local_time} IST`}>
+    <ChartTooltip title={clock(point.slot.local_time)}>
       <TooltipRow label="Forecast" value={formatPercent(point.forecast)} />
       {point.measured !== null && <TooltipRow label="Measured" value={formatPercent(point.measured)} />}
       <LevelTag level={point.slot.level} className="pt-0.5 text-[12px]" />
@@ -89,7 +89,10 @@ export function ForecastChart({ slots }: { slots: ForecastSlot[] }) {
             scale="time"
             domain={[first, last]}
             ticks={ticks}
-            tickFormatter={(time: number) => slots[Math.round((time - first) / (HOUR_MS / 2))]?.local_time ?? ""}
+            tickFormatter={(time: number) => {
+              const slot = slots[Math.round((time - first) / (HOUR_MS / 2))]
+              return slot ? clock(slot.local_time) : ""
+            }}
             {...AXIS_PROPS}
           />
           <YAxis domain={[0, 1]} ticks={Y_TICKS} tickFormatter={formatPercent} width={44} {...AXIS_PROPS} />
@@ -99,7 +102,7 @@ export function ForecastChart({ slots }: { slots: ForecastSlot[] }) {
               x={now}
               stroke="var(--border-strong)"
               strokeDasharray="2 3"
-              label={{ value: "Now", position: "insideTopRight", fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-geist-mono)" }}
+              label={{ value: "Now", position: "insideTopRight", fill: "var(--muted-foreground)", fontSize: 11, fontFamily: "var(--font-sans)" }}
             />
           )}
           <Line

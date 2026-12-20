@@ -22,7 +22,7 @@ export function CollectingDataCard() {
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-medium">Forecast</h2>
+        <h2 className="font-semibold">Forecast</h2>
         <DayProgress.Count days={daysCollected} needed={minTrainingDays} />
       </div>
       <DayProgress days={daysCollected} needed={minTrainingDays} />

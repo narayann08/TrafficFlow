@@ -184,7 +184,7 @@ export function ModelCard() {
     <div className="space-y-5">
       <section className="panel space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-medium">In use: {champion.label}</h2>
+          <h2 className="font-semibold">In use: {champion.label}</h2>
           <p className="mt-1 text-[13px] text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
         </div>
         <p className="mt-1 text-[13px] text-muted-foreground">
@@ -197,14 +197,14 @@ export function ModelCard() {
         <ComparisonTable data={data} />
         <p className="text-[12px] leading-5 text-muted-foreground">
           Average error is in percentage points of free-flow speed (lower is better); the ± is how much it moved between windows. Level right is how often the predicted level
-          (Low, Normal, High, Heavy) was the real one. Macro-F1 weighs all four levels equally, so rare jams count as much as free roads.
+          (free flow, moderate, slow, jammed) was the real one. Macro-F1 weighs all four levels equally, so rare jams count as much as free roads.
         </p>
       </section>
       <div className="grid gap-5 lg:grid-cols-2">
         {data.feature_importance.length > 0 && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h2 className="font-medium">What the model relies on most</h2>
+              <h2 className="font-semibold">What the model relies on most</h2>
               <p className="mt-1 text-[13px] text-muted-foreground">How much worse it gets when each input is scrambled.</p>
             </div>
             <Importance items={data.feature_importance} />
@@ -213,7 +213,7 @@ export function ModelCard() {
         {data.confusion_matrix.length === LEVEL_ORDER.length && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h2 className="font-medium">Right level, by level</h2>
+              <h2 className="font-semibold">Right level, by level</h2>
               <p className="mt-1 text-[13px] text-muted-foreground">On all test days together. Jams are rarer, so they are harder to learn.</p>
             </div>
             <ConfusionTable matrix={data.confusion_matrix} />

@@ -133,7 +133,7 @@ export function AccuracyPanel() {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div>
-        <h2 className="font-medium">Were we right? Last {DAYS} days</h2>
+        <h2 className="font-semibold">Were we right? Last {DAYS} days</h2>
         <p className="mt-1 text-[13px] text-muted-foreground">
           How often the forecast level matched what really happened, checked every day on days no model had seen.
         </p>

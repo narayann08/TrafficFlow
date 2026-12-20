@@ -24,7 +24,7 @@ export function EmptyCard({
       <span className="grid size-9 place-items-center rounded-[8px] bg-muted text-muted-foreground">
         <Icon className="size-[18px]" strokeWidth={1.75} aria-hidden />
       </span>
-      <p className="mt-4 font-medium">{title}</p>
+      <p className="mt-4 font-semibold">{title}</p>
       <p className="mt-1 max-w-md text-sm leading-6 text-soft">{message}</p>
       {children}
     </div>

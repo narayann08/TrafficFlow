@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * history-panel.tsx: "Last 24 hours / Last 7 days" section of the junction page:
+ * history-panel.tsx: "Recent readings" section (24 hours / 7 days) of the junction page:
  * range picker, one-line summary, and the HistoryChart (GET /api/traffic/{id}/history).
  */
 
@@ -12,7 +12,7 @@ import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { Segmented } from "@/components/ui/segmented"
 import { useHistory } from "@/hooks/use-api"
-import { formatIstDay, formatPercent } from "@/lib/format"
+import { clock, formatIstDay, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
 
@@ -26,8 +26,8 @@ function slowestSummary(points: HistoryPoint[]): React.ReactNode {
   const slowest = points.reduce((worst, point) => (point.congestion_ratio < worst.congestion_ratio ? point : worst))
   return (
     <>
-      Slowest: {formatIstDay(slowest.slot_time)}, <span className="readout text-foreground">{slowest.local_time}</span> at{" "}
-      <span className="readout text-foreground">{formatPercent(slowest.congestion_ratio)}</span> ({LEVELS[slowest.level].label.toLowerCase()})
+      Slowest was {formatIstDay(slowest.slot_time)} at {clock(slowest.local_time)}:{" "}
+      <span className="readout font-semibold text-foreground">{formatPercent(slowest.congestion_ratio)}</span> ({LEVELS[slowest.level].label.toLowerCase()})
     </>
   )
 }
@@ -52,7 +52,7 @@ export function HistoryPanel({ id }: { id: string }) {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-medium">Congestion over time</h2>
+        <h2 className="font-semibold">Recent readings</h2>
         <Segmented label="Time range" options={RANGES} value={hours} onChange={setHours} size="sm" />
       </div>
       <HistoryBody id={id} hours={hours} />

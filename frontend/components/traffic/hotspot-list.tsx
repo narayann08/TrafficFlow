@@ -43,8 +43,8 @@ function HotspotRow({ hotspot, rank, isFocused, isStarred, onEnter, onLeave }: R
         onBlur={onLeave}
         className="grid min-w-0 flex-1 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-2 py-2.5 pl-4 outline-offset-[-2px]"
       >
-        <span className="readout text-[12px] text-muted-foreground">
-          {isStarred ? <Star className="size-3.5 fill-current text-accent" strokeWidth={1.75} aria-label="Starred" /> : String(rank).padStart(2, "0")}
+        <span className="readout text-[13px] text-muted-foreground">
+          {isStarred ? <Star className="size-3.5 fill-current text-accent" strokeWidth={1.75} aria-label="Starred" /> : rank}
         </span>
         <span className="min-w-0">
           <span className="flex items-center gap-2">
@@ -56,7 +56,7 @@ function HotspotRow({ hotspot, rank, isFocused, isStarred, onEnter, onLeave }: R
           </span>
         </span>
         <span className="flex flex-col items-end gap-0.5 pl-2">
-          <span className="readout text-sm">{formatPercent(hotspot.congestion_ratio)}</span>
+          <span className="readout text-[15px] font-semibold">{formatPercent(hotspot.congestion_ratio)}</span>
           <LevelTag level={hotspot.level} className="text-[12px]" />
         </span>
       </Link>
@@ -113,7 +113,7 @@ export function HotspotList({
     <section className="flex min-h-0 flex-col" aria-label={hasStarred ? "Junctions: starred, then slowest" : "Junctions: slowest first"}>
       <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4 text-[12px] text-muted-foreground">
         <span>{hasStarred ? "Starred, then slowest" : "Slowest first"}</span>
-        <span>% of free-flow speed</span>
+        <span>Speed vs empty road</span>
       </div>
       <ol ref={listRef} className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
         {matches.length === 0 && (

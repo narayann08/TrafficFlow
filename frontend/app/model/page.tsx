@@ -53,12 +53,9 @@ export default function ModelPage() {
             key={step.title}
             className="bg-card p-6 transition-colors duration-150 hover:bg-[color-mix(in_srgb,var(--muted)_50%,var(--card))]"
           >
-            <p className="flex items-center gap-3 text-[12px] text-muted-foreground">
-              <span className="readout">{String(index + 1).padStart(2, "0")}</span>
-              <span className="h-px flex-1 bg-border" aria-hidden />
-            </p>
-            <p className="figure mt-6 text-[32px]">{step.figure}</p>
-            <h2 className="mt-4 font-medium">{step.title}</h2>
+            <p className="text-[13px] text-muted-foreground">Step {index + 1}</p>
+            <p className="figure mt-4 text-[32px]">{step.figure}</p>
+            <h2 className="mt-4 font-semibold">{step.title}</h2>
             <p className="mt-2 text-sm leading-6 text-soft">{step.text}</p>
           </li>
         ))}

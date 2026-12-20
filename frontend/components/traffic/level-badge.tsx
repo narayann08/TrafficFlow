@@ -6,6 +6,6 @@
 import { LevelTag } from "@/components/ui/lamp"
 import type { Level } from "@/lib/levels"
 
-export function LevelBadge({ level, className, description }: { level: Level; className?: string; description?: boolean }) {
-  return <LevelTag level={level} className={className} description={description} />
+export function LevelBadge({ level, className }: { level: Level; className?: string }) {
+  return <LevelTag level={level} className={className} />
 }

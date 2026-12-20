@@ -9,12 +9,11 @@
 
 import { Radio } from "lucide-react"
 import { EmptyCard } from "@/components/states/empty-card"
-import { UpdatedAgo } from "@/components/traffic/updated-ago"
 import { LevelTag } from "@/components/ui/lamp"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePattern } from "@/hooks/use-api"
 import { useCountUp } from "@/hooks/use-count-up"
-import { formatPercent } from "@/lib/format"
+import { clock, formatPercent, tripMinutes } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
 import type { LatestReading } from "@/lib/types"
 import { compareWithUsual, slotLabel, usualCell } from "@/lib/usual"
@@ -84,8 +83,8 @@ function NowVsUsual({ id, latest }: { id: string; latest: LatestReading }) {
           >
             {comparison.text}
           </span>
-          . Usual on <span className="readout">{slotLabel(cell)}</span> is <span className="readout">{formatPercent(cell.average_ratio)}</span>, from{" "}
-          {cell.samples} readings.
+          . Usually <span className="readout">{formatPercent(cell.average_ratio)}</span> on {slotLabel(cell)}, from {cell.samples}{" "}
+          {cell.samples === 1 ? "reading" : "readings"}.
         </p>
       ) : (
         <p className="text-sm text-muted-foreground">No usual for this hour yet: it appears once this weekday and hour have readings.</p>
@@ -98,7 +97,7 @@ function Fact({ label, value }: { label: string; value: string }) {
   return (
     <div className="px-4 first:pl-0">
       <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="readout mt-1 text-[15px]">{value}</dd>
+      <dd className="readout mt-1 text-[17px] font-semibold">{value}</dd>
     </div>
   )
 }
@@ -118,22 +117,25 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
   return (
     <section className="panel flex flex-col p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-medium">Right now</h2>
-        <UpdatedAgo isoUtc={latest.slot_time} isStale={latest.is_stale} className="readout text-[12px]" />
+        <h2 className="font-semibold">Right now</h2>
+        <p className={latest.is_stale ? "text-[13px] font-medium text-warning" : "text-[13px] text-muted-foreground"}>
+          {latest.is_stale ? "Delayed · " : ""}
+          {clock(latest.local_time)} reading
+        </p>
       </div>
       <div className="mt-6 flex items-end justify-between gap-4">
         <div>
           <p className="figure text-[64px]">{formatPercent(shown)}</p>
           <p className="mt-2 text-[13px] text-muted-foreground">of free-flow speed</p>
         </div>
-        <LevelTag level={latest.level} description className="mb-6 text-sm" />
+        <LevelTag level={latest.level} className="mb-6 text-sm" />
       </div>
       <div className="mt-6">
         <NowVsUsual id={id} latest={latest} />
       </div>
       <dl className="mt-6 grid grid-cols-2 divide-x divide-border border-t border-border pt-5">
+        <Fact label="10 min on empty roads now takes" value={`${tripMinutes(latest.congestion_ratio)} min`} />
         <Fact label="Slowest quarter of roads" value={formatPercent(latest.slowest_ratio)} />
-        <Fact label="Reading for" value={`${latest.local_time} IST`} />
       </dl>
       {latest.road_closure && <p className="mt-4 text-sm font-medium text-destructive">Part of a road here is reported closed</p>}
       <p className="mt-4 text-[12px] leading-5 text-muted-foreground">Measured by travel time on the main roads within 250 m.</p>

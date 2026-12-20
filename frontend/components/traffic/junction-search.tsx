@@ -2,7 +2,7 @@
 
 /**
  * junction-search.tsx: the search box above the live map. Typing narrows the list
- * and the map together; Enter opens the first match, Escape clears. "/" focuses it
+ * and the map together; Enter opens the first match, Escape clears. "/" also focuses it
  * from anywhere on the page. The page holds the text.
  */
 
@@ -41,8 +41,8 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
         if (isSearching) onOpenFirst()
       }}
     >
-      <p role="status" className="readout order-last text-[12px] text-muted-foreground sm:order-first">
-        {isSearching ? `${matchCount} of ${totalCount}` : ""}
+      <p role="status" className="readout order-last text-[13px] text-muted-foreground sm:order-first">
+        {isSearching ? `${matchCount} of ${totalCount} junctions` : ""}
       </p>
       <div className="relative w-full sm:w-80">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
@@ -58,7 +58,7 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
           enterKeyHint="go"
           className="field pr-12 pl-9"
         />
-        {query !== "" ? (
+        {query !== "" && (
           <button
             type="button"
             onClick={() => onQueryChange("")}
@@ -67,10 +67,6 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
           >
             <X className="size-4" strokeWidth={1.75} aria-hidden />
           </button>
-        ) : (
-          <kbd className="readout pointer-events-none absolute top-1/2 right-2.5 hidden h-5 -translate-y-1/2 place-items-center rounded-[4px] border border-border-strong px-1.5 text-[11px] text-muted-foreground sm:grid">
-            /
-          </kbd>
         )}
       </div>
     </form>

@@ -13,8 +13,8 @@ import type { Level } from "@/lib/types"
 export type { Level }
 
 export interface LevelInfo {
-  label: string
-  description: string
+  label: string // the level's name on screen, the same word everywhere
+  description: string // one line explaining it, for the legend
   cityPhrase: string // finishes "Ahmedabad is ..."
   color: string // for text: a CSS colour such as "var(--level-low)", usable in style props and SVG
   fill: string // for bars, dots, lines and markers: the brighter lamp colour
@@ -24,19 +24,19 @@ export interface LevelInfo {
 
 export const LEVELS: Record<Level, LevelInfo> = {
   low: {
-    label: "Low", description: "Free flowing", cityPhrase: "moving freely",
+    label: "Free flow", description: "Close to empty-road speed", cityPhrase: "moving freely",
     color: "var(--level-low)", fill: "var(--lamp-low)", pulse: false, minRatio: 0.8,
   },
   normal: {
-    label: "Normal", description: "Moderate", cityPhrase: "busy but moving",
+    label: "Moderate", description: "Busy, but moving", cityPhrase: "busy but moving",
     color: "var(--level-normal)", fill: "var(--lamp-normal)", pulse: false, minRatio: 0.6,
   },
   high: {
-    label: "High", description: "Slow", cityPhrase: "running slow",
+    label: "Slow", description: "Noticeably slower than usual roads", cityPhrase: "running slow",
     color: "var(--level-high)", fill: "var(--lamp-high)", pulse: true, minRatio: 0.4,
   },
   heavy: {
-    label: "Heavy", description: "Jammed", cityPhrase: "jammed",
+    label: "Jammed", description: "Stop and go", cityPhrase: "jammed",
     color: "var(--level-heavy)", fill: "var(--lamp-heavy)", pulse: true, minRatio: 0,
   },
 }

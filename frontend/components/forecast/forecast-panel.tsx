@@ -19,7 +19,7 @@ import { useTodayIst } from "@/hooks/use-today-ist"
 import { ApiError } from "@/lib/api"
 import { addDays, dayChipLabel, FORECAST_DAYS } from "@/lib/dates"
 import { methodNote } from "@/lib/forecast-method"
-import { formatPercent } from "@/lib/format"
+import { clock, formatPercent } from "@/lib/format"
 import type { ForecastResponse } from "@/lib/types"
 
 /** The whole day as a table, for screen readers and anyone who prefers numbers. */
@@ -34,7 +34,7 @@ function ForecastTable({ data }: { data: ForecastResponse }) {
         <table className="w-full text-left">
           <thead className="sticky top-0 bg-muted text-[12px] text-muted-foreground">
             <tr>
-              <th className="px-4 py-2 font-normal">Time, IST</th>
+              <th className="px-4 py-2 font-normal">Time</th>
               <th className="px-4 py-2 text-right font-normal">Forecast</th>
               <th className="px-4 py-2 font-normal">Level</th>
               <th className="px-4 py-2 text-right font-normal">Measured</th>
@@ -43,7 +43,7 @@ function ForecastTable({ data }: { data: ForecastResponse }) {
           <tbody className="divide-y divide-border">
             {data.slots.map((slot) => (
               <tr key={slot.slot_time} className="transition-colors hover:bg-muted/60">
-                <td className="readout px-4 py-2">{slot.local_time}</td>
+                <td className="readout px-4 py-2">{clock(slot.local_time)}</td>
                 <td className="readout px-4 py-2 text-right">{formatPercent(slot.predicted_ratio)}</td>
                 <td className="px-4 py-2">
                   <LevelTag level={slot.level} className="text-[12px]" />
@@ -103,7 +103,7 @@ export function ForecastPanel({ id }: { id: string }) {
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="font-medium">Forecast</h2>
+        <h2 className="font-semibold">Forecast</h2>
         {today && <Segmented label="Forecast day" options={days} value={offset} onChange={setOffset} size="sm" />}
       </div>
       {today ? <ForecastBody id={id} date={addDays(today, offset)} /> : <LoadingCard bare lines={6} />}

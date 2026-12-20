@@ -4,6 +4,7 @@
  * (GET /api/traffic/{id}/pattern); the difference is told in percentage points.
  */
 
+import { clockHour } from "@/lib/format"
 import type { PatternCell } from "@/lib/types"
 
 const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
@@ -13,6 +14,7 @@ const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
   hourCycle: "h23",
 })
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"]
 const ABOUT_THE_SAME_PTS = 4 // within this many points counts as "about usual"
 
 /** IST weekday (0 = Monday, as the API counts) and hour for a moment. */
@@ -28,9 +30,14 @@ export function usualCell(cells: PatternCell[], at: Date): PatternCell | undefin
   return cells.find((cell) => cell.day_of_week === day && cell.hour === hour)
 }
 
-/** "Sun 17:00", the slot a usual value belongs to. */
+/** "Sundays at 5 pm", the slot a usual value belongs to. */
 export function slotLabel(cell: PatternCell): string {
-  return `${WEEKDAYS[cell.day_of_week]} ${String(cell.hour).padStart(2, "0")}:00`
+  return `${WEEKDAY_NAMES[cell.day_of_week]}s at ${clockHour(cell.hour)}`
+}
+
+/** 0 -> "Monday" (the API counts Monday as 0). */
+export function weekdayName(day: number): string {
+  return WEEKDAY_NAMES[day] ?? ""
 }
 
 export type Comparison = { tone: "slower" | "usual" | "freer"; points: number; text: string }
@@ -38,8 +45,8 @@ export type Comparison = { tone: "slower" | "usual" | "freer"; points: number; t
 /** Now against usual, in whole percentage points of free-flow speed. */
 export function compareWithUsual(now: number, usual: number): Comparison {
   const points = Math.round((usual - now) * 100)
-  if (Math.abs(points) < ABOUT_THE_SAME_PTS) return { tone: "usual", points, text: "About as usual for this hour" }
+  if (Math.abs(points) < ABOUT_THE_SAME_PTS) return { tone: "usual", points, text: "About the same as usual" }
   return points > 0
-    ? { tone: "slower", points, text: `${points} pts slower than usual` }
-    : { tone: "freer", points: -points, text: `${-points} pts freer than usual` }
+    ? { tone: "slower", points, text: `${points} points slower than usual` }
+    : { tone: "freer", points: -points, text: `${-points} points freer than usual` }
 }

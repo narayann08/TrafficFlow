@@ -51,7 +51,7 @@ export function ErrorCard({
     <div role="alert" className={cn("panel flex gap-3 p-5 sm:p-6", className)}>
       <CircleAlert className="mt-0.5 size-[18px] shrink-0 text-destructive" strokeWidth={1.75} aria-hidden />
       <div className="min-w-0 flex-1">
-        <p className="font-medium">{title}</p>
+        <p className="font-semibold">{title}</p>
         <p className="mt-1 text-sm leading-6 text-soft">{message}</p>
         {onRetry && (
           <div className="mt-4 flex flex-wrap items-center gap-3">

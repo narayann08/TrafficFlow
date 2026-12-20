@@ -11,7 +11,7 @@ import { createPortal } from "react-dom"
 import { LevelTag } from "@/components/ui/lamp"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useHistory, usePattern } from "@/hooks/use-api"
-import { formatPercent } from "@/lib/format"
+import { clock, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 import { compareWithUsual, slotLabel, usualCell } from "@/lib/usual"
@@ -38,8 +38,8 @@ function RecentBars({ id }: { id: string }) {
         ))}
       </div>
       <div className="readout mt-1.5 flex justify-between text-[11px] text-muted-foreground">
-        <span>{recent[0].local_time}</span>
-        <span>{recent[recent.length - 1].local_time}</span>
+        <span>{clock(recent[0].local_time)}</span>
+        <span>{clock(recent[recent.length - 1].local_time)}</span>
       </div>
     </div>
   )
@@ -62,7 +62,7 @@ function UsualLine({ hotspot }: { hotspot: LiveHotspot }) {
         {comparison.text}
       </p>
       <p className="text-[12px] text-muted-foreground">
-        Usual on <span className="readout">{slotLabel(cell)}</span>: <span className="readout text-soft">{formatPercent(cell.average_ratio)}</span>
+        Usually <span className="readout text-soft">{formatPercent(cell.average_ratio)}</span> on {slotLabel(cell)}
       </p>
     </div>
   )
@@ -83,14 +83,14 @@ export function JunctionPeek({ hotspot, anchor }: { hotspot: LiveHotspot; anchor
     >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-medium">{hotspot.name}</p>
+          <p className="truncate text-sm font-semibold">{hotspot.name}</p>
           <p className="truncate text-[12px] text-muted-foreground">{hotspot.area}</p>
         </div>
-        <p className="readout text-xl leading-none">{formatPercent(hotspot.congestion_ratio)}</p>
+        <p className="readout text-xl leading-none font-semibold">{formatPercent(hotspot.congestion_ratio)}</p>
       </div>
       <div className="mt-3 flex items-center justify-between gap-3">
-        <LevelTag level={hotspot.level} description />
-        <span className="readout text-[11px] text-muted-foreground">{hotspot.local_time} IST</span>
+        <LevelTag level={hotspot.level} />
+        <span className="readout text-[12px] text-muted-foreground">{clock(hotspot.local_time)} reading</span>
       </div>
       <div className="my-3 h-px bg-border" />
       <UsualLine hotspot={hotspot} />

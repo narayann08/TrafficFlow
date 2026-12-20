@@ -11,7 +11,7 @@ import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YA
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { aloneDot, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
-import { formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
+import { clock, formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
 import type { HistoryPoint } from "@/lib/types"
 
 const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
@@ -23,7 +23,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   const point = payload?.[0]?.payload?.point
   if (!active || !point) return null
   return (
-    <ChartTooltip title={`${formatIstDay(point.slot_time)}, ${point.local_time} IST`}>
+    <ChartTooltip title={`${formatIstDay(point.slot_time)}, ${clock(point.local_time)}`}>
       <TooltipRow label={<LevelTag level={point.level} className="text-[12px]" />} value={formatPercent(point.congestion_ratio)} />
     </ChartTooltip>
   )

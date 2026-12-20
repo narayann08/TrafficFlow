@@ -3,7 +3,7 @@
  * colour, always next to the level's word (never colour alone).
  *
  *   <Lamp level="high" />           the dot on its own, beside other text
- *   <LevelTag level="high" />        lamp + "High", the word in the level's text colour
+ *   <LevelTag level="high" />        lamp + "Slow", the word in the level's text colour
  */
 
 import { LEVELS, type Level } from "@/lib/levels"
@@ -22,17 +22,15 @@ export function Lamp({ level, className, dim }: { level: Level; className?: stri
 export function LevelTag({
   level,
   className,
-  description,
 }: {
   level: Level
   className?: string
-  description?: boolean // "Slow" instead of "High"
 }) {
   const info = LEVELS[level]
   return (
     <span className={cn("inline-flex items-center gap-2 text-[13px] font-medium", className)} style={{ color: info.color }}>
       <Lamp level={level} />
-      {description ? info.description : info.label}
+      {info.label}
     </span>
   )
 }

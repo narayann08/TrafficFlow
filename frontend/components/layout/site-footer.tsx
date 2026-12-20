@@ -27,7 +27,7 @@ export function SiteFooter() {
       <div className="shell grid gap-8 py-12 text-[13px] leading-5 text-muted-foreground md:grid-cols-[1fr_auto_minmax(0,380px)] md:gap-16">
         <div className="space-y-3">
           <Logo />
-          <p className="max-w-xs">Live congestion at 40 Ahmedabad junctions, read every 30 minutes.</p>
+          <p className="max-w-xs">Live congestion at 40 Ahmedabad junctions, read every 30 minutes. All times are Indian time.</p>
         </div>
         <nav aria-label="Footer">
           <ul className="grid gap-2">
@@ -47,7 +47,7 @@ export function SiteFooter() {
             <ExternalLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</ExternalLink>). Map ©{" "}
             <ExternalLink href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</ExternalLink>.
           </p>
-          <p className="font-medium text-foreground">Forecasts are estimates. Don&apos;t use this app while driving.</p>
+          <p className="font-semibold text-foreground">Forecasts are estimates. Don&apos;t use this app while driving.</p>
         </div>
       </div>
     </footer>

@@ -28,7 +28,7 @@ export function TooltipRow({ label, value }: { label: React.ReactNode; value: Re
 export const AXIS_PROPS = {
   stroke: "var(--muted-foreground)",
   fontSize: 11,
-  fontFamily: "var(--font-geist-mono)",
+  fontFamily: "var(--font-sans)",
   tickLine: false,
   axisLine: false,
 } as const

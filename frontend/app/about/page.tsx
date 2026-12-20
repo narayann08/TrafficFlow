@@ -35,9 +35,9 @@ const LIMITATIONS = [
   "Forecasts are estimates of what usually happens. Don't use this app while driving.",
 ]
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-4 border-t border-border py-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
+    <section id={id} className="scroll-mt-24 grid gap-4 border-t border-border py-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
       <h2 className="display text-[24px]">{title}</h2>
       <div className="max-w-2xl">{children}</div>
     </section>
@@ -53,10 +53,11 @@ export default function AboutPage() {
         lead="TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and when it is likely to be quietest. Every number on the site comes from a real reading."
       />
 
-      <Section title="How often it updates">
+      <Section title="How often it updates" id="updates">
         <p className="text-[15px] leading-7 text-soft">
           Every 30 minutes, TrafficFlow reads how traffic is moving around each junction from TomTom and saves the weather at the same
-          time. The site checks for new readings every minute, and the header on every page shows how fresh they are.
+          time. The site checks for new readings every minute. The header on every page shows the time of the latest reading, and says Delayed if a
+          reading is late. All times on the site are Indian time.
         </p>
       </Section>
 

@@ -19,9 +19,34 @@ const IST_DAY = new Intl.DateTimeFormat("en-IN", {
   month: "short",
 })
 
-/** "2027-01-20T12:30:00Z" -> "18:00" (Indian time). */
+/**
+ * "18:30" -> "6:30 pm", "18:00" -> "6 pm", "00:00" -> "12 am", "24:00" -> "midnight".
+ * Every time on screen goes through here, so the site reads times the way people say them.
+ */
+export function clock(hhmm: string): string {
+  if (hhmm === "24:00") return "midnight"
+  const [hours, minutes] = hhmm.split(":").map(Number)
+  const suffix = hours < 12 ? "am" : "pm"
+  const hour12 = hours % 12 === 0 ? 12 : hours % 12
+  return minutes === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`
+}
+
+/** 18 -> "6 pm" (an hour of the day). */
+export function clockHour(hour: number): string {
+  return clock(`${String(hour).padStart(2, "0")}:00`)
+}
+
+/** "07:00", "11:00" -> "7–11 am"; "11:00", "16:00" -> "11 am–4 pm"; "22:00", "24:00" -> "10 pm–midnight". */
+export function clockRange(from: string, to: string): string {
+  const start = clock(from)
+  const end = clock(to)
+  const [startTime, startSuffix] = start.split(" ")
+  return end.endsWith(` ${startSuffix}`) ? `${startTime}–${end}` : `${start}–${end}`
+}
+
+/** "2027-01-20T12:30:00Z" -> "6 pm" (Indian time). */
 export function formatIstTime(isoUtc: string): string {
-  return IST_TIME.format(new Date(isoUtc))
+  return clock(IST_TIME.format(new Date(isoUtc)).replace(/^24:/, "00:"))
 }
 
 /** "2027-01-20T12:30:00Z" -> "Wed, 20 Jan" (Indian date). */
@@ -45,6 +70,15 @@ export function formatAgo(minutes: number): string {
 /** 18 -> "18", 18.25 -> "18.3": whole numbers stay whole so they match the API exactly. */
 export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
+}
+
+/**
+ * How long a drive that takes `emptyMinutes` on empty roads takes at this ratio.
+ * The ratio is empty-road time divided by time now, so 50% -> twice as long.
+ * Floored at 5% so a near-zero reading doesn't print an absurd number.
+ */
+export function tripMinutes(ratio: number, emptyMinutes = 10): number {
+  return Math.round(emptyMinutes / Math.max(ratio, 0.05))
 }
 
 /** 0.429 -> "42%". Rounds down, so 0.598 never shows as "60%" next to the level below 60%. */

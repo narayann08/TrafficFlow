@@ -10,7 +10,7 @@
 import { useState } from "react"
 import { Lamp } from "@/components/ui/lamp"
 import { useNow } from "@/hooks/use-now"
-import { formatPercent } from "@/lib/format"
+import { clockHour, formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import type { PatternCell } from "@/lib/types"
 import { istSlot, slotLabel } from "@/lib/usual"
@@ -39,8 +39,8 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
         <div className="grid min-w-[560px] gap-[3px]" style={GRID_STYLE} onMouseLeave={() => setHovered(null)}>
           <div />
           {HOURS.map((hour) => (
-            <div key={hour} className="readout pb-1 text-[11px] text-muted-foreground">
-              {HOUR_TICKS.includes(hour) ? String(hour).padStart(2, "0") : ""}
+            <div key={hour} className="whitespace-nowrap pb-1 text-[11px] text-muted-foreground">
+              {HOUR_TICKS.includes(hour) ? clockHour(hour) : ""}
             </div>
           ))}
           {DAY_LABELS.map((dayLabel, day) => (
@@ -50,8 +50,8 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
                 const cell = cellByKey.get(`${day}-${hour}`)
                 const isNow = day === now.day && hour === now.hour
                 const text = cell
-                  ? `${dayLabel} ${String(hour).padStart(2, "0")}:00, usually ${formatPercent(cell.average_ratio)}, ${LEVELS[cell.level].label}, ${cell.samples} readings`
-                  : `${dayLabel} ${String(hour).padStart(2, "0")}:00, no data`
+                  ? `${dayLabel} ${clockHour(hour)}, usually ${formatPercent(cell.average_ratio)}, ${LEVELS[cell.level].label}, ${cell.samples} readings`
+                  : `${dayLabel} ${clockHour(hour)}, no data`
                 return (
                   <div
                     key={hour}
@@ -60,7 +60,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
                     title={text}
                     onMouseEnter={() => setHovered(cell ?? null)}
                     className={cn(
-                      "h-6 rounded-[3px] transition-transform duration-150 hover:scale-110 sm:h-7",
+                      "h-6 rounded-[3px] transition-opacity duration-150 hover:opacity-80 sm:h-7",
                       !cell && "bg-muted",
                       isNow && "ring-2 ring-foreground ring-offset-1 ring-offset-card",
                     )}
@@ -87,7 +87,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
           ))}
           <li>Faded: under {MIN_RELIABLE_SAMPLES} readings</li>
         </ul>
-        <p className="readout min-h-4" aria-hidden>
+        <p className="min-h-4" aria-hidden>
           {hovered ? `${slotLabel(hovered)} · usually ${formatPercent(hovered.average_ratio)} · ${hovered.samples} readings` : "Outlined: this hour"}
         </p>
       </div>
