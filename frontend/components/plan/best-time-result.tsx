@@ -5,8 +5,9 @@
  * First the answer as a sentence ("Leave at 7 am"; a later time is only suggested
  * when it saves at least a minute of a 10-minute drive), then what the choice means in
  * minutes: a 10-minute empty-road drive at the best time, the soonest time (today
- * only) and the busiest time. Last, every half hour of the window as a bar
- * (taller is freer), the best one in the accent colour.
+ * only) and the busiest time. Then, for windows longer than 2 hours, every half
+ * hour as a bar of drive minutes (shorter is better), the best one in the accent
+ * colour. Last, for a route, when each junction is reached, as a small timeline.
  */
 
 import { Check, Link2, TriangleAlert } from "lucide-react"
@@ -22,12 +23,13 @@ import { planLink, type SharedPlan } from "@/lib/plan-link"
 import type { BestTimeOption, BestTimeResponse } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
 const NEUTRAL_BAR = "color-mix(in srgb, var(--foreground) 14%, transparent)"
 const BUSIEST_BAR = "color-mix(in srgb, var(--foreground) 55%, transparent)"
 const EXAMPLE_TRIP_MIN = 10
 /** A later time has to save at least this much of the example drive to be worth waiting for. */
 const MIN_WORTH_WAITING = 1
+/** Up to this many half hours, the table already shows everything a chart would. */
+const MAX_OPTIONS_WITHOUT_CHART = 4
 
 /** Unrounded minutes for the example drive, so two close times aren't split by rounding. */
 function driveMinutes(ratio: number): number {
@@ -46,8 +48,8 @@ function OptionTooltip({ active, payload }: { active?: boolean; payload?: { payl
   if (!active || !option) return null
   return (
     <ChartTooltip title={`Leave at ${clock(option.local_time)}`}>
-      <TooltipRow label="Expected" value={formatPercent(option.average_ratio)} />
       <TooltipRow label={`${EXAMPLE_TRIP_MIN} min drive takes`} value={`${tripMinutes(option.average_ratio, EXAMPLE_TRIP_MIN)} min`} />
+      <TooltipRow label="Speed vs empty road" value={formatPercent(option.average_ratio)} />
       <LevelTag level={option.level} className="pt-0.5 text-[12px]" />
     </ChartTooltip>
   )
@@ -106,13 +108,28 @@ function ShareLink({ plan }: { plan: SharedPlan }) {
 }
 
 /**
- * "Averaged over your route, each junction when you'd reach it: Paldi first, Nehru
- * Bridge about 12 min later." The minutes are an estimate from the distance.
+ * The route as a timeline: each junction with the minutes after leaving the first
+ * that you'd reach it, which is when its forecast is read. The minutes are an
+ * estimate from the distance at city speeds.
  */
-function arrivalNote(names: string[], minutes: number[]): string {
-  if (minutes.length !== names.length) return ""
-  const later = names.slice(1).map((name, index) => `${name} about ${minutes[index + 1]} min later`)
-  return `Averaged over your route, each junction when you would reach it: ${names[0]} first, ${later.join(", ")} (estimated from the distance at city speeds).`
+function RouteTimeline({ names, minutes }: { names: string[]; minutes: number[] }) {
+  if (minutes.length !== names.length) return null
+  return (
+    <div className="space-y-2">
+      <p className="text-[13px] text-soft">Each junction is counted when you&apos;d reach it</p>
+      <ol className="flex flex-wrap items-start gap-y-3 text-[13px]">
+        {names.map((name, index) => (
+          <li key={name} className="flex items-start">
+            {index > 0 && <span className="mx-3 mt-[7px] h-px w-6 bg-border-strong sm:w-10" aria-hidden />}
+            <span className="flex flex-col">
+              <span className="font-medium text-foreground">{name}</span>
+              <span className="text-[12px] text-muted-foreground">{index === 0 ? "You set off" : `About ${minutes[index]}\u00a0min later`}</span>
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  )
 }
 
 export function BestTimeResult({
@@ -146,6 +163,11 @@ export function BestTimeResult({
   const showSoonest = isToday && soonest.local_time !== data.best.local_time && soonest.local_time !== data.worst.local_time
   const saved = tripMinutes(data.worst.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN)
   // "leave now?": the live reading against the best time, in minutes of a 10-minute drive
+  // bars are drive minutes on an axis from the empty-road time, so 80% against 84% is visible
+  const bars = inTimeOrder.map((option) => ({ ...option, minutes: Math.round(driveMinutes(option.average_ratio) * 10) / 10 }))
+  const topMinutes = Math.max(EXAMPLE_TRIP_MIN + 1, Math.ceil(Math.max(...bars.map((bar) => bar.minutes))))
+  const tickStep = Math.ceil((topMinutes - EXAMPLE_TRIP_MIN) / 5) // at most about 6 ticks
+  const minuteTicks = Array.from({ length: Math.floor((topMinutes - EXAMPLE_TRIP_MIN) / tickStep) + 1 }, (_, index) => EXAMPLE_TRIP_MIN + index * tickStep)
   const nowCost = liveNow ? tripMinutes(liveNow.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN) : null
 
   return (
@@ -238,53 +260,62 @@ export function BestTimeResult({
         </tbody>
       </table>
 
-      <div className="space-y-3">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
-          <span className="font-semibold text-foreground">Every half hour</span>
-          <span className="flex items-center gap-2">
-            <span className="size-2.5 rounded-[2px] bg-accent" aria-hidden />
-            Best
-          </span>
-          <span className="flex items-center gap-2">
-            <span className="size-2.5 rounded-[2px]" style={{ backgroundColor: BUSIEST_BAR }} aria-hidden />
-            Busiest
-          </span>
-          <span>Taller is freer</span>
+      {inTimeOrder.length > MAX_OPTIONS_WITHOUT_CHART && (
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+            <span className="font-semibold text-foreground">The {EXAMPLE_TRIP_MIN}-minute drive, every half hour</span>
+            <span className="flex items-center gap-2">
+              <span className="size-2.5 rounded-[2px] bg-accent" aria-hidden />
+              Best
+            </span>
+            <span className="flex items-center gap-2">
+              <span className="size-2.5 rounded-[2px]" style={{ backgroundColor: BUSIEST_BAR }} aria-hidden />
+              Busiest
+            </span>
+            <span>Shorter is better</span>
+          </div>
+          <div
+            className="h-56 w-full sm:h-64"
+            role="img"
+            aria-label={`Expected traffic for each half hour, ${windowText}. Best ${clock(data.best.local_time)}, busiest ${clock(data.worst.local_time)}.`}
+          >
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={bars} margin={{ top: 8, right: 4, bottom: 0, left: -8 }} barCategoryGap={2}>
+                <CartesianGrid stroke="var(--border)" vertical={false} />
+                <XAxis dataKey="local_time" minTickGap={24} tickFormatter={clock} {...AXIS_PROPS} />
+                <YAxis
+                  domain={[EXAMPLE_TRIP_MIN, topMinutes]}
+                  ticks={minuteTicks}
+                  interval={0}
+                  allowDataOverflow
+                  tickFormatter={(minutes: number) => `${minutes}\u00a0min`}
+                  width={52}
+                  {...AXIS_PROPS}
+                />
+                <Tooltip content={<OptionTooltip />} cursor={{ fill: "var(--muted)" }} isAnimationActive={false} />
+                {/* minPointSize: an empty-road half hour (exactly 10 min) still shows as a short bar */}
+                <Bar dataKey="minutes" radius={[3, 3, 0, 0]} minPointSize={3} isAnimationActive={false}>
+                  {bars.map((option) => (
+                    <Cell
+                      key={option.local_time}
+                      fill={
+                        option.local_time === data.best.local_time
+                          ? "var(--accent)"
+                          : option.local_time === data.worst.local_time
+                            ? BUSIEST_BAR
+                            : NEUTRAL_BAR
+                      }
+                    />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
         </div>
-        <div
-          className="h-56 w-full sm:h-64"
-          role="img"
-          aria-label={`Expected traffic for each half hour, ${windowText}. Best ${clock(data.best.local_time)}, busiest ${clock(data.worst.local_time)}.`}
-        >
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={inTimeOrder} margin={{ top: 8, right: 4, bottom: 0, left: -8 }} barCategoryGap={2}>
-              <CartesianGrid stroke="var(--border)" vertical={false} />
-              <XAxis dataKey="local_time" minTickGap={24} tickFormatter={clock} {...AXIS_PROPS} />
-              <YAxis domain={[0, 1]} ticks={Y_TICKS} tickFormatter={formatPercent} width={44} {...AXIS_PROPS} />
-              <Tooltip content={<OptionTooltip />} cursor={{ fill: "var(--muted)" }} isAnimationActive={false} />
-              <Bar dataKey="average_ratio" radius={[3, 3, 0, 0]} isAnimationActive={false}>
-                {inTimeOrder.map((option) => (
-                  <Cell
-                    key={option.local_time}
-                    fill={
-                      option.local_time === data.best.local_time
-                        ? "var(--accent)"
-                        : option.local_time === data.worst.local_time
-                          ? BUSIEST_BAR
-                          : NEUTRAL_BAR
-                    }
-                  />
-                ))}
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
+      )}
+      {junctionCount > 1 && <RouteTimeline names={names} minutes={data.arrival_minutes} />}
       <ShareLink plan={share} />
-      <p className="text-[12px] leading-5 text-muted-foreground">
-        {junctionCount > 1 ? `${arrivalNote(names, data.arrival_minutes)} ` : ""}
-        {methodNote(data)}
-      </p>
+      <p className="text-[12px] leading-5 text-muted-foreground">{methodNote(data)}</p>
     </section>
   )
 }
