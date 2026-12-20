@@ -10,6 +10,7 @@
 
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
+import { Info } from "lucide-react"
 import Link from "next/link"
 import { useState } from "react"
 import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMapEvents } from "react-leaflet"
@@ -42,6 +43,31 @@ function markerIcon(hotspot: LiveHotspot, isFocused: boolean, isLabelled: boolea
       ? `<span class="tf-pin" ${state}><i></i>${formatPercent(hotspot.congestion_ratio)}</span>`
       : `<span class="tf-dot" ${state}></span>`,
   })
+}
+
+/** What the roads and markers mean: a "Key" chip that opens, closed on phones so it doesn't hide the map. */
+function MapKey() {
+  const [isOpen, setIsOpen] = useState(() => window.matchMedia("(min-width: 1024px)").matches)
+  return (
+    <div className="absolute bottom-8 left-3 z-[1000] flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
+      {isOpen && (
+        <p id="map-key" className="rounded-[8px] border border-border bg-card/95 px-3 py-2 text-[12px] leading-5 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm">
+          <span className="font-medium text-foreground">Roads:</span> live, faint when free flowing.{" "}
+          <span className="font-medium text-foreground">Markers:</span> our readings, every 30 min. Slow ones show their %.
+        </p>
+      )}
+      <button
+        type="button"
+        aria-expanded={isOpen}
+        aria-controls="map-key"
+        onClick={() => setIsOpen((open) => !open)}
+        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-card/95 px-3 text-[12px] font-medium shadow-[var(--shadow-sm)] backdrop-blur-sm transition-colors hover:bg-muted"
+      >
+        <Info className="size-3.5" strokeWidth={1.75} aria-hidden />
+        {isOpen ? "Hide key" : "Key"}
+      </button>
+    </div>
+  )
 }
 
 function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
@@ -97,12 +123,7 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
           )
         })}
       </MapContainer>
-      {hasRoads && (
-        <p className="pointer-events-none absolute bottom-8 left-3 z-[1000] max-w-[calc(100%-1.5rem)] rounded-[8px] border border-border bg-card/95 px-3 py-2 text-[12px] leading-5 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm">
-          <span className="font-medium text-foreground">Roads:</span> live, faint when free flowing.{" "}
-          <span className="font-medium text-foreground">Markers:</span> our readings, every 30 min. Slow ones show their %.
-        </p>
-      )}
+      {hasRoads && <MapKey />}
     </>
   )
 }

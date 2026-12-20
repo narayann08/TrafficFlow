@@ -32,13 +32,15 @@ const MAIN_ROADS = new Set([
 
 type RoadState = Level | "closed"
 
-// free-flowing roads stay faint so the jams stand out
+// The roads are background: thin and faint, so the junction readings on top stand out.
+// Free-flowing roads are fainter still, so the jams are what you see. The whole layer
+// is toned down further in dark mode (.tf-roads in globals.css), where bright lines glow.
 const ROAD_STYLES: Record<RoadState, { color: string; width: number; opacity: number; dashes?: string }> = {
-  low: { color: LEVELS.low.fill, width: 1.5, opacity: 0.35 },
-  normal: { color: LEVELS.normal.fill, width: 2, opacity: 0.8 },
-  high: { color: LEVELS.high.fill, width: 3, opacity: 0.95 },
-  heavy: { color: LEVELS.heavy.fill, width: 3.5, opacity: 1 },
-  closed: { color: "var(--foreground)", width: 2, opacity: 0.6, dashes: "2 4" },
+  low: { color: LEVELS.low.fill, width: 1, opacity: 0.25 },
+  normal: { color: LEVELS.normal.fill, width: 1.25, opacity: 0.45 },
+  high: { color: LEVELS.high.fill, width: 1.75, opacity: 0.6 },
+  heavy: { color: LEVELS.heavy.fill, width: 2, opacity: 0.7 },
+  closed: { color: "var(--foreground)", width: 1.5, opacity: 0.5, dashes: "2 4" },
 }
 const DRAW_ORDER: RoadState[] = [...LEVEL_ORDER, "closed"] // the worst roads go on top
 
@@ -106,6 +108,7 @@ export function TrafficRoads({ apiKey, onStatusChange }: TrafficRoadsProps) {
   useEffect(() => {
     const layer: L.GridLayer = new (RoadsLayer as unknown as new (options: L.GridLayerOptions) => L.GridLayer)({
       tileSize: TILE_SIZE_PX,
+      className: "tf-roads",
       zIndex: 2, // above the paper map, below the junction markers
     })
     Object.assign(layer, { apiKey })
