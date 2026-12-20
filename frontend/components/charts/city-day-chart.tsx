@@ -10,6 +10,7 @@ import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer,
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { signalGradient } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
+import { FIRM_USUAL_DAYS } from "@/lib/city-day"
 import { clock, formatPercent } from "@/lib/format"
 import type { CityDayResponse, Level } from "@/lib/types"
 
@@ -64,7 +65,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
   const rows = toRows(day)
   const values = rows.flatMap((row) => [row.today, row.usual]).filter((value): value is number => value != null)
   const floor = Math.min(...values) < FLOOR ? 0 : FLOOR
-  const usualLabel = `Usual ${weekday}`
+  const usualLabel = day.usual_days < FIRM_USUAL_DAYS ? `${weekday} before` : `Usual ${weekday}`
   const last = day.today[day.today.length - 1]
 
   return (
@@ -97,6 +98,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
             type="monotone"
             dataKey="usual"
             stroke="var(--muted-foreground)"
+            strokeOpacity={day.usual_days < FIRM_USUAL_DAYS ? 0.45 : 1}
             strokeWidth={1.5}
             strokeDasharray="4 4"
             dot={false}

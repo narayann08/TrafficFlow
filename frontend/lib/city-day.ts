@@ -15,6 +15,9 @@ export function cityVsUsual(day: CityDayResponse): (Comparison & { usual: number
   return { ...compareWithUsual(last.average_ratio, usual.average_ratio), usual: usual.average_ratio, time: last.local_time }
 }
 
+/** Below this many earlier days the usual is a rough guide: drawn fainter, worded carefully. */
+export const FIRM_USUAL_DAYS = 2
+
 /** "1 earlier Sunday" / "3 earlier Sundays": how much the usual line rests on. */
 export function usualBasis(days: number, weekday: string): string {
   return `${days} earlier ${weekday}${days === 1 ? "" : "s"}`

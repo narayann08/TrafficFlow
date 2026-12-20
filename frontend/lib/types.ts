@@ -105,7 +105,8 @@ export interface UsualCitySlot {
 export interface CityDayResponse {
   date: string // today in IST, YYYY-MM-DD
   day_of_week: number // 0 = Monday ... 6 = Sunday
-  usual_days: number // earlier same weekdays behind the usual (0 = none yet)
+  special_day: string | null // today's holiday or local event, left out of the usual
+  usual_days: number // earlier ordinary same weekdays behind the usual (0 = none yet)
   today: CitySlot[] // oldest first
   usual: UsualCitySlot[] // by time of day
 }

@@ -195,6 +195,52 @@ def test_city_day_skips_slots_read_at_under_half_the_junctions(
     assert body["today"] == []
 
 
+def test_city_day_leaves_holidays_out_of_the_usual(
+    client: TestClient, add_reading: AddReading, monkeypatch: object
+) -> None:
+    two_junctions(monkeypatch)
+    now = current_slot()
+    week_ago, two_weeks_ago = now - timedelta(days=7), now - timedelta(days=14)
+    holiday = week_ago.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        traffic_data,
+        "special_day_name",
+        lambda day: "Test holiday" if day == holiday else None,
+    )
+    for junction in ("paldi-cross-roads", "iskcon-cross-roads"):
+        add_reading(junction, slot_time=now, ratio=0.5)
+        add_reading(junction, slot_time=week_ago, ratio=0.9)  # the holiday
+        add_reading(junction, slot_time=two_weeks_ago, ratio=0.7)
+    body = client.get("/api/traffic/city/day").json()
+    assert body["usual_days"] == 1
+    assert [slot["average_ratio"] for slot in body["usual"]] == [0.7]
+    assert body["special_day"] is None
+
+
+def test_city_day_names_a_special_today(
+    client: TestClient, monkeypatch: object
+) -> None:
+    monkeypatch.setattr(  # type: ignore[attr-defined]
+        traffic_data, "special_day_name", lambda day: "Uttarayan"
+    )
+    assert client.get("/api/traffic/city/day").json()["special_day"] == "Uttarayan"
+
+
+def test_city_day_is_worked_out_again_when_a_reading_arrives(
+    client: TestClient, add_reading: AddReading, monkeypatch: object
+) -> None:
+    two_junctions(monkeypatch)
+    now = current_slot()
+    add_reading("paldi-cross-roads", slot_time=now, ratio=0.4)
+    add_reading("iskcon-cross-roads", slot_time=now, ratio=0.6)
+    assert (
+        client.get("/api/traffic/city/day").json()["today"][0]["average_ratio"] == 0.5
+    )
+    add_reading("law-garden", slot_time=now, ratio=0.8)  # a late reading, same slot
+    body = client.get("/api/traffic/city/day").json()
+    assert body["today"][0]["average_ratio"] == 0.6
+
+
 def test_city_day_without_any_data(client: TestClient) -> None:
     body = client.get("/api/traffic/city/day").json()
     assert body["today"] == [] and body["usual"] == [] and body["usual_days"] == 0

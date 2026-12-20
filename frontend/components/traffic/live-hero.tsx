@@ -10,7 +10,7 @@ import Link from "next/link"
 import { ArrowDown } from "lucide-react"
 import { CityBoard } from "@/components/traffic/city-board"
 import { useCityDay } from "@/hooks/use-api"
-import { cityVsUsual } from "@/lib/city-day"
+import { cityVsUsual, FIRM_USUAL_DAYS } from "@/lib/city-day"
 import { formatIstTime, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { CityDayResponse, LiveResponse } from "@/lib/types"
@@ -30,8 +30,17 @@ function Headline({ live }: { live: LiveResponse }) {
 function VersusUsual({ day }: { day: CityDayResponse | undefined }) {
   const comparison = day ? cityVsUsual(day) : null
   if (!day || !comparison) return null
-  const usualDay = `a usual ${weekdayName(day.day_of_week)}`
-  if (comparison.tone === "usual") return <> That&apos;s about the same as {usualDay} at this time.</>
+  const weekday = weekdayName(day.day_of_week)
+  // one earlier day is not "usual": say exactly what is compared
+  const usualDay = day.usual_days < FIRM_USUAL_DAYS ? `the one earlier ${weekday} on record` : `a usual ${weekday}`
+  const holiday = day.special_day ? <> Today is {day.special_day}, so it may not follow the usual pattern.</> : null
+  if (comparison.tone === "usual")
+    return (
+      <>
+        {" "}
+        That&apos;s about the same as {usualDay} at this time.{holiday}
+      </>
+    )
   return (
     <>
       {" "}
@@ -39,7 +48,7 @@ function VersusUsual({ day }: { day: CityDayResponse | undefined }) {
       <span className="font-semibold" style={{ color: comparison.tone === "slower" ? "var(--level-high)" : "var(--level-low)" }}>
         {comparison.points} points {comparison.tone}
       </span>{" "}
-      than {usualDay} at this time.
+      than {usualDay} at this time.{holiday}
     </>
   )
 }

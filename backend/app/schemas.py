@@ -87,6 +87,7 @@ class UsualCitySlot(BaseModel):
 class CityDayResponse(BaseModel):
     date: str  # today in IST, YYYY-MM-DD
     day_of_week: int  # 0 = Monday ... 6 = Sunday
+    special_day: str | None  # name of today's holiday or local event, if any
     usual_days: int  # earlier same weekdays the usual is built from (0 = no usual yet)
     today: list[CitySlot]  # oldest first
     usual: list[UsualCitySlot]  # by time of day

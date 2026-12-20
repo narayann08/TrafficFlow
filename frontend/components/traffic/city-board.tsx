@@ -15,7 +15,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { useCityDay } from "@/hooks/use-api"
 import { useCountUp } from "@/hooks/use-count-up"
 import { useNowIst } from "@/hooks/use-now-ist"
-import { usualBasis } from "@/lib/city-day"
+import { FIRM_USUAL_DAYS, usualBasis } from "@/lib/city-day"
 import { formatNumber, formatPercent } from "@/lib/format"
 import type { LiveResponse } from "@/lib/types"
 import { weekdayName } from "@/lib/usual"
@@ -52,7 +52,7 @@ function Stats({ live }: { live: LiveResponse }) {
   )
 }
 
-function Legend({ weekday, usualDays }: { weekday: string; usualDays: number }) {
+function Legend({ weekday, usualDays, specialDay }: { weekday: string; usualDays: number; specialDay: string | null }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
       <span className="inline-flex items-center gap-2">
@@ -66,11 +66,12 @@ function Legend({ weekday, usualDays }: { weekday: string; usualDays: number }) 
       {usualDays > 0 ? (
         <span className="inline-flex items-center gap-2">
           <span className="w-4 border-t-[1.5px] border-dashed border-muted-foreground" aria-hidden />
-          Usual {weekday}, from {usualBasis(usualDays, weekday)}
+          {usualDays < FIRM_USUAL_DAYS ? `${weekday} before, only ${usualBasis(usualDays, weekday)} so far` : `Usual ${weekday}, from ${usualBasis(usualDays, weekday)}`}
         </span>
       ) : (
         <span>The usual {weekday} line appears after a week of readings</span>
       )}
+      {specialDay && <span>Today is {specialDay}, so it may differ from the usual</span>}
     </div>
   )
 }
@@ -85,7 +86,7 @@ function CityToday() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">Today across the city</h3>
-        {data && <Legend weekday={weekday} usualDays={data.usual_days} />}
+        {data && <Legend weekday={weekday} usualDays={data.usual_days} specialDay={data.special_day} />}
       </div>
       {error && !data ? (
         <div className="flex h-[176px] flex-col items-center justify-center gap-3 rounded-[8px] bg-muted px-6 text-center text-[13px] text-muted-foreground">

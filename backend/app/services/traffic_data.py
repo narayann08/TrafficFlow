@@ -16,6 +16,7 @@ from app.db import get_db
 from app.hotspots import load_hotspots
 from app.levels import ratio_to_level
 from app.ml.dataset import MIN_SLOTS_FOR_A_DAY
+from app.services.days import special_day_name
 from app.timeutil import minutes_since, to_local_hhmm, today_local
 
 FRESHNESS_SLOTS = 2  # tolerate this many missed slots ...
@@ -210,6 +211,9 @@ def get_data_status() -> dict:
 
 
 CITY_DAY_WEEKS = 4  # the usual comes from up to this many earlier same weekdays
+# get_city_day's last answer and what it was built from: it only changes when a
+# reading arrives (every 30 min), but each open page asks every minute
+_city_day_cache: dict = {"key": None, "value": None}
 
 
 def city_slot_averages(since: datetime) -> pd.DataFrame:
@@ -246,12 +250,34 @@ def city_slot_averages(since: datetime) -> pd.DataFrame:
 
 
 def get_city_day() -> dict:
-    """Today's city average for each half hour so far, and the usual for this weekday.
+    """Today's city average per half hour so far, and the usual for this weekday.
+
+    Kept until a new reading arrives: the answer depends only on the readings and
+    the date, and working it out reads 4 weeks of them.
+    """
+    collection = get_db()[READINGS]
+    newest = collection.find_one(sort=[("slot_time", -1)], projection={"slot_time": 1})
+    key = (
+        id(collection.database),  # another database (tests) is another answer
+        today_local(),
+        newest["slot_time"] if newest else None,
+        collection.estimated_document_count(),
+    )
+    if _city_day_cache["key"] != key:
+        _city_day_cache.update(key=key, value=build_city_day())
+    return _city_day_cache["value"]
+
+
+def build_city_day() -> dict:
+    """Works out get_city_day's answer.
 
     The usual is the mean, per half hour, over the earlier same weekdays in the last
     4 weeks (today excluded), so "busier than usual" compares like with like.
+    Holidays and local event days are left out of it: a holiday Monday is not a
+    usual Monday. `special_day` names today when it is one of them.
     """
     today = today_local()
+    special_day = special_day_name(today)
     data = city_slot_averages(
         datetime.now(UTC) - timedelta(weeks=CITY_DAY_WEEKS, days=1)
     )
@@ -259,6 +285,7 @@ def get_city_day() -> dict:
         return {
             "date": today.isoformat(),
             "day_of_week": today.weekday(),
+            "special_day": special_day,
             "usual_days": 0,
             "today": [],
             "usual": [],
@@ -266,7 +293,12 @@ def get_city_day() -> dict:
     dates = data["local"].dt.date
 
     today_rows = data[dates == today]
-    earlier = data[(dates < today) & (data["local"].dt.day_of_week == today.weekday())]
+    is_ordinary = dates.map(lambda day: special_day_name(day) is None)
+    earlier = data[
+        (dates < today)
+        & (data["local"].dt.day_of_week == today.weekday())
+        & is_ordinary
+    ]
 
     usual: list[dict] = []
     if len(earlier):
@@ -289,6 +321,7 @@ def get_city_day() -> dict:
     return {
         "date": today.isoformat(),
         "day_of_week": today.weekday(),
+        "special_day": special_day,
         "usual_days": int(earlier["local"].dt.date.nunique()) if len(earlier) else 0,
         "today": [
             {
