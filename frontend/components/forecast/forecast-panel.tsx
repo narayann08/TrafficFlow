@@ -6,7 +6,7 @@
  * Before there is enough data (409) it shows the collecting-data progress instead.
  */
 
-import { ChevronRight, Info } from "lucide-react"
+import { ChevronRight, Info, TriangleAlert } from "lucide-react"
 import { useState } from "react"
 import { ForecastChart, ForecastLegend } from "@/components/forecast/forecast-chart"
 import { CollectingDataCard } from "@/components/states/collecting-data-card"
@@ -18,7 +18,7 @@ import { useForecast } from "@/hooks/use-api"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { ApiError } from "@/lib/api"
 import { addDays, dayChipLabel, FORECAST_DAYS } from "@/lib/dates"
-import { methodNote } from "@/lib/forecast-method"
+import { methodNote, roughNote } from "@/lib/forecast-method"
 import { clock, formatPercent } from "@/lib/format"
 import type { ForecastResponse } from "@/lib/types"
 
@@ -63,8 +63,15 @@ function ForecastBody({ id, date }: { id: string; date: string }) {
   if (isLoading) return <LoadingCard bare lines={6} className="py-4" />
   if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
   const hasMeasured = data.slots.some((slot) => slot.actual_ratio !== null)
+  const rough = roughNote(data)
   return (
     <div className="space-y-5">
+      {rough && (
+        <p className="flex items-center gap-2 text-[13px] text-warning">
+          <TriangleAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          {rough}
+        </p>
+      )}
       <div className="space-y-3">
         <ForecastLegend hasMeasured={hasMeasured} />
         <ForecastChart slots={data.slots} />

@@ -8,13 +8,16 @@
  * (taller is freer), the best one in the accent colour.
  */
 
+import { Check, Link2, TriangleAlert } from "lucide-react"
+import { useState } from "react"
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { LevelTag } from "@/components/ui/lamp"
 import { formatLongDate } from "@/lib/dates"
-import { methodNote } from "@/lib/forecast-method"
+import { methodNote, roughNote } from "@/lib/forecast-method"
 import { clock, clockRange, formatPercent, tripMinutes } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
+import { planLink, type SharedPlan } from "@/lib/plan-link"
 import type { BestTimeOption, BestTimeResponse } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -42,13 +45,13 @@ function OptionTooltip({ active, payload }: { active?: boolean; payload?: { payl
   )
 }
 
-function Row({ label, option, isBest }: { label: string; option: BestTimeOption; isBest?: boolean }) {
+function Row({ label, option, isBest, time }: { label: string; option: BestTimeOption; isBest?: boolean; time?: string }) {
   return (
     <tr className="border-t border-border">
       <th scope="row" className="py-3 pr-4 text-left text-[13px] font-normal text-muted-foreground">
         {label}
       </th>
-      <td className={cn("readout py-3 pr-4 font-semibold", isBest && "text-accent")}>{clock(option.local_time)}</td>
+      <td className={cn("readout py-3 pr-4 font-semibold", isBest && "text-accent")}>{time ?? clock(option.local_time)}</td>
       <td className="hidden py-3 pr-4 sm:table-cell">
         <LevelTag level={option.level} />
       </td>
@@ -58,14 +61,77 @@ function Row({ label, option, isBest }: { label: string; option: BestTimeOption;
   )
 }
 
-export function BestTimeResult({ data, junctionCount, isToday }: { data: BestTimeResponse; junctionCount: number; isToday: boolean }) {
+/** Copies a link to this plan. If the browser refuses, the link is shown to copy by hand. */
+function ShareLink({ plan }: { plan: SharedPlan }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
+  const [link, setLink] = useState("")
+
+  async function copy() {
+    const url = planLink(window.location.origin, plan)
+    setLink(url)
+    try {
+      await navigator.clipboard.writeText(url)
+      setState("copied")
+      window.setTimeout(() => setState("idle"), 2000)
+    } catch {
+      setState("failed")
+    }
+  }
+
+  return (
+    <div className="space-y-2">
+      <button type="button" className="btn btn-secondary" onClick={copy}>
+        {state === "copied" ? <Check className="size-4 text-accent" strokeWidth={2} aria-hidden /> : <Link2 className="size-4" strokeWidth={1.75} aria-hidden />}
+        {state === "copied" ? "Link copied" : "Copy link to this plan"}
+      </button>
+      <span className="sr-only" role="status">
+        {state === "copied" ? "Link copied" : ""}
+      </span>
+      {state === "failed" && (
+        <div className="space-y-1">
+          <p className="text-[13px] text-warning">Your browser didn&apos;t allow copying. Select the link below and copy it.</p>
+          <input readOnly value={link} className="field text-[13px]" onFocus={(event) => event.currentTarget.select()} aria-label="Link to this plan" />
+        </div>
+      )}
+    </div>
+  )
+}
+
+/**
+ * "Averaged over your route, each junction when you'd reach it: Paldi first, Nehru
+ * Bridge about 12 min later." The minutes are an estimate from the distance.
+ */
+function arrivalNote(names: string[], minutes: number[]): string {
+  const later = names.slice(1).map((name, index) => `${name} about ${minutes[index + 1]} min later`)
+  return `Averaged over your route, each junction when you would reach it: ${names[0]} first, ${later.join(", ")} (estimated from the distance at city speeds).`
+}
+
+export function BestTimeResult({
+  data,
+  junctionCount,
+  isToday,
+  share,
+  liveNow,
+  names,
+}: {
+  data: BestTimeResponse
+  junctionCount: number
+  isToday: boolean
+  share: SharedPlan
+  /** The latest live reading of the same junctions, today only: the "leave now?" row. */
+  liveNow?: BestTimeOption | null
+  /** The route's junction names, in order. */
+  names: string[]
+}) {
   const inTimeOrder = [...data.options].sort((a, b) => a.local_time.localeCompare(b.local_time))
   const windowText = clockRange(inTimeOrder[0].local_time, slotEnd(inTimeOrder[inTimeOrder.length - 1].local_time))
   const isFlat = data.best.average_ratio - data.worst.average_ratio < 0.02
-  const subject = junctionCount > 1 ? `your ${junctionCount} junctions` : "this junction"
+  const subject = junctionCount > 1 ? "your route" : "this junction"
   const soonest = inTimeOrder[0]
   const showSoonest = isToday && soonest.local_time !== data.best.local_time && soonest.local_time !== data.worst.local_time
   const saved = tripMinutes(data.worst.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN)
+  // "leave now?": the live reading against the best time, in minutes of a 10-minute drive
+  const nowCost = liveNow ? tripMinutes(liveNow.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN) : null
 
   return (
     <section className="panel space-y-6 p-5 sm:p-6" aria-live="polite">
@@ -91,13 +157,32 @@ export function BestTimeResult({ data, junctionCount, isToday }: { data: BestTim
               That&apos;s when {subject} should be freest, at{" "}
               <span className="font-semibold text-foreground">{formatPercent(data.best.average_ratio)}</span> of free-flow speed (
               {LEVELS[data.best.level].label.toLowerCase()}). Avoid {clock(data.worst.local_time)}, when{" "}
-              {junctionCount > 1 ? "they drop" : "it drops"} to{" "}
+              it drops to{" "}
               <span className="font-semibold text-foreground">{formatPercent(data.worst.average_ratio)}</span> (
               {LEVELS[data.worst.level].label.toLowerCase()}).
             </p>
           </>
         )}
       </div>
+
+      {nowCost !== null && (
+        <p className="-mt-2 text-[15px] leading-6 text-soft">
+          {nowCost > 0 ? (
+            <>
+              Leaving now instead, a {EXAMPLE_TRIP_MIN}-minute drive takes about{" "}
+              <span className="font-semibold text-foreground">{nowCost} min longer</span>, going by the latest reading.
+            </>
+          ) : (
+            <>The latest reading is already as good as the best time, so leaving now is fine.</>
+          )}
+        </p>
+      )}
+      {roughNote(data) && (
+        <p className="-mt-2 flex items-center gap-2 text-[13px] text-warning">
+          <TriangleAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+          {roughNote(data)}
+        </p>
+      )}
 
       <table className="w-full text-sm">
         <caption className="pb-2 text-left text-[13px] leading-5 text-soft">
@@ -118,6 +203,7 @@ export function BestTimeResult({ data, junctionCount, isToday }: { data: BestTim
           </tr>
         </thead>
         <tbody>
+          {liveNow && <Row label="Right now" option={liveNow} time="Now" />}
           <Row label="Best" option={data.best} isBest />
           {showSoonest && <Row label="Soonest" option={soonest} />}
           {!isFlat && <Row label="Busiest" option={data.worst} />}
@@ -166,8 +252,9 @@ export function BestTimeResult({ data, junctionCount, isToday }: { data: BestTim
           </ResponsiveContainer>
         </div>
       </div>
+      <ShareLink plan={share} />
       <p className="text-[12px] leading-5 text-muted-foreground">
-        {junctionCount > 1 ? `Averaged over your ${junctionCount} junctions. ` : ""}
+        {junctionCount > 1 ? `${arrivalNote(names, data.arrival_minutes)} ` : ""}
         {methodNote(data)}
       </p>
     </section>

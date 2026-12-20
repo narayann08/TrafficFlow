@@ -44,6 +44,11 @@ export const LEVELS: Record<Level, LevelInfo> = {
 /** Levels from best to worst, for legends and chart bands. */
 export const LEVEL_ORDER: Level[] = ["low", "normal", "high", "heavy"]
 
+/** The level a ratio falls in, by the same thresholds as backend/app/levels.py. */
+export function levelOf(ratio: number): Level {
+  return LEVEL_ORDER.find((level) => ratio >= LEVELS[level].minRatio) ?? "heavy"
+}
+
 /** Upper ratio of a level's band: the next better level's start (1.0 for "low"). */
 export function levelMaxRatio(level: Level): number {
   const index = LEVEL_ORDER.indexOf(level)

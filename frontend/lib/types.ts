@@ -163,7 +163,8 @@ export interface BestTimeOption {
 
 export interface BestTimeResponse extends ModelStatus {
   date: string
-  hotspots: string[]
+  hotspots: string[] // in route order
+  arrival_minutes: number[] // when each junction is reached, after the first (estimated)
   options: BestTimeOption[] // best (freest) first
   best: BestTimeOption
   worst: BestTimeOption

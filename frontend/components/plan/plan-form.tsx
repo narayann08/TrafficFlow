@@ -94,7 +94,7 @@ export function PlanForm({
     <section className="panel space-y-5 p-5 sm:p-6" aria-label="Your trip">
       <Question
         title="Which junctions will you pass?"
-        hint={`Search by name or area. Add up to ${MAX_ROUTE_JUNCTIONS}, in any order: the answer averages them.`}
+        hint={`Search by name or area. Add up to ${MAX_ROUTE_JUNCTIONS}, in the order you pass them: each is counted when you would reach it.`}
         id="plan-route"
       >
         <JunctionPicker

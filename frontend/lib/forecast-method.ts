@@ -8,6 +8,15 @@
 import { formatIstDay } from "@/lib/format"
 import type { ModelStatus } from "@/lib/types"
 
+/** The forecast is "rough" until this many days of readings: the same bar the ML training uses. */
+export const FIRM_FORECAST_DAYS = 14
+
+/** "Rough guide: based on only 6 days of readings so far." when there is little data, else null. */
+export function roughNote(status: ModelStatus): string | null {
+  if (status.method === "model" || status.days_of_data >= FIRM_FORECAST_DAYS) return null
+  return `Rough guide: based on only ${status.days_of_data} ${status.days_of_data === 1 ? "day" : "days"} of readings so far.`
+}
+
 export function methodNote(status: ModelStatus): string {
   if (status.method === "model" && status.model_name) {
     const trained = status.trained_at ? `, trained ${formatIstDay(status.trained_at)}` : ""
