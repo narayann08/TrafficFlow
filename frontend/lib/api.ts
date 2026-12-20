@@ -7,8 +7,12 @@
  */
 
 import type {
+  AccuracyResponse,
   ApiErrorBody,
+  BestTimeResponse,
+  ForecastResponse,
   HealthResponse,
+  ModelResponse,
   HistoryResponse,
   HotspotResponse,
   LiveResponse,
@@ -65,3 +69,11 @@ export const getHistory = (id: string, hours: number) =>
   getJson<HistoryResponse>(`/api/traffic/${encode(id)}/history?hours=${hours}`)
 export const getPattern = (id: string, weeks: number) =>
   getJson<PatternResponse>(`/api/traffic/${encode(id)}/pattern?weeks=${weeks}`)
+export const getForecast = (id: string, date: string) =>
+  getJson<ForecastResponse>(`/api/forecast/${encode(id)}?date=${date}`)
+export const getBestTime = (ids: string[], date: string, from: string, to: string) =>
+  getJson<BestTimeResponse>(
+    `/api/forecast/best-time?hotspots=${ids.map(encode).join(",")}&date=${date}&from=${from}&to=${to}`,
+  )
+export const getModel = () => getJson<ModelResponse>("/api/model")
+export const getAccuracy = (days: number) => getJson<AccuracyResponse>(`/api/model/accuracy?days=${days}`)

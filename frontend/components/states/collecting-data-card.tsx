@@ -1,8 +1,9 @@
 "use client"
 
 /**
- * collecting-data-card.tsx: stands where the forecast will go (Phase 6) and says
- * honestly how many days of data exist, from /api/health. No fake forecast.
+ * collecting-data-card.tsx: stands where a forecast can't be made yet (the API
+ * answered 409) and says honestly how many days of data exist, from /api/health.
+ * No fake forecast.
  */
 
 import { useHealth } from "@/hooks/use-api"
@@ -44,8 +45,8 @@ export function CollectingDataCard() {
       </div>
       <p className="text-sm text-muted-foreground">
         {isReady
-          ? `Enough data collected. Forecasts will appear here soon.`
-          : `Forecasts start after ${minTrainingDays} days of real data. Collecting data: ${daysCollected} of ${minTrainingDays} days.`}
+          ? "Enough data collected. Forecasts will appear here soon."
+          : `Forecasts start after the first 3 full days of real data; the ML model trains after ${minTrainingDays}. Collected so far: ${daysCollected} of ${minTrainingDays} days.`}
       </p>
     </section>
   )

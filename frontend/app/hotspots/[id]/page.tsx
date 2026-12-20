@@ -1,9 +1,8 @@
 "use client"
 
 /**
- * hotspots/[id]/page.tsx: the Junction page. Speed gauge, congestion history,
- * typical-week heatmap, and an honest "collecting data" card where the
- * forecast will go in Phase 6.
+ * hotspots/[id]/page.tsx: the Junction page. Live reading, congestion history,
+ * the forecast for today and the next 6 days, and the typical-week heatmap.
  */
 
 import { use } from "react"
@@ -12,7 +11,7 @@ import { ChevronLeft } from "lucide-react"
 import { HistoryPanel } from "@/components/charts/history-panel"
 import { PatternPanel } from "@/components/charts/pattern-panel"
 import { PageContainer } from "@/components/layout/page-container"
-import { CollectingDataCard } from "@/components/states/collecting-data-card"
+import { ForecastPanel } from "@/components/forecast/forecast-panel"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
@@ -70,12 +69,10 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
         </p>
       </div>
       <div className="grid gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-start">
-        <div className="space-y-5">
-          <HotspotLiveCard latest={latest} />
-          <CollectingDataCard />
-        </div>
+        <HotspotLiveCard latest={latest} />
         <HistoryPanel id={id} />
       </div>
+      <ForecastPanel id={id} />
       <PatternPanel id={id} />
     </PageContainer>
   )

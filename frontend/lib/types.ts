@@ -36,11 +36,21 @@ export interface DataStatus {
   active_hotspots: number
 }
 
+/** Which forecaster is in use: a trained ML model, or the historical-average baseline. */
+export interface ModelStatus {
+  method: "model" | "baseline" | "none" // none = fewer than 3 days of data
+  model_version: string | null
+  model_name: string | null // e.g. "Gradient Boosting"
+  trained_at: string | null
+  days_of_data: number
+}
+
 export interface HealthResponse {
   status: "ok" | "degraded" | "down"
   time: string
   db: "connected" | "unreachable"
   data?: DataStatus | null // left out when the database is down
+  model?: ModelStatus | null
 }
 
 export interface LiveHotspot extends LatestReading {
@@ -102,6 +112,102 @@ export interface PatternResponse {
   weeks: number
   days_covered: number
   cells: PatternCell[] // cells without data are left out
+}
+
+export interface ForecastSlot {
+  slot_time: string
+  local_time: string // "HH:MM" in IST
+  predicted_ratio: number
+  level: Level // of the predicted ratio
+  actual_ratio: number | null // the reading, once that slot has been collected
+}
+
+export interface ForecastResponse extends ModelStatus {
+  hotspot_id: string
+  date: string // IST date, YYYY-MM-DD
+  generated_at: string
+  slots: ForecastSlot[] // 48, from 00:00 IST
+  hints: string[]
+}
+
+export interface BestTimeOption {
+  local_time: string // start of a 30-minute slot, IST
+  average_ratio: number // over the chosen junctions
+  level: Level
+}
+
+export interface BestTimeResponse extends ModelStatus {
+  date: string
+  hotspots: string[]
+  options: BestTimeOption[] // best (freest) first
+  best: BestTimeOption
+  worst: BestTimeOption
+}
+
+export interface ModelScore {
+  name: string
+  label: string
+  mae_ratio: number
+  level_accuracy: number // 0-1
+  macro_f1: number
+  vs_baseline_pct: number // how much lower the error is than the baseline's
+}
+
+export interface FeatureImportance {
+  feature: string
+  importance: number
+}
+
+export interface Champion {
+  version: string
+  name: string
+  label: string
+  created_at: string
+  training_data: {
+    from: string
+    to: string
+    days: number
+    train_days: number
+    test_days: number
+    rows: number
+    hotspots: number
+  }
+  notes: string
+}
+
+export interface ModelResponse {
+  status: "ready" | "collecting_data"
+  method: ModelStatus["method"]
+  days_collected: number
+  min_training_days: number
+  champion: Champion | null
+  comparison: ModelScore[]
+  feature_importance: FeatureImportance[] // most important first
+  confusion_matrix: number[][] // rows = real level, columns = predicted (low..heavy)
+  level_thresholds: Record<Level, number>
+}
+
+export interface AccuracyDay {
+  date: string
+  model_version: string | null
+  method: "model" | "baseline"
+  n_slots: number
+  mae_ratio: number
+  level_accuracy: number
+  baseline_mae_ratio: number
+  baseline_level_accuracy: number
+}
+
+export interface AccuracyResponse {
+  days: AccuracyDay[] // oldest first
+  summary: {
+    days_scored: number
+    slots_checked?: number
+    avg_level_accuracy?: number | null
+    avg_baseline_level_accuracy?: number | null
+    avg_mae_ratio?: number | null
+    avg_baseline_mae_ratio?: number | null
+  }
 }
 
 /** The body of every API error: {"error": {"code", "message"}}. */
