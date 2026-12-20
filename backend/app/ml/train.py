@@ -27,8 +27,8 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 from app.levels import LEVEL_THRESHOLDS
-from app.ml.baseline import BaselineModel
-from app.ml.dataset import days_with_data
+from app.ml.baseline import BaselineModel, day_types
+from app.ml.dataset import MIN_SLOTS_FOR_A_DAY, days_with_data
 from app.ml.evaluate import compute_metrics, level_confusion_matrix
 from app.ml.features import (
     CATEGORICAL_FEATURES,
@@ -36,6 +36,7 @@ from app.ml.features import (
     NUMERIC_FEATURES,
     build_features,
 )
+from app.services import days
 
 logger = logging.getLogger(__name__)
 
@@ -259,6 +260,20 @@ def pick_and_refit(run: dict, data: pd.DataFrame) -> tuple[str, object]:
     raise AssertionError("unreachable: the baseline is always allowed")
 
 
+def full_days_by_type(data: pd.DataFrame) -> dict[str, int]:
+    """Full days of data per day type, e.g. {'weekday': 5, 'saturday': 1, ...}."""
+    slots_per_day = data.groupby("local_date")["slot_time"].nunique()
+    full_days = list(slots_per_day[slots_per_day >= MIN_SLOTS_FOR_A_DAY].index)
+    types = day_types(
+        [day.weekday() for day in full_days],
+        [int(days.is_public_holiday(day)) for day in full_days],
+    )
+    return {
+        day_type: int((types == day_type).sum())
+        for day_type in ("weekday", "saturday", "sunday_or_holiday")
+    }
+
+
 def build_card(name: str, run: dict, data: pd.DataFrame, notes: str = "") -> dict:
     """The model card saved with the model (data-model.md §2.4), without version/file."""
     results = run["results"]
@@ -273,6 +288,7 @@ def build_card(name: str, run: dict, data: pd.DataFrame, notes: str = "") -> dic
             "from": min(data["local_date"]).isoformat(),
             "to": max(data["local_date"]).isoformat(),
             "days": days_with_data(data),
+            "days_by_type": full_days_by_type(data),
             "train_days": run["train_days"],
             "test_days": run["test_days"],
             "test_from": min(test_rows["local_date"]).isoformat(),

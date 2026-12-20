@@ -94,6 +94,70 @@ def test_hints_mention_rain_and_holidays(
     assert len(hints) == 3
 
 
+def test_hints_say_when_history_is_thin(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.ml.baseline import BaselineModel
+    from app.ml.features import build_features
+    from tests.ml_data import make_rows
+
+    monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
+    rows = make_rows(date(2026, 12, 14), 7)  # Mon..Sun, one of each
+    rows = rows[rows["hotspot_id"] == "paldi-cross-roads"].assign(hotspot_id=HOTSPOT_ID)
+    local_hour = rows["slot_time"].dt.tz_convert("Asia/Kolkata").dt.hour
+    sunday_from_six = rows[
+        (rows["local_date"] < date(2026, 12, 20)) | (local_hour >= 18)
+    ]
+    baseline = BaselineModel().fit(
+        build_features(sunday_from_six), sunday_from_six["congestion_ratio"]
+    )
+    monkeypatch.setitem(predictor._state, "model", baseline)
+
+    sunday = date(2027, 1, 3)
+    hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
+    assert hints[0] == (
+        "No Sundays or holidays in the history yet for 00:00–18:00; "
+        "those hours use the average of all days."
+    )
+    assert hints[-1].startswith("Busiest expected time")
+
+    saturday = date(2027, 1, 2)
+    hints = predictor.forecast_day(HOTSPOT_ID, saturday)["hints"]
+    assert hints[0] == "Based on only 1 Saturday so far, so this forecast is rough."
+
+    weekday = date(2027, 1, 4)  # five weekdays seen: no note
+    assert len(predictor.forecast_day(HOTSPOT_ID, weekday)["hints"]) == 1
+
+    # an ML champion: the card says how many days of each type it learned from
+    monkeypatch.setitem(predictor._state, "model", FakeModel())
+    monkeypatch.setitem(
+        predictor._state,
+        "card",
+        {
+            "version": "v",
+            "model_name": "random_forest",
+            "created_at": datetime.now(UTC),
+            "training_data": {
+                "days_by_type": {"weekday": 5, "saturday": 1, "sunday_or_holiday": 2}
+            },
+        },
+    )
+    hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
+    assert (
+        hints[0]
+        == "Based on only 2 Sundays or holidays so far, so this forecast is rough."
+    )
+
+
+def test_slot_ranges_group_neighbouring_half_hours() -> None:
+    assert predictor.slot_ranges(["00:00", "00:30", "06:00"]) == (
+        "00:00–01:00 and 06:00–06:30"
+    )
+    assert predictor.slot_ranges(["01:00", "03:00", "05:00"]) == (
+        "01:00–01:30 and 03:00–03:30 and other hours"
+    )
+
+
 def test_free_day_says_so() -> None:
     slots = [
         {"local_time": f"{i // 2:02d}:{30 * (i % 2):02d}", "predicted_ratio": 0.9}

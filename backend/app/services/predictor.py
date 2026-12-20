@@ -26,7 +26,13 @@ from app.db import get_db
 from app.errors import ApiError
 from app.levels import ratio_to_level
 from app.ml import model_store
-from app.ml.baseline import BaselineModel
+from app.ml.baseline import (
+    EVERYWHERE,
+    JUNCTION,
+    SAME_DAY_TYPE,
+    BaselineModel,
+    day_types,
+)
 from app.ml.dataset import (
     READINGS,
     days_with_data,
@@ -46,6 +52,12 @@ CHECK_CHAMPION_AFTER = timedelta(minutes=10)
 FORECAST_DAYS_AHEAD = 6  # today + 6 days (the weather forecast covers 7)
 MAX_HINTS = 3
 BUSY_WINDOW_SLOTS = 4  # 2 hours of 30-minute slots
+MIN_HISTORY_DAYS = 3  # fewer days of the same type: the forecast is called rough
+DAY_TYPE_NAMES = {  # (one, many) for the hints
+    "weekday": ("weekday", "weekdays"),
+    "saturday": ("Saturday", "Saturdays"),
+    "sunday_or_holiday": ("Sunday or holiday", "Sundays or holidays"),
+}
 
 _state: dict = {
     "model": None,
@@ -286,21 +298,78 @@ def busiest_hint(slots: list[dict]) -> str:
     return f"Busiest expected time at this junction: {window}."
 
 
+def slot_ranges(times: list[str]) -> str:
+    """['00:00', '00:30', '06:00'] -> '00:00–01:00 and 06:00–06:30' (at most 2 ranges)."""
+    runs: list[list[str]] = []
+    for hhmm in times:
+        if runs and to_minutes(hhmm) - to_minutes(runs[-1][-1]) == (
+            settings.collect_interval_min
+        ):
+            runs[-1].append(hhmm)
+        else:
+            runs.append([hhmm])
+    text = " and ".join(time_range(run[0], len(run)) for run in runs[:2])
+    return text + (" and other hours" if len(runs) > 2 else "")
+
+
+def history_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
+    """Says so when the forecast rests on little or no history of this kind of day.
+
+    The baseline knows exactly which slots fell back; for an ML model, the card
+    says how many days of each type it learned from.
+    """
+    model, card = _state["model"], _state["card"]
+    day_type = day_types(features["day_of_week"][:1], features["is_holiday"][:1])[0]
+    one, many = DAY_TYPE_NAMES[day_type]
+    if isinstance(model, BaselineModel):
+        sources = model.sources(features)
+        if any(source in (JUNCTION, EVERYWHERE) for source in sources):
+            return "This junction has few readings so far, so this forecast is rough."
+        fell_back = [
+            slot["local_time"]
+            for slot, source in zip(slots, sources, strict=True)
+            if source != SAME_DAY_TYPE
+        ]
+        if len(fell_back) == len(slots):
+            return f"No {many} in the history yet, so this is the average of all days."
+        if fell_back:
+            return (
+                f"No {many} in the history yet for {slot_ranges(fell_back)}; "
+                "those hours use the average of all days."
+            )
+        days_seen = min(model.days_behind(features))
+    elif card is not None:
+        days_seen = card["training_data"].get("days_by_type", {}).get(day_type)
+        if days_seen is None:  # a card from before days were counted by type
+            return None
+    else:
+        return None
+    if days_seen >= MIN_HISTORY_DAYS:
+        return None
+    return (
+        f"Based on only {days_seen} {one if days_seen == 1 else many} so far, "
+        "so this forecast is rough."
+    )
+
+
 def make_hints(
     local_date: date, features: pd.DataFrame, slots: list[dict]
 ) -> list[str]:
-    """Up to 3 short reasons, from simple rules on the inputs (not from inside the model)."""
-    hints = []
+    """Up to 3 short notes, from simple rules on the inputs (not from inside the model).
+
+    Order: the kind of day, how much history there is, rain. The busiest time is
+    always the last one, so the most useful hint is never cut off.
+    """
+    notes = []
     name = days.special_day_name(local_date)
     if days.is_public_holiday(local_date):
-        hints.append(f"Public holiday ({name}). Traffic is usually lighter.")
+        notes.append(f"Public holiday ({name}). Traffic is usually lighter.")
     elif name:
-        hints.append(f"Special day: {name}. Traffic can differ from a normal day.")
-    rain = rain_hint(features, slots)
-    if rain:
-        hints.append(rain)
-    hints.append(busiest_hint(slots))
-    return hints[:MAX_HINTS]
+        notes.append(f"Special day: {name}. Traffic can differ from a normal day.")
+    for note in (history_hint(features, slots), rain_hint(features, slots)):
+        if note:
+            notes.append(note)
+    return notes[: MAX_HINTS - 1] + [busiest_hint(slots)]
 
 
 def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) -> dict:

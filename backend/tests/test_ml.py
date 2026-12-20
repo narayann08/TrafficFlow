@@ -15,7 +15,7 @@ import pytest
 
 from app import db
 from app.ml import model_store
-from app.ml.baseline import BaselineModel
+from app.ml.baseline import ANY_DAY, EVERYWHERE, SAME_DAY_TYPE, BaselineModel
 from app.ml.dataset import days_with_data, load_training_data
 from app.ml.evaluate import compute_metrics, level_confusion_matrix
 from app.ml.features import FEATURES, build_features
@@ -82,6 +82,41 @@ def test_baseline_uses_the_same_slot_and_falls_back() -> None:
     unseen = features.iloc[0:1].copy()
     unseen["hotspot_id"] = "new-junction"
     assert model.predict(unseen)[0] == pytest.approx(rows["congestion_ratio"].mean())
+
+
+def sunday_from_six_pm() -> pd.DataFrame:
+    """Mon 14 Dec .. Sat 19 Dec in full, and Sunday 20 Dec only from 18:00 IST."""
+    rows = make_rows(date(2026, 12, 14), 7)
+    local_hour = rows["slot_time"].dt.tz_convert("Asia/Kolkata").dt.hour
+    return rows[(rows["local_date"] < date(2026, 12, 20)) | (local_hour >= 18)]
+
+
+def test_baseline_falls_back_to_the_same_slot_on_any_day() -> None:
+    rows = sunday_from_six_pm()
+    model = BaselineModel().fit(build_features(rows), rows["congestion_ratio"])
+    sunday = build_features(make_rows(date(2026, 12, 27), 1))  # a full Sunday
+    paldi = sunday[sunday["hotspot_id"] == "paldi-cross-roads"]
+    sources = model.sources(paldi)
+    hours = paldi["minute_of_day"] // 60
+    assert all(s == ANY_DAY for s, h in zip(sources, hours) if h < 18)
+    assert all(s == SAME_DAY_TYPE for s, h in zip(sources, hours) if h >= 18)
+
+    # 09:00 on a Sunday before any Sunday 09:00 was seen: the 09:00 of all days,
+    # not a flat line at the junction's all-day average
+    nine = paldi[paldi["minute_of_day"] == 540]
+    seen_at_nine = build_features(rows)
+    seen_at_nine = seen_at_nine[
+        (seen_at_nine["minute_of_day"] == 540)
+        & (seen_at_nine["hotspot_id"] == "paldi-cross-roads")
+    ]
+    expected = rows.loc[seen_at_nine.index, "congestion_ratio"].mean()
+    assert model.predict(nine)[0] == pytest.approx(expected)
+    assert model.days_behind(nine) == [0]
+    assert model.days_behind(paldi[paldi["minute_of_day"] == 18 * 60]) == [1]
+
+    unseen = paldi.iloc[0:1].copy()
+    unseen["hotspot_id"] = "new-junction"
+    assert model.sources(unseen) == [EVERYWHERE]
 
 
 def test_perfect_predictions_score_perfectly() -> None:
