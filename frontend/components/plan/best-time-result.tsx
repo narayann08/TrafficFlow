@@ -139,7 +139,10 @@ export function BestTimeResult({
   const subject = junctionCount > 1 ? "your route" : "this junction"
   const soonest = inTimeOrder[0]
   // the soonest half hour is as good as the best one: no reason to wait
-  const goNow = !isFlat && driveMinutes(soonest.average_ratio) - driveMinutes(data.best.average_ratio) < MIN_WORTH_WAITING
+  const goNow =
+    !isFlat &&
+    soonest.local_time !== data.best.local_time &&
+    driveMinutes(soonest.average_ratio) - driveMinutes(data.best.average_ratio) < MIN_WORTH_WAITING
   const showSoonest = isToday && soonest.local_time !== data.best.local_time && soonest.local_time !== data.worst.local_time
   const saved = tripMinutes(data.worst.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN)
   // "leave now?": the live reading against the best time, in minutes of a 10-minute drive

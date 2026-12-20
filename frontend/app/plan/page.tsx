@@ -7,11 +7,13 @@
  * (your starred junctions, or the slowest ones right now).
  * The route and window are remembered on this device. For today, half hours that
  * have already passed are skipped: the window starts at the next half hour.
+ * On desktop the answer stays pinned beside the form; on a phone, where it sits
+ * below the form, the page scrolls to it once a change you made has its answer.
  */
 
 import { Clock } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { BestTimeResult } from "@/components/plan/best-time-result"
 import { PlanForm } from "@/components/plan/plan-form"
@@ -138,6 +140,7 @@ function Result({
   to,
   isToday,
   hotspots,
+  revealOnReady,
 }: {
   ids: string[]
   date: string
@@ -145,27 +148,47 @@ function Result({
   to: string
   isToday: boolean
   hotspots: LiveHotspot[]
+  /** Bumped when the visitor changes the plan: on a phone, scroll to the answer once it's in. */
+  revealOnReady: number
 }) {
   const { data, error, isLoading, mutate } = useBestTime(ids, date, from, to)
-  if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
   // While a changed route loads, the previous result is still held: never pair it with the new route.
   const stale = data !== undefined && (data.hotspots.length !== ids.length || data.hotspots.some((id, index) => id !== ids[index]))
+  const isReady = !!data && !stale && !isLoading
+  const anchor = useRef<HTMLDivElement>(null)
+  const revealed = useRef(0)
+  useEffect(() => {
+    if (!isReady || revealOnReady === 0 || revealed.current === revealOnReady) return
+    revealed.current = revealOnReady
+    const box = anchor.current?.getBoundingClientRect()
+    if (!box || window.matchMedia("(min-width: 1024px)").matches || box.top < window.innerHeight * 0.6) return
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    anchor.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
+  }, [isReady, revealOnReady])
+
+  if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
   if (isLoading || (stale && !error)) return <LoadingCard lines={8} />
   if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
-  return <BestTimeResult
-      data={data}
-      junctionCount={ids.length}
-      isToday={isToday}
-      share={{ ids, date, from, to }}
-      names={ids.map((id) => hotspots.find((hotspot) => hotspot.id === id)?.name ?? id)}
-      liveNow={isToday ? liveAverage(hotspots, ids) : null}
-    />
+  return (
+    <div ref={anchor} className="scroll-mt-20">
+      <BestTimeResult
+        data={data}
+        junctionCount={ids.length}
+        isToday={isToday}
+        share={{ ids, date, from, to }}
+        names={ids.map((id) => hotspots.find((hotspot) => hotspot.id === id)?.name ?? id)}
+        liveNow={isToday ? liveAverage(hotspots, ids) : null}
+      />
+    </div>
+  )
 }
 
 export default function PlanPage() {
   const today = useTodayIst()
   const now = useNowIst()
   const { choice, setChoice } = usePlanChoice()
+  // counts the visitor's own changes, so the phone view scrolls to their answer (not on page load)
+  const [changes, setChanges] = useState(0)
   // a plan someone sent as a link: it replaces the saved route, then the link is tidied away
   const [shared] = useState(() => (typeof window === "undefined" ? null : readPlanLink(window.location.search)))
   useEffect(() => {
@@ -204,20 +227,42 @@ export default function PlanPage() {
           <PlanForm
             junctions={junctions}
             choice={{ ...choice, ids }}
-            onChange={setChoice}
+            onChange={(next) => {
+              setChoice(next)
+              setChanges((count) => count + 1)
+            }}
             today={today}
             dayOffset={dayOffset}
-            onDayChange={setDayOffset}
+            onDayChange={(offset) => {
+              setDayOffset(offset)
+              setChanges((count) => count + 1)
+            }}
             startsLater={from !== choice.from && !hasPassed ? from : null}
             hasPassed={hasPassed}
           />
-          {ids.length === 0 ? (
-            <GettingStarted junctions={junctions} onStart={(startIds) => setChoice({ ...choice, ids: startIds })} />
-          ) : hasPassed && now ? (
-            <WindowPassed now={now} to={choice.to} onTomorrow={() => setDayOffset(1)} />
-          ) : (
-            <Result ids={ids} date={addDays(today, dayOffset)} from={from} to={choice.to} isToday={dayOffset === 0} hotspots={live.data.hotspots} />
-          )}
+          <div className="lg:sticky lg:top-20">
+            {ids.length === 0 ? (
+              <GettingStarted
+                junctions={junctions}
+                onStart={(startIds) => {
+                  setChoice({ ...choice, ids: startIds })
+                  setChanges((count) => count + 1)
+                }}
+              />
+            ) : hasPassed && now ? (
+              <WindowPassed now={now} to={choice.to} onTomorrow={() => setDayOffset(1)} />
+            ) : (
+              <Result
+                ids={ids}
+                date={addDays(today, dayOffset)}
+                from={from}
+                to={choice.to}
+                isToday={dayOffset === 0}
+                hotspots={live.data.hotspots}
+                revealOnReady={changes}
+              />
+            )}
+          </div>
         </div>
       )}
     </PageContainer>
