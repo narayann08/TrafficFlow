@@ -51,6 +51,9 @@ def create_indexes() -> None:
         [("hotspot_id", 1), ("slot_time", 1)], unique=True
     )
     database["tile_readings"].create_index("slot_time")
+    # trained models (ml/model_store.py)
+    database["model_registry"].create_index("version", unique=True)
+    database["model_registry"].create_index([("is_champion", 1), ("created_at", -1)])
 
 
 def ping() -> bool:

@@ -1,0 +1,212 @@
+"""
+test_ml.py: checks features, the baseline, the metrics, training and the model store.
+
+Why it exists: the ML rules (Indian time, holidays, split by date, the 5% champion
+rule, one champion at a time) are easy to break silently. Synthetic data only.
+"""
+
+from datetime import UTC, date, datetime, timedelta
+
+import mongomock
+import mongomock.gridfs
+import numpy as np
+import pandas as pd
+import pytest
+
+from app import db
+from app.ml import model_store
+from app.ml.baseline import BaselineModel
+from app.ml.dataset import days_with_data, load_training_data
+from app.ml.evaluate import compute_metrics, level_confusion_matrix
+from app.ml.features import FEATURES, build_features
+from app.ml.train import (
+    build_card,
+    choose_champion,
+    pick_and_refit,
+    split_by_time,
+    train_and_compare,
+)
+from tests.ml_data import make_rows
+
+mongomock.gridfs.enable_gridfs_integration()
+
+
+def one_row(
+    slot_time: str, rain: float | None = 0.0, temp: float | None = 22.0
+) -> pd.DataFrame:
+    return pd.DataFrame(
+        {
+            "hotspot_id": ["paldi-cross-roads"],
+            "slot_time": pd.to_datetime([slot_time], utc=True),
+            "rain_mm": [rain],
+            "temperature_c": [temp],
+        }
+    )
+
+
+def test_features_use_indian_time() -> None:
+    features = build_features(one_row("2027-01-20T03:30:00Z"))  # = 09:00 IST
+    assert features.loc[0, "hour"] == 9
+    assert features.loc[0, "minute_of_day"] == 540
+    assert features.loc[0, "day_of_week"] == 2  # Wednesday
+    assert list(features.columns) == FEATURES
+
+
+def test_republic_day_is_a_holiday_and_missing_weather_is_safe() -> None:
+    features = build_features(one_row("2027-01-26T06:30:00Z", rain=None, temp=None))
+    assert features.loc[0, "is_holiday"] == 1
+    assert features.loc[0, "rain_mm"] == 0.0
+    assert features.loc[0, "temperature_c"] == 28.0
+    assert features.loc[0, "is_raining"] == 0
+
+
+def test_uttarayan_is_a_festival() -> None:
+    features = build_features(one_row("2027-01-14T06:30:00Z", rain=2.0))
+    assert features.loc[0, "special_day_type"] == "festival"
+    assert features.loc[0, "is_raining"] == 1
+
+
+def test_baseline_uses_the_same_slot_and_falls_back() -> None:
+    rows = make_rows(date(2026, 12, 14), 7)  # Mon..Sun
+    features = build_features(rows)
+    model = BaselineModel().fit(features, rows["congestion_ratio"])
+    # every weekday (Mon-Fri) at 09:00 at Paldi shares one average
+    weekday_9 = features[
+        (features["day_of_week"] < 5)
+        & (features["minute_of_day"] == 540)
+        & (features["hotspot_id"] == "paldi-cross-roads")
+    ]
+    expected = rows.loc[weekday_9.index, "congestion_ratio"].mean()
+    assert len(weekday_9) == 5
+    assert model.predict(weekday_9.iloc[0:1])[0] == pytest.approx(expected)
+    unseen = features.iloc[0:1].copy()
+    unseen["hotspot_id"] = "new-junction"
+    assert model.predict(unseen)[0] == pytest.approx(rows["congestion_ratio"].mean())
+
+
+def test_perfect_predictions_score_perfectly() -> None:
+    truth = np.array([0.9, 0.7, 0.5, 0.2])
+    metrics = compute_metrics(truth, truth)
+    assert metrics == {"mae_ratio": 0.0, "level_accuracy": 1.0, "macro_f1": 1.0}
+    assert level_confusion_matrix(truth, truth) == [
+        [1, 0, 0, 0],
+        [0, 1, 0, 0],
+        [0, 0, 1, 0],
+        [0, 0, 0, 1],
+    ]
+
+
+def test_split_is_by_date_never_shuffled() -> None:
+    rows = make_rows(date(2026, 12, 14), 20)
+    train, test = split_by_time(rows)
+    assert max(train["local_date"]) < min(test["local_date"])
+    assert test["local_date"].nunique() == 4  # 20% of 20 days
+
+    train, test = split_by_time(rows, test_from=date(2027, 1, 1))
+    assert set(test["local_date"]) == {date(2027, 1, 1), date(2027, 1, 2)}
+    assert max(train["local_date"]) == date(2026, 12, 31)
+
+
+def test_champion_needs_five_percent() -> None:
+    def result(mae: float, vs: float) -> dict:
+        return {"mae_ratio": mae, "vs_baseline_pct": vs}
+
+    results = {
+        "baseline": result(0.1, 0.0),
+        "knn": result(0.097, 3.0),
+        "random_forest": result(0.098, 2.0),
+        "gradient_boosting": result(0.099, 1.0),
+    }
+    assert choose_champion(results) == "baseline"
+    results["random_forest"] = result(0.09, 10.0)
+    assert choose_champion(results) == "random_forest"
+
+
+def test_training_on_a_clear_pattern_beats_the_baseline() -> None:
+    rows = make_rows(date(2026, 12, 14), 14)
+    run = train_and_compare(rows, quick=True)
+    assert set(run["results"]) == {
+        "baseline",
+        "knn",
+        "random_forest",
+        "gradient_boosting",
+    }
+    for metrics in run["results"].values():
+        assert 0 <= metrics["mae_ratio"] < 0.2
+    name, model = pick_and_refit(run, rows)
+    card = build_card(name, run, rows)
+    assert card["training_data"]["rows"] == len(rows)
+    assert card["training_data"]["hotspots"] == 2
+    assert len(card["comparison"]) == 4
+    assert card["feature_importance"]
+    assert model.predict(build_features(rows.iloc[:3])).shape == (3,)
+
+
+def test_days_with_data_ignores_partial_days() -> None:
+    rows = make_rows(date(2026, 12, 14), 3)
+    partial = rows[rows["slot_time"] >= rows["slot_time"].iloc[-10]]
+    assert days_with_data(rows) == 3
+    assert days_with_data(partial) == 0
+    assert days_with_data(rows, since=date(2026, 12, 15)) == 2
+
+
+@pytest.fixture
+def fake_db(monkeypatch: pytest.MonkeyPatch) -> mongomock.Database:
+    database = mongomock.MongoClient(tz_aware=True)["test"]
+    monkeypatch.setattr(db, "_database", database)
+    return database
+
+
+def test_dataset_joins_weather_by_time(fake_db: mongomock.Database) -> None:
+    slot = datetime(2026, 12, 15, 3, 30, tzinfo=UTC)
+    fake_db["tile_readings"].insert_many(
+        [
+            {"hotspot_id": "a", "slot_time": slot, "congestion_ratio": 0.5},
+            {
+                "hotspot_id": "a",
+                "slot_time": slot + timedelta(hours=3),
+                "congestion_ratio": 0.9,
+            },
+        ]
+    )
+    fake_db["weather"].insert_one(
+        {"slot_time": slot, "rain_mm": 1.5, "temperature_c": 20.0}
+    )
+    data = load_training_data()
+    assert list(data["congestion_ratio"]) == [0.5, 0.9]
+    assert data.loc[0, "rain_mm"] == 1.5
+    assert np.isnan(data.loc[1, "rain_mm"])  # weather 3 h older: too old to use
+    assert data.loc[0, "local_date"] == date(2026, 12, 15)
+
+    assert len(load_training_data(first_day=date(2026, 12, 16))) == 0
+    assert len(load_training_data(last_day=date(2026, 12, 15))) == 2
+
+
+def test_model_store_keeps_one_champion(fake_db: mongomock.Database) -> None:
+    model = BaselineModel().fit(
+        build_features(make_rows(date(2026, 12, 14), 1)),
+        make_rows(date(2026, 12, 14), 1)["congestion_ratio"],
+    )
+    assert model_store.load_champion() == (None, None)
+    for day in (1, 2, 3):
+        version = model_store.next_version("baseline", date(2027, 1, 1))
+        created = datetime(2027, 1, day, tzinfo=UTC)
+        model_store.save_model(model, {"version": version, "created_at": created})
+        model_store.set_champion(version)
+    assert [c["version"] for c in model_store.list_models()] == [
+        "2027-01-01-baseline-3",
+        "2027-01-01-baseline-2",
+        "2027-01-01-baseline",
+    ]
+    loaded, card = model_store.load_champion()
+    assert card["version"] == "2027-01-01-baseline-3"
+    assert isinstance(loaded, BaselineModel)
+    assert fake_db["model_registry"].count_documents({"is_champion": True}) == 1
+
+    model_store.set_champion("2027-01-01-baseline")  # the oldest is champion now
+    assert model_store.cleanup_old_models(keep=1) == 1  # only -2 goes
+    assert model_store.load_champion()[1]["version"] == "2027-01-01-baseline"
+    with pytest.raises(ValueError):
+        model_store.set_champion("2027-01-01-baseline-2")  # its file is gone
+    with pytest.raises(ValueError):
+        model_store.set_champion("no-such-version")

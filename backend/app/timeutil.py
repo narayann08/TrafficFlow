@@ -6,7 +6,7 @@ Why it exists:   all times are stored in UTC and shown in IST; these two helpers
                  the only places that convert or compare, so the rules stay in one spot.
 """
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from zoneinfo import ZoneInfo
 
 from app.config import settings
@@ -20,6 +20,11 @@ def _as_utc(moment: datetime) -> datetime:
 def to_local_hhmm(moment: datetime) -> str:
     """Show a UTC time as IST "HH:MM". Example: 12:30 UTC -> "18:00"."""
     return _as_utc(moment).astimezone(ZoneInfo(settings.timezone)).strftime("%H:%M")
+
+
+def today_local() -> date:
+    """Today's date in IST (not UTC: from 18:30 UTC it is already tomorrow in Ahmedabad)."""
+    return datetime.now(ZoneInfo(settings.timezone)).date()
 
 
 def minutes_since(moment: datetime) -> int:

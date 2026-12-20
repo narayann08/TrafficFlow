@@ -1,0 +1,212 @@
+"""
+train_models.py: trains the 4 models, prints the comparison table and saves the champion.
+
+Who calls this:  you, by hand (run from backend/):
+                   python -m scripts.train_models             train, print, save champion
+                   python -m scripts.train_models --dry-run   train and print only
+                   python -m scripts.train_models --weekly    retrain if due (see below)
+                 and .github/workflows/train.yml every night with --weekly.
+Why it exists:   one command for the whole ML pipeline (docs/specs/phase-5, phase-7).
+
+--weekly does nothing until it is due, so it is safe to run every night:
+  - no champion yet: trains the first one once there are 14 days of data ("first");
+  - champion younger than ~7 days: "not due";
+  - otherwise: retrain, test old and new on the days since the last training, and
+    replace the champion only if the new pick is at least as good ("promoted"/"kept").
+Only complete IST days are used: today's partial day is left out.
+"""
+
+import argparse
+import logging
+import sys
+from datetime import UTC, date, datetime, timedelta
+
+import pandas as pd
+
+from app.config import settings
+from app.ml import model_store
+from app.ml.dataset import days_with_data, load_training_data
+from app.ml.evaluate import LEVEL_ORDER
+from app.ml.train import (
+    MODEL_LABELS,
+    build_card,
+    evaluate_model,
+    model_size_mb,
+    pick_and_refit,
+    train_and_compare,
+)
+from app.timeutil import today_local
+
+logger = logging.getLogger(__name__)
+
+RETRAIN_AFTER = timedelta(
+    days=6, hours=12
+)  # a little under a week: runs can start late
+MIN_NEW_DAYS = 3
+
+
+def print_table(run: dict, champion: str) -> None:
+    """The comparison of all four models on the test days."""
+    print(
+        f"\n{'model':<32}{'MAE ratio':>10}{'level acc':>11}{'macro F1':>10}{'vs baseline':>13}"
+    )
+    for name, metrics in run["results"].items():
+        vs = "-" if name == "baseline" else f"{metrics['vs_baseline_pct']:+.1f}%"
+        mark = "   <- champion" if name == champion else ""
+        print(
+            f"{MODEL_LABELS[name]:<32}{metrics['mae_ratio']:>10.3f}"
+            f"{metrics['level_accuracy'] * 100:>10.1f}%{metrics['macro_f1']:>10.2f}"
+            f"{vs:>13}{mark}"
+        )
+
+
+def print_card(card: dict) -> None:
+    """Confusion matrix and the inputs the champion relies on most."""
+    print("\nChampion confusion matrix (rows = real level, columns = predicted):")
+    print(f"{'':<8}" + "".join(f"{level:>8}" for level in LEVEL_ORDER))
+    for level, row in zip(LEVEL_ORDER, card["confusion_matrix"], strict=True):
+        print(f"{level:<8}" + "".join(f"{count:>8}" for count in row))
+    top = ", ".join(
+        f"{item['feature']} {item['importance']:.3f}"
+        for item in card["feature_importance"][:6]
+    )
+    print(f"Top inputs: {top}")
+
+
+def describe_data(data: pd.DataFrame, run: dict) -> None:
+    """One line about the training data and one about the test days."""
+    test_days = sorted(run["test_rows"]["local_date"].unique())
+    print(
+        f"Training data: {min(data['local_date'])} -> {max(data['local_date'])} "
+        f"({days_with_data(data)} full days, {len(data):,} rows, "
+        f"{data['hotspot_id'].nunique()} junctions)"
+    )
+    print(
+        f"Test days (newest): {test_days[0]} ... {test_days[-1]} ({len(test_days)} days)"
+    )
+
+
+def train_and_save(
+    data: pd.DataFrame,
+    run: dict,
+    picked: tuple[str, object],
+    save: bool,
+    notes: str,
+    make_champion: bool = True,
+) -> str | None:
+    """Print the comparison for the picked model and (if save) store it. Returns the version."""
+    name, model = picked
+    print_table(run, name)
+    card = build_card(name, run, data, notes=notes)
+    print_card(card)
+    size = model_size_mb(model)
+    if not save:
+        print(f"Model size: {size:.1f} MB. Dry run: nothing saved.")
+        return None
+    card["version"] = model_store.next_version(name, today_local())
+    model_store.save_model(model, card)
+    if make_champion:
+        model_store.set_champion(card["version"])
+    status = "champion" if make_champion else "saved, not champion"
+    print(f"Model size: {size:.1f} MB. Saved as {card['version']} ({status}).")
+    return card["version"]
+
+
+def load_complete_days() -> pd.DataFrame:
+    """All readings up to the end of yesterday (IST)."""
+    return load_training_data(last_day=today_local() - timedelta(days=1))
+
+
+def weekly_retrain(quick: bool = False) -> str:
+    """Retrain if due. Returns "waiting", "first", "not due", "promoted" or "kept"."""
+    current_model, current_card = model_store.load_champion()
+    data = load_complete_days()
+
+    if current_card is None:
+        full_days = days_with_data(data)
+        if full_days < settings.min_training_days:
+            print(
+                f"Waiting for data: {full_days} of {settings.min_training_days} days."
+            )
+            return "waiting"
+        run = train_and_compare(data, quick=quick)
+        describe_data(data, run)
+        train_and_save(
+            data, run, pick_and_refit(run, data), save=True, notes="First training"
+        )
+        return "first"
+
+    age = datetime.now(UTC) - current_card["created_at"].replace(tzinfo=UTC)
+    if age < RETRAIN_AFTER:
+        print(f"Champion {current_card['version']} is {age.days} days old: not due.")
+        return "not due"
+
+    # Test on the days since the champion was trained: no model has seen them.
+    test_from = date.fromisoformat(current_card["training_data"]["to"]) + timedelta(
+        days=1
+    )
+    new_days = days_with_data(data, since=test_from)
+    if new_days < MIN_NEW_DAYS:
+        print(
+            f"Only {new_days} new days since {test_from}; keeping the current champion."
+        )
+        return "kept"
+
+    run = train_and_compare(data, quick=quick, test_from=test_from)
+    describe_data(data, run)
+    picked = pick_and_refit(run, data)
+    name = picked[0]
+    new_mae = run["results"][name]["mae_ratio"]
+    old_mae = evaluate_model(current_model, run["X_test"], run["test_rows"])[
+        "mae_ratio"
+    ]
+    promoted = new_mae <= old_mae
+    note = (
+        f"Weekly retrain: {'promoted' if promoted else 'not promoted'} "
+        f"({new_mae:.3f} vs current {old_mae:.3f} on {run['test_days']} new days)"
+    )
+    print(note)
+    train_and_save(data, run, picked, save=True, notes=note, make_champion=promoted)
+    removed = model_store.cleanup_old_models()
+    if removed:
+        print(f"Cleaned up {removed} old model files.")
+    return "promoted" if promoted else "kept"
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(
+        description="Train and compare the forecast models."
+    )
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--dry-run", action="store_true", help="train and print only")
+    mode.add_argument("--weekly", action="store_true", help="retrain only if due")
+    parser.add_argument(
+        "--force", action="store_true", help="train even with fewer than 14 days"
+    )
+    parser.add_argument("--quick", action="store_true", help="tiny grids (tests)")
+    args = parser.parse_args()
+    logging.basicConfig(
+        level=settings.log_level, format="%(levelname)s %(name)s: %(message)s"
+    )
+
+    if args.weekly:
+        print(f"Result: {weekly_retrain(quick=args.quick)}")
+        return 0
+
+    data = load_complete_days()
+    full_days = days_with_data(data)
+    if full_days < settings.min_training_days and not args.force:
+        print(
+            f"Only {full_days} of {settings.min_training_days} days of data. "
+            "Wait, or use --force to try anyway (results will be noisy)."
+        )
+        return 1
+    run = train_and_compare(data, quick=args.quick)
+    describe_data(data, run)
+    picked = pick_and_refit(run, data)
+    train_and_save(data, run, picked, save=not args.dry_run, notes="Trained by hand")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

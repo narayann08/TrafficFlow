@@ -1,0 +1,65 @@
+"""
+features.py: the ONLY place model inputs are computed.
+
+Who calls this:  ml/train.py (training) and services/predictor.py (live forecasts).
+Why it exists:   training and forecasting must build inputs in exactly the same way,
+                 or the model sees different numbers live than it learned from.
+                 Only things known in advance are used (no current speed).
+"""
+
+import numpy as np
+import pandas as pd
+
+from app.config import settings
+from app.services import days
+
+DEFAULT_TEMPERATURE_C = 28.0  # used when no weather is known for a slot
+RAIN_THRESHOLD_MM = 0.5  # this much rain or more counts as "raining"
+CATEGORICAL_FEATURES = ["hotspot_id", "special_day_type"]
+NUMERIC_FEATURES = [
+    "hour",
+    "minute_of_day",
+    "time_sin",
+    "time_cos",
+    "day_of_week",
+    "is_weekend",
+    "is_holiday",
+    "rain_mm",
+    "temperature_c",
+    "is_raining",
+]
+FEATURES = CATEGORICAL_FEATURES + NUMERIC_FEATURES
+
+
+def build_features(rows: pd.DataFrame) -> pd.DataFrame:
+    """Turn raw rows into model inputs.
+
+    `rows` needs: hotspot_id, slot_time (UTC, timezone-aware), rain_mm, temperature_c.
+    Missing weather gets safe defaults (no rain, 28 °C).
+    """
+    local_time = pd.to_datetime(rows["slot_time"], utc=True).dt.tz_convert(
+        settings.timezone
+    )
+    local_date = local_time.dt.date
+
+    features = pd.DataFrame(index=rows.index)
+    features["hotspot_id"] = rows["hotspot_id"].astype(str)
+    features["hour"] = local_time.dt.hour
+    features["minute_of_day"] = local_time.dt.hour * 60 + local_time.dt.minute
+
+    # Time on a circle, so 23:30 and 00:00 are neighbours.
+    angle = 2 * np.pi * features["minute_of_day"] / 1440
+    features["time_sin"] = np.sin(angle)
+    features["time_cos"] = np.cos(angle)
+
+    features["day_of_week"] = local_time.dt.day_of_week
+    features["is_weekend"] = (features["day_of_week"] >= 5).astype(int)
+    features["is_holiday"] = local_date.map(days.is_public_holiday).astype(int)
+    features["special_day_type"] = local_date.map(days.special_day_type).astype(str)
+
+    rain = pd.to_numeric(rows["rain_mm"], errors="coerce")
+    temperature = pd.to_numeric(rows["temperature_c"], errors="coerce")
+    features["rain_mm"] = rain.fillna(0.0).astype(float)
+    features["temperature_c"] = temperature.fillna(DEFAULT_TEMPERATURE_C).astype(float)
+    features["is_raining"] = (features["rain_mm"] >= RAIN_THRESHOLD_MM).astype(int)
+    return features[FEATURES]
