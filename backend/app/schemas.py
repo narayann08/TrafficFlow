@@ -199,3 +199,28 @@ class ModelResponse(BaseModel):
     feature_importance: list[FeatureImportance]
     confusion_matrix: list[list[int]]  # rows = real level, columns = predicted
     level_thresholds: dict[str, float]
+
+
+class AccuracyDay(BaseModel):
+    date: str
+    model_version: str | None
+    method: Literal["model", "baseline"]
+    n_slots: int
+    mae_ratio: float
+    level_accuracy: float
+    baseline_mae_ratio: float
+    baseline_level_accuracy: float
+
+
+class AccuracySummary(BaseModel):
+    days_scored: int
+    slots_checked: int = 0
+    avg_level_accuracy: float | None = None
+    avg_baseline_level_accuracy: float | None = None
+    avg_mae_ratio: float | None = None
+    avg_baseline_mae_ratio: float | None = None
+
+
+class AccuracyResponse(BaseModel):
+    days: list[AccuracyDay]  # oldest first
+    summary: AccuracySummary

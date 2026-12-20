@@ -45,7 +45,9 @@ def create_indexes() -> None:
     )
     database["readings"].create_index("slot_time")
     database["weather"].create_index("slot_time", unique=True)
-    database["collection_runs"].create_index("started_at")
+    # run logs delete themselves after 90 days (they are only for checking recent runs)
+    _expiring_index(database, "collection_runs", "started_at")
+    _expiring_index(database, "tile_runs", "finished_at")
     # what the website shows (services/tile_collector.py)
     database["tile_readings"].create_index(
         [("hotspot_id", 1), ("slot_time", 1)], unique=True
@@ -54,6 +56,30 @@ def create_indexes() -> None:
     # trained models (ml/model_store.py)
     database["model_registry"].create_index("version", unique=True)
     database["model_registry"].create_index([("is_champion", 1), ("created_at", -1)])
+    # tracked accuracy (services/accuracy.py)
+    database["forecast_snapshots"].create_index(
+        [("hotspot_id", 1), ("slot_time", 1), ("made_on", 1)], unique=True
+    )
+    database["forecast_snapshots"].create_index("made_on")
+    database["forecast_scores"].create_index("date", unique=True)
+
+
+RUN_LOG_DAYS = 90
+
+
+def _expiring_index(database: Database, collection: str, field: str) -> None:
+    """A TTL index: MongoDB deletes documents RUN_LOG_DAYS after `field`.
+
+    MongoDB refuses to change an existing index's options, so an old plain index
+    on the same field is dropped first (this happens once).
+    """
+    name = f"{field}_1"
+    existing = database[collection].index_information().get(name)
+    if existing is not None and "expireAfterSeconds" not in existing:
+        database[collection].drop_index(name)
+    database[collection].create_index(
+        field, expireAfterSeconds=RUN_LOG_DAYS * 24 * 60 * 60
+    )
 
 
 def ping() -> bool:
