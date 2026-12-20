@@ -2,9 +2,10 @@
 
 /**
  * pattern-heatmap.tsx: "typical week" grid, 7 days × 24 hours (IST), as plain CSS.
- * Free-flowing hours stay quiet grey, so the busy ones stand out in their level
- * colour. Cells built from fewer than 3 readings are faded because their average
- * is unreliable. The current hour is outlined.
+ * Free-flowing hours are a soft green, so the busy ones stand out in their level
+ * colour. Cells built from fewer than 3 readings are hatched and outlined in their
+ * colour instead of filled, because their average is unreliable (a lighter fill
+ * would read as another level). The current hour is ringed.
  */
 
 import { useState } from "react"
@@ -12,7 +13,7 @@ import { Lamp } from "@/components/ui/lamp"
 import { useNow } from "@/hooks/use-now"
 import { clockHour, clockHourRange, formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
-import type { PatternCell } from "@/lib/types"
+import type { Level, PatternCell } from "@/lib/types"
 import { istSlot, slotLabel } from "@/lib/usual"
 import { cn } from "@/lib/utils"
 
@@ -23,9 +24,19 @@ export const MIN_RELIABLE_SAMPLES = 3
 
 const GRID_STYLE = { gridTemplateColumns: "2.25rem repeat(24, minmax(0, 1fr))" }
 
-function cellColour(cell: PatternCell): string {
-  // low = quiet: a free road is the normal state and should not shout
-  return cell.level === "low" ? "color-mix(in srgb, var(--lamp-low) 22%, var(--muted))" : LEVELS[cell.level].fill
+function cellColour(level: Level): string {
+  // low = quieter: a free road is the normal state and should not shout, but still reads as green
+  return level === "low" ? "color-mix(in srgb, var(--lamp-low) 45%, var(--muted))" : LEVELS[level].fill
+}
+
+/** Filled when reliable; hatched and outlined in the same colour when built from too few readings. */
+function cellStyle(level: Level, isThin: boolean): React.CSSProperties {
+  const colour = cellColour(level)
+  if (!isThin) return { backgroundColor: colour }
+  return {
+    backgroundImage: `repeating-linear-gradient(135deg, ${colour} 0 1.5px, transparent 1.5px 5px)`,
+    boxShadow: `inset 0 0 0 1.5px ${colour}`,
+  }
 }
 
 export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
@@ -64,11 +75,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
                       !cell && "bg-muted",
                       isNow && "ring-2 ring-foreground ring-offset-1 ring-offset-card",
                     )}
-                    style={
-                      cell
-                        ? { backgroundColor: cellColour(cell), opacity: cell.samples < MIN_RELIABLE_SAMPLES ? 0.35 : 1 }
-                        : undefined
-                    }
+                    style={cell ? cellStyle(cell.level, cell.samples < MIN_RELIABLE_SAMPLES) : undefined}
                   />
                 )
               })}
@@ -85,10 +92,17 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
               {LEVELS[level].label}
             </li>
           ))}
-          <li>Faded: under {MIN_RELIABLE_SAMPLES} readings</li>
+          <li className="flex items-center gap-1.5">
+            <span
+              className="size-3 rounded-[3px]"
+              style={cellStyle("high", true)}
+              aria-hidden
+            />
+            Under {MIN_RELIABLE_SAMPLES} readings
+          </li>
         </ul>
         <p className="min-h-4" aria-hidden>
-          {hovered ? `${slotLabel(hovered)}: usually ${formatPercent(hovered.average_ratio)}, from ${hovered.samples} readings` : "Outlined: this hour"}
+          {hovered ? `${slotLabel(hovered)}: usually ${formatPercent(hovered.average_ratio)}, from ${hovered.samples} readings` : "Ringed: this hour"}
         </p>
       </div>
     </div>
