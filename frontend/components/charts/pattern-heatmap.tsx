@@ -10,7 +10,7 @@
 import { useState } from "react"
 import { Lamp } from "@/components/ui/lamp"
 import { useNow } from "@/hooks/use-now"
-import { clockHour, formatPercent } from "@/lib/format"
+import { clockHour, clockHourRange, formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import type { PatternCell } from "@/lib/types"
 import { istSlot, slotLabel } from "@/lib/usual"
@@ -50,8 +50,8 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
                 const cell = cellByKey.get(`${day}-${hour}`)
                 const isNow = day === now.day && hour === now.hour
                 const text = cell
-                  ? `${dayLabel} ${clockHour(hour)}, usually ${formatPercent(cell.average_ratio)}, ${LEVELS[cell.level].label}, ${cell.samples} readings`
-                  : `${dayLabel} ${clockHour(hour)}, no data`
+                  ? `${dayLabel} ${clockHourRange(hour)}, usually ${formatPercent(cell.average_ratio)}, ${LEVELS[cell.level].label}, ${cell.samples} readings`
+                  : `${dayLabel} ${clockHourRange(hour)}, no data`
                 return (
                   <div
                     key={hour}
@@ -88,7 +88,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
           <li>Faded: under {MIN_RELIABLE_SAMPLES} readings</li>
         </ul>
         <p className="min-h-4" aria-hidden>
-          {hovered ? `${slotLabel(hovered)} · usually ${formatPercent(hovered.average_ratio)} · ${hovered.samples} readings` : "Outlined: this hour"}
+          {hovered ? `${slotLabel(hovered)}: usually ${formatPercent(hovered.average_ratio)}, from ${hovered.samples} readings` : "Outlined: this hour"}
         </p>
       </div>
     </div>

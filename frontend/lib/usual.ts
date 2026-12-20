@@ -4,7 +4,7 @@
  * (GET /api/traffic/{id}/pattern); the difference is told in percentage points.
  */
 
-import { clockHour } from "@/lib/format"
+import { clockHourRange } from "@/lib/format"
 import type { PatternCell } from "@/lib/types"
 
 const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
@@ -30,9 +30,12 @@ export function usualCell(cells: PatternCell[], at: Date): PatternCell | undefin
   return cells.find((cell) => cell.day_of_week === day && cell.hour === hour)
 }
 
-/** "Sundays at 5 pm", the slot a usual value belongs to. */
+/**
+ * "Sundays 5–6 pm", the slot a usual value belongs to. Said as an hour range because
+ * the typical week averages whole hours: a 5:30 reading is compared with 5–6 pm.
+ */
 export function slotLabel(cell: PatternCell): string {
-  return `${WEEKDAY_NAMES[cell.day_of_week]}s at ${clockHour(cell.hour)}`
+  return `${WEEKDAY_NAMES[cell.day_of_week]}s ${clockHourRange(cell.hour)}`
 }
 
 /** 0 -> "Monday" (the API counts Monday as 0). */

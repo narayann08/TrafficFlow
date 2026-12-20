@@ -36,6 +36,11 @@ export function clockHour(hour: number): string {
   return clock(`${String(hour).padStart(2, "0")}:00`)
 }
 
+/** 18 -> "6–7 pm": a whole hour, as the typical-week averages cover (both its half hours). */
+export function clockHourRange(hour: number): string {
+  return clockRange(`${String(hour).padStart(2, "0")}:00`, `${String(hour + 1).padStart(2, "0")}:00`)
+}
+
 /** "07:00", "11:00" -> "7–11 am"; "11:00", "16:00" -> "11 am–4 pm"; "22:00", "24:00" -> "10 pm–midnight". */
 export function clockRange(from: string, to: string): string {
   const start = clock(from)
