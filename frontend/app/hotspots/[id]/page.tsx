@@ -5,6 +5,7 @@
  * congestion history, the forecast for today and the next 6 days, and the typical-week heatmap.
  */
 
+import { SeparatorDot } from "@/components/ui/separator-dot"
 import { use } from "react"
 import Link from "next/link"
 import { ChevronRight, MapPinOff } from "lucide-react"
@@ -82,7 +83,9 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
           <div>
             <h1 className="display text-[36px] text-balance sm:text-[48px]">{hotspot.name}</h1>
             <p className="mt-3 text-[15px] text-soft">
-              {hotspot.area} <span className="text-muted-foreground">· main roads within 250 m</span>
+              {hotspot.area}
+              <SeparatorDot />
+              <span className="text-muted-foreground">main roads within 250 m</span>
             </p>
           </div>
           <StarButton id={hotspot.id} name={hotspot.name} withLabel />

@@ -9,6 +9,7 @@
  *   down or request failed     -> red   "Offline"
  */
 
+import { SeparatorDot } from "@/components/ui/separator-dot"
 import Link from "next/link"
 import { useHealth } from "@/hooks/use-api"
 import { useNowIst } from "@/hooks/use-now-ist"
@@ -64,7 +65,12 @@ export function StatusChip({ className }: { className?: string }) {
       <span role="status" className="inline-flex items-center gap-1.5">
         <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: DOT[tone] }} aria-hidden />
         <span className={cn("font-medium", tone === "amber" && "text-warning", tone === "red" && "text-destructive")}>{label}</span>
-        {detail && <span className="readout max-sm:hidden">· {detail}</span>}
+        {detail && (
+          <span className="readout inline-flex items-center max-sm:hidden">
+            <SeparatorDot className="mr-1.5 ml-0" />
+            {detail}
+          </span>
+        )}
       </span>
     </Link>
   )

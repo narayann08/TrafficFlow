@@ -119,7 +119,7 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">Right now</h2>
         <p className={latest.is_stale ? "text-[13px] font-medium text-warning" : "text-[13px] text-muted-foreground"}>
-          {latest.is_stale ? "Delayed · " : ""}
+          {latest.is_stale ? "Delayed, " : ""}
           {clock(latest.local_time)} reading
         </p>
       </div>
