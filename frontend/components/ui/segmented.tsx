@@ -3,7 +3,9 @@
 /**
  * segmented.tsx: the one picker for "choose one of a few" (time range, forecast
  * day, trip day). A raised thumb slides to the chosen option, so the change is
- * visible. Arrow keys move the choice, like a radio group.
+ * visible. Arrow keys move the choice, like a radio group. When the options are
+ * wider than the space (phones), the row scrolls, a soft fade on the cut-off side
+ * shows there is more, and the chosen option is kept in view.
  */
 
 import { useLayoutEffect, useRef, useState } from "react"
@@ -12,6 +14,15 @@ import { cn } from "@/lib/utils"
 export interface SegmentOption<T extends string | number> {
   value: T
   label: string
+}
+
+const FADE_PX = 48
+
+/** Fades the row's edge wherever options are cut off, so a phone shows the row scrolls. */
+function fadeMask(hidden: { left: boolean; right: boolean }): React.CSSProperties | undefined {
+  if (!hidden.left && !hidden.right) return undefined
+  const mask = `linear-gradient(to right, ${hidden.left ? `transparent, black ${FADE_PX}px` : "black"}, ${hidden.right ? `black calc(100% - ${FADE_PX}px), transparent` : "black"})`
+  return { maskImage: mask, WebkitMaskImage: mask }
 }
 
 export function Segmented<T extends string | number>({
@@ -30,15 +41,34 @@ export function Segmented<T extends string | number>({
   size?: "sm" | "md"
 }) {
   const listRef = useRef<HTMLDivElement>(null)
+  const scrollerRef = useRef<HTMLDivElement>(null)
   const [thumb, setThumb] = useState<{ left: number; width: number } | null>(null)
+  const [hidden, setHidden] = useState({ left: false, right: false })
+
+  function measureOverflow() {
+    const scroller = scrollerRef.current
+    if (!scroller) return
+    const left = scroller.scrollLeft > 1
+    const right = scroller.scrollLeft + scroller.clientWidth < scroller.scrollWidth - 1
+    setHidden((was) => (was.left === left && was.right === right ? was : { left, right }))
+  }
   const index = options.findIndex((option) => option.value === value)
 
   useLayoutEffect(() => {
     const list = listRef.current
     const button = list?.querySelectorAll<HTMLButtonElement>("[role=radio]")[index]
     if (!list || !button) return
-    const measure = () => setThumb({ left: button.offsetLeft, width: button.offsetWidth })
+    const measure = () => {
+      setThumb({ left: button.offsetLeft, width: button.offsetWidth })
+      measureOverflow()
+    }
     measure()
+    // keep the chosen option in view inside the row, without scrolling the page
+    const scroller = scrollerRef.current
+    if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+      const target = button.offsetLeft - (scroller.clientWidth - button.offsetWidth) / 2
+      scroller.scrollTo({ left: target, behavior: "smooth" })
+    }
     const observer = new ResizeObserver(measure)
     observer.observe(list)
     return () => observer.disconnect()
@@ -54,7 +84,12 @@ export function Segmented<T extends string | number>({
   }
 
   return (
-    <div className={cn("scrollbar-none max-w-full overflow-x-auto", className)}>
+    <div
+      ref={scrollerRef}
+      onScroll={measureOverflow}
+      className={cn("scrollbar-none max-w-full overflow-x-auto", className)}
+      style={fadeMask(hidden)}
+    >
       <div
         ref={listRef}
         role="radiogroup"
