@@ -1,20 +1,15 @@
 /**
  * about/page.tsx: what TrafficFlow is, live figures on what has been collected,
  * how a reading is made, how often it updates, where the data comes from (with
- * licences), and its honest limitations.
+ * licences), and the limits of the readings. Each fact has one home: the level
+ * ranges are on the Live page ("What the percentages mean") and the limits of the
+ * forecasts on How it works; this page links to both.
  */
 
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import { AboutFacts } from "@/components/about/about-facts"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
-
-const LEVEL_RANGES = [
-  { name: "Free flow", range: "80% and above" },
-  { name: "Moderate", range: "60–80%" },
-  { name: "Slow", range: "40–60%" },
-  { name: "Jammed", range: "Under 40%" },
-]
 
 const SOURCES = [
   {
@@ -39,9 +34,8 @@ const SOURCES = [
 
 const LIMITATIONS = [
   "A junction is scored on all its main roads within 250 m together, so one jammed approach can be worse than the score suggests. Its page also shows the slowest quarter of those roads.",
+  "Percentages compare travel time with an empty road; they are not a speed in km/h.",
   "Speeds are TomTom's view of traffic. At night there is little live data, so values lean on TomTom's history.",
-  "Accidents, VIP movements and sudden road work can't be known in advance.",
-  "Forecasts are estimates of what usually happens. Don't use this app while driving.",
 ]
 
 function Section({ title, id, children }: { title: string; id?: string; children: React.ReactNode }) {
@@ -77,14 +71,12 @@ export default function AboutPage() {
             It compares time rather than average speed, because a jam costs more time than a fast stretch wins back. One jammed approach
             can still hide in a junction&apos;s total, so its page also shows the slowest quarter of its roads.
           </p>
-          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-border bg-border sm:grid-cols-4">
-            {LEVEL_RANGES.map((level) => (
-              <div key={level.name} className="bg-card px-4 py-3">
-                <dt className="text-[13px] text-muted-foreground">{level.name}</dt>
-                <dd className="readout mt-1 text-sm font-semibold text-foreground">{level.range}</dd>
-              </div>
-            ))}
-          </dl>
+          <p>
+            Each percentage falls in one of four levels, from Free flow to Jammed.{" "}
+            <Link href="/#levels" className="link">
+              What each level means
+            </Link>
+          </p>
         </div>
       </Section>
 
@@ -111,7 +103,7 @@ export default function AboutPage() {
         </ul>
       </Section>
 
-      <Section title="Limitations">
+      <Section title="Limits of the readings" id="limitations">
         <ul className="divide-y divide-border">
           {LIMITATIONS.map((limitation) => (
             <li key={limitation} className="py-3 text-[15px] leading-6 text-soft first:pt-0">
@@ -120,8 +112,8 @@ export default function AboutPage() {
           ))}
         </ul>
         <p className="mt-6">
-          <Link href="/model" className="link">
-            How forecasts work
+          <Link href="/model#limitations" className="link">
+            Limits of the forecasts
           </Link>
         </p>
       </Section>

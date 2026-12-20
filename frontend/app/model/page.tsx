@@ -1,9 +1,11 @@
 /**
  * model/page.tsx: "How it works". The four steps from reading to checked forecast,
  * the model in use and how it compares (GET /api/model), the daily accuracy
- * check (GET /api/model/accuracy), and the honest limits.
+ * check (GET /api/model/accuracy), and the limits of the forecasts (the limits of
+ * the readings are on About).
  */
 
+import Link from "next/link"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { AccuracyPanel } from "@/components/model/accuracy-panel"
 import { ModelCard } from "@/components/model/model-card"
@@ -31,10 +33,9 @@ const STEPS = [
   },
 ]
 
+// Only the limits of the forecasts: the limits of the readings themselves are on About.
 const LIMITATIONS = [
   "Forecasts are averages of what usually happens. Accidents, VIP movements, protests and sudden road work can't be foreseen.",
-  "Percentages compare travel time with an empty road; they are not a speed in km/h.",
-  "A junction is scored on all its main roads within 250 m together, so one jammed approach can be worse than its score.",
   "With only a few weeks of data, rare days (festivals, heavy rain) have been seen only a few times, so forecasts for them are less sure.",
   "Weather forecasts can be wrong, and the traffic forecast inherits that.",
 ]
@@ -64,15 +65,22 @@ export default function ModelPage() {
       <ModelCard />
       <AccuracyPanel />
 
-      <section className="grid gap-4 border-t border-border pt-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
-        <h2 className="display text-[24px]">Limitations</h2>
-        <ul className="max-w-2xl divide-y divide-border">
-          {LIMITATIONS.map((limitation) => (
-            <li key={limitation} className="py-3 text-[15px] leading-6 text-soft first:pt-0">
-              {limitation}
-            </li>
-          ))}
-        </ul>
+      <section id="limitations" className="grid scroll-mt-24 gap-4 border-t border-border pt-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
+        <h2 className="display text-[24px]">Limits of the forecasts</h2>
+        <div className="max-w-2xl">
+          <ul className="divide-y divide-border">
+            {LIMITATIONS.map((limitation) => (
+              <li key={limitation} className="py-3 text-[15px] leading-6 text-soft first:pt-0">
+                {limitation}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-6">
+            <Link href="/about#limitations" className="link">
+              Limits of the readings themselves
+            </Link>
+          </p>
+        </div>
       </section>
     </PageContainer>
   )

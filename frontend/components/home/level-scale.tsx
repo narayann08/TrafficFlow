@@ -69,7 +69,7 @@ function Dots({ hotspots }: { hotspots: LiveHotspot[] }) {
 
 export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
   return (
-    <section className="shell">
+    <section id="levels" className="shell scroll-mt-20">
       <div className="grid gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
         <h2 className="display text-[28px] sm:text-[36px]">What the percentages mean</h2>
         <p className="max-w-xl text-[15px] leading-6 text-soft">
