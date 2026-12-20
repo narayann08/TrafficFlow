@@ -1,11 +1,20 @@
 /**
- * about/page.tsx: what TrafficFlow is, where the data comes from (with
- * licences), how often it updates, and its honest limitations.
+ * about/page.tsx: what TrafficFlow is, live figures on what has been collected,
+ * how a reading is made, how often it updates, where the data comes from (with
+ * licences), and its honest limitations.
  */
 
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
+import { AboutFacts } from "@/components/about/about-facts"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
+
+const LEVEL_RANGES = [
+  { name: "Free flow", range: "80% and above" },
+  { name: "Moderate", range: "60–80%" },
+  { name: "Slow", range: "40–60%" },
+  { name: "Jammed", range: "Under 40%" },
+]
 
 const SOURCES = [
   {
@@ -52,6 +61,32 @@ export default function AboutPage() {
         title="Real traffic readings for Ahmedabad's busiest junctions"
         lead="TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and when it is likely to be quietest. Every number on the site comes from a real reading."
       />
+
+      <div className="pb-10">
+        <AboutFacts />
+      </div>
+
+      <Section title="How a reading is made">
+        <div className="space-y-4 text-[15px] leading-7 text-soft">
+          <p>
+            For each junction, TrafficFlow takes TomTom&apos;s live traffic map and measures every main road within 250 m of it. The
+            percentage is how long those roads take to drive when they are empty, divided by how long they take now. 100% is free-flowing
+            traffic; 50% means the same drive takes twice as long.
+          </p>
+          <p>
+            It compares time rather than average speed, because a jam costs more time than a fast stretch wins back. One jammed approach
+            can still hide in a junction&apos;s total, so its page also shows the slowest quarter of its roads.
+          </p>
+          <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-[12px] border border-border bg-border sm:grid-cols-4">
+            {LEVEL_RANGES.map((level) => (
+              <div key={level.name} className="bg-card px-4 py-3">
+                <dt className="text-[13px] text-muted-foreground">{level.name}</dt>
+                <dd className="readout mt-1 text-sm font-semibold text-foreground">{level.range}</dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+      </Section>
 
       <Section title="How often it updates" id="updates">
         <p className="text-[15px] leading-7 text-soft">
