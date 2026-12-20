@@ -120,9 +120,9 @@ def load_complete_days() -> pd.DataFrame:
 def weekly_retrain(quick: bool = False) -> str:
     """Retrain if due. Returns "waiting", "first", "not due", "promoted" or "kept"."""
     current_model, current_card = model_store.load_champion()
-    data = load_complete_days()
 
     if current_card is None:
+        data = load_complete_days()
         full_days = days_with_data(data)
         if full_days < settings.min_training_days:
             print(
@@ -136,11 +136,15 @@ def weekly_retrain(quick: bool = False) -> str:
         )
         return "first"
 
-    age = datetime.now(UTC) - current_card["created_at"].replace(tzinfo=UTC)
+    # due a week after the newest model, promoted or not (else a model that lost
+    # would make the next run retrain again the very next day)
+    newest = model_store.list_models()[0]
+    age = datetime.now(UTC) - newest["created_at"].replace(tzinfo=UTC)
     if age < RETRAIN_AFTER:
-        print(f"Champion {current_card['version']} is {age.days} days old: not due.")
+        print(f"Newest model {newest['version']} is {age.days} days old: not due.")
         return "not due"
 
+    data = load_complete_days()
     # Test on the days since the champion was trained: no model has seen them.
     test_from = date.fromisoformat(current_card["training_data"]["to"]) + timedelta(
         days=1
