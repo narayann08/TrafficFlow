@@ -2,21 +2,20 @@
 
 /**
  * page.tsx (/): the Live page. A headline beside the live city card, the
- * visitor's starred junctions, the map with the ranked junction list and a search
- * box for both, what the percentages mean, and every junction A to Z.
+ * visitor's starred junctions, the map with the junction list (slowest first or
+ * A to Z) and a search box for both, and what the percentages mean.
  * Data: GET /api/traffic/live (useLive) and GET /api/traffic/city/day (useCityDay).
  */
 
 import { Radio } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { JunctionIndex } from "@/components/home/junction-index"
 import { LevelScale } from "@/components/home/level-scale"
 import { YourJunctions } from "@/components/home/your-junctions"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
-import { HotspotList } from "@/components/traffic/hotspot-list"
+import { HotspotList, type ListOrder } from "@/components/traffic/hotspot-list"
 import { JunctionSearch } from "@/components/traffic/junction-search"
 import { LiveHero } from "@/components/traffic/live-hero"
 import { Skeleton } from "@/components/ui/skeleton"
@@ -32,13 +31,15 @@ function LiveBoard({ live }: { live: LiveResponse }) {
   const router = useRouter()
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [query, setQuery] = useState("")
+  const [order, setOrder] = useState<ListOrder>("slowest")
   const { starredIds } = useStarred()
-  // starred junctions first; both groups keep the API's slowest-first order
+  // starred junctions first; both groups keep the chosen order (the API sends slowest first)
   const matches = useMemo(() => {
     const found = live.hotspots.filter((hotspot) => matchesSearch(hotspot, query))
+    if (order === "az") found.sort((a, b) => a.name.localeCompare(b.name))
     const isStarred = (hotspot: LiveHotspot) => starredIds.includes(hotspot.id)
     return [...found.filter(isStarred), ...found.filter((hotspot) => !isStarred(hotspot))]
-  }, [live.hotspots, query, starredIds])
+  }, [live.hotspots, query, starredIds, order])
 
   function openFirstMatch() {
     if (matches.length > 0) router.push(`/hotspots/${matches[0].id}`)
@@ -50,7 +51,7 @@ function LiveBoard({ live }: { live: LiveResponse }) {
         <div>
           <h2 className="display text-[28px] sm:text-[36px]">Live map</h2>
           <p className="mt-2 max-w-xl text-[15px] leading-6 text-soft">
-            All {live.hotspots.length} junctions, slowest first. Point at one to find it on the map and see how it compares with its
+            All {live.hotspots.length} junctions, slowest first or A to Z. Point at one to find it on the map and see how it compares with its
             usual. Star the ones you pass to keep them at the top.
           </p>
         </div>
@@ -69,11 +70,17 @@ function LiveBoard({ live }: { live: LiveResponse }) {
         {/* on phones, search results go above the map: the keyboard would cover them below it */}
         <div
           className={cn(
-            "flex max-h-[560px] min-h-0 flex-col lg:order-none lg:max-h-none lg:border-t-0 lg:border-b-0 lg:border-l [&>section]:min-h-0 [&>section]:flex-1",
+            "flex min-h-0 flex-col lg:order-none lg:max-h-none lg:border-t-0 lg:border-b-0 lg:border-l [&>section]:min-h-0 [&>section]:flex-1",
             query.trim() ? "order-first border-b" : "border-t",
           )}
         >
-          <HotspotList hotspots={live.hotspots} matches={matches} focusedId={focusedId} onFocusChange={setFocusedId} />
+          <HotspotList
+            hotspots={live.hotspots}
+            matches={matches}
+            order={order}
+            onOrderChange={setOrder}
+            isSearching={query.trim() !== ""}
+            focusedId={focusedId} onFocusChange={setFocusedId} />
         </div>
       </div>
     </section>
@@ -131,7 +138,6 @@ export default function LivePage() {
       <YourJunctions hotspots={data.hotspots} />
       <LiveBoard live={data} />
       <LevelScale hotspots={data.hotspots} />
-      <JunctionIndex hotspots={data.hotspots} />
     </>
   )
 }

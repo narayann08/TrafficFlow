@@ -1,7 +1,9 @@
 "use client"
 
 /**
- * hotspot-list.tsx: junctions ranked slowest first, with starred ones on top.
+ * hotspot-list.tsx: junctions ranked slowest first, or A to Z, with starred ones on
+ * top. On phones only the first 5 show until "Show all", so the list never becomes a
+ * scroll area inside the scrolling page; on desktop it scrolls beside the map.
  * Hovering or focusing a row lights up its marker on the map; resting the
  * pointer on a row opens a hover card comparing now with usual; clicking opens the junction.
  */
@@ -11,6 +13,7 @@ import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { JunctionPeek } from "@/components/traffic/junction-peek"
 import { StarButton } from "@/components/traffic/star-button"
+import { Segmented } from "@/components/ui/segmented"
 import { LevelTag } from "@/components/ui/lamp"
 import { useStarred } from "@/hooks/use-starred"
 import { formatPercent } from "@/lib/format"
@@ -18,22 +21,31 @@ import type { LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
 const PEEK_DELAY_MS = 350
+const PHONE_ROWS = 5 // rows shown on phones before "Show all"
+
+export type ListOrder = "slowest" | "az"
+
+const ORDERS: { value: ListOrder; label: string }[] = [
+  { value: "slowest", label: "Slowest first" },
+  { value: "az", label: "A to Z" },
+]
 
 interface RowProps {
   hotspot: LiveHotspot
-  rank: number
+  rank: number | null // null in A to Z order, where a slowness rank would read as a list number
+  className?: string
   isFocused: boolean
   isStarred: boolean
   onEnter: (hotspot: LiveHotspot, row: HTMLElement, byPointer: boolean) => void
   onLeave: () => void
 }
 
-function HotspotRow({ hotspot, rank, isFocused, isStarred, onEnter, onLeave }: RowProps) {
+function HotspotRow({ hotspot, rank, className, isFocused, isStarred, onEnter, onLeave }: RowProps) {
   const rowRef = useRef<HTMLLIElement>(null)
   return (
     <li
       ref={rowRef}
-      className={cn("group flex items-center pr-2 transition-colors duration-150", isFocused ? "bg-muted" : "hover:bg-muted/70")}
+      className={cn("group flex items-center pr-2 transition-colors duration-150", isFocused ? "bg-muted" : "hover:bg-muted/70", className)}
     >
       <Link
         href={`/hotspots/${hotspot.id}`}
@@ -68,15 +80,23 @@ function HotspotRow({ hotspot, rank, isFocused, isStarred, onEnter, onLeave }: R
 export function HotspotList({
   hotspots,
   matches,
+  order,
+  onOrderChange,
+  isSearching,
   focusedId,
   onFocusChange,
 }: {
-  hotspots: LiveHotspot[]
-  matches: LiveHotspot[] // the rows in display order; ranks still count every junction
+  hotspots: LiveHotspot[] // every junction, slowest first: ranks count them all
+  matches: LiveHotspot[] // the rows in display order
+  order: ListOrder
+  onOrderChange: (order: ListOrder) => void
+  isSearching: boolean
   focusedId: string | null
   onFocusChange: (id: string | null) => void
 }) {
   const { starredIds } = useStarred()
+  const [showAll, setShowAll] = useState(false)
+  const isCut = !showAll && !isSearching && matches.length > PHONE_ROWS
   const [peek, setPeek] = useState<{ hotspot: LiveHotspot; anchor: DOMRect } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const listRef = useRef<HTMLOListElement>(null)
@@ -109,23 +129,25 @@ export function HotspotList({
   }
 
   const hasStarred = matches.some((hotspot) => starredIds.includes(hotspot.id))
+  const orderName = order === "az" ? "A to Z" : "slowest first"
   return (
-    <section className="flex min-h-0 flex-col" aria-label={hasStarred ? "Junctions: starred, then slowest" : "Junctions: slowest first"}>
-      <div className="flex h-11 shrink-0 items-center justify-between border-b border-border px-4 text-[12px] text-muted-foreground">
-        <span>{hasStarred ? "Starred, then slowest" : "Slowest first"}</span>
-        <span>Speed vs empty road</span>
+    <section className="flex min-h-0 flex-col" aria-label={hasStarred ? `Junctions: starred, then ${orderName}` : `Junctions: ${orderName}`}>
+      <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border pr-4 pl-3 text-[12px] text-muted-foreground">
+        <Segmented label="Order" options={ORDERS} value={order} onChange={onOrderChange} size="sm" />
+        <span className="text-right">{hasStarred ? "Starred on top" : "Speed vs empty road"}</span>
       </div>
-      <ol ref={listRef} className="min-h-0 flex-1 divide-y divide-border overflow-y-auto">
+      <ol ref={listRef} className="min-h-0 flex-1 divide-y divide-border lg:overflow-y-auto">
         {matches.length === 0 && (
           <li className="px-4 py-8 text-sm leading-6 text-soft">
             No junction matches that. TrafficFlow follows {hotspots.length} junctions; try a shorter name or an area.
           </li>
         )}
-        {matches.map((hotspot) => (
+        {matches.map((hotspot, index) => (
           <HotspotRow
             key={hotspot.id}
             hotspot={hotspot}
-            rank={hotspots.indexOf(hotspot) + 1}
+            rank={order === "slowest" ? hotspots.indexOf(hotspot) + 1 : null}
+            className={isCut && index >= PHONE_ROWS ? "max-lg:hidden" : undefined}
             isFocused={focusedId === hotspot.id}
             isStarred={starredIds.includes(hotspot.id)}
             onEnter={enter}
@@ -133,6 +155,11 @@ export function HotspotList({
           />
         ))}
       </ol>
+      {isCut && (
+        <button type="button" className="btn btn-ghost h-12 w-full rounded-none border-t border-border lg:hidden" onClick={() => setShowAll(true)}>
+          Show all {matches.length} junctions
+        </button>
+      )}
       {peek && <JunctionPeek hotspot={peek.hotspot} anchor={peek.anchor} />}
     </section>
   )
