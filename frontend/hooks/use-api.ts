@@ -11,6 +11,7 @@ import {
   ApiError,
   getAccuracy,
   getBestTime,
+  getCityDay,
   getForecast,
   getHealth,
   getHistory,
@@ -35,6 +36,9 @@ function isWorthRetrying(error: unknown): boolean {
 export const useHealth = () => useSWR("health", getHealth, { refreshInterval: LIVE_REFRESH_MS })
 
 export const useLive = () => useSWR("live", getLive, { refreshInterval: LIVE_REFRESH_MS })
+
+/** The city average for each half hour today, and the usual for this weekday. */
+export const useCityDay = () => useSWR("city-day", getCityDay, { refreshInterval: LIVE_REFRESH_MS })
 
 export const useHotspot = (id: string) =>
   useSWR(["hotspot", id], () => getHotspot(id), {

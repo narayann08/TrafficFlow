@@ -7,6 +7,7 @@
  */
 
 import type {
+  CityDayResponse,
   AccuracyResponse,
   ApiErrorBody,
   BestTimeResponse,
@@ -64,6 +65,7 @@ const encode = encodeURIComponent
 
 export const getHealth = () => getJson<HealthResponse>("/api/health")
 export const getLive = () => getJson<LiveResponse>("/api/traffic/live")
+export const getCityDay = () => getJson<CityDayResponse>("/api/traffic/city/day")
 export const getHotspot = (id: string) => getJson<HotspotResponse>(`/api/hotspots/${encode(id)}`)
 export const getHistory = (id: string, hours: number) =>
   getJson<HistoryResponse>(`/api/traffic/${encode(id)}/history?hours=${hours}`)

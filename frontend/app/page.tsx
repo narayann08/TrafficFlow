@@ -1,9 +1,10 @@
 "use client"
 
 /**
- * page.tsx (/): the Live page. A headline beside the live city board, then the
- * map with the ranked junction list and a search box for both, what the levels
- * mean, and every junction A to Z. All data comes from GET /api/traffic/live via useLive().
+ * page.tsx (/): the Live page. A headline beside the live city card, the
+ * visitor's starred junctions, the map with the ranked junction list and a search
+ * box for both, what the percentages mean, and every junction A to Z.
+ * Data: GET /api/traffic/live (useLive) and GET /api/traffic/city/day (useCityDay).
  */
 
 import { Radio } from "lucide-react"
@@ -11,6 +12,7 @@ import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { JunctionIndex } from "@/components/home/junction-index"
 import { LevelScale } from "@/components/home/level-scale"
+import { YourJunctions } from "@/components/home/your-junctions"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
@@ -46,9 +48,10 @@ function LiveBoard({ live }: { live: LiveResponse }) {
     <section id="live-map" className="shell scroll-mt-20">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
         <div>
-          <h2 className="display text-[28px] sm:text-[36px]">Every junction, slowest first</h2>
+          <h2 className="display text-[28px] sm:text-[36px]">Live map</h2>
           <p className="mt-2 max-w-xl text-[15px] leading-6 text-soft">
-            Point at a row to find it on the map and compare it with its usual. Star the ones you use to keep them on top.
+            All {live.hotspots.length} junctions, slowest first. Point at one to find it on the map and see how it compares with its
+            usual. Star the ones you pass to keep them at the top.
           </p>
         </div>
         <JunctionSearch
@@ -82,7 +85,7 @@ function useNewReadingToast(updatedAt: string | null | undefined) {
   const previous = useRef(updatedAt)
   useEffect(() => {
     if (updatedAt && previous.current && updatedAt !== previous.current) {
-      toast({ title: `New readings for ${formatIstTime(updatedAt)} IST`, description: "The map, list and figures are up to date" })
+      toast({ title: `New ${formatIstTime(updatedAt)} reading`, description: "The map, list and figures now show it" })
     }
     previous.current = updatedAt
   }, [updatedAt])
@@ -92,7 +95,6 @@ function LoadingLive() {
   return (
     <div className="shell grid items-center gap-10 pt-10 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:pt-20" aria-busy="true" aria-label="Loading">
       <div className="space-y-5">
-        <Skeleton className="h-3 w-48" />
         <Skeleton className="h-14 w-full max-w-md" />
         <Skeleton className="h-14 w-3/4 max-w-sm" />
         <Skeleton className="h-4 w-full max-w-lg" />
@@ -126,6 +128,7 @@ export default function LivePage() {
   return (
     <>
       <LiveHero live={data} />
+      <YourJunctions hotspots={data.hotspots} />
       <LiveBoard live={data} />
       <LevelScale hotspots={data.hotspots} />
       <JunctionIndex hotspots={data.hotspots} />

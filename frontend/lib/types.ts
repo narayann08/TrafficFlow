@@ -86,6 +86,30 @@ export interface HotspotResponse {
   latest: LatestReading | null // null until the first reading is collected
 }
 
+export interface CitySlot {
+  slot_time: string
+  local_time: string // "HH:MM" in IST
+  average_ratio: number // over the junctions read in this slot
+  level: Level
+  junctions: number
+}
+
+export interface UsualCitySlot {
+  local_time: string // "HH:MM" in IST
+  average_ratio: number
+  level: Level
+  days: number // earlier same weekdays with this half hour
+}
+
+/** GET /api/traffic/city/day: today's city curve and the usual for this weekday. */
+export interface CityDayResponse {
+  date: string // today in IST, YYYY-MM-DD
+  day_of_week: number // 0 = Monday ... 6 = Sunday
+  usual_days: number // earlier same weekdays behind the usual (0 = none yet)
+  today: CitySlot[] // oldest first
+  usual: UsualCitySlot[] // by time of day
+}
+
 export interface HistoryPoint {
   slot_time: string
   local_time: string

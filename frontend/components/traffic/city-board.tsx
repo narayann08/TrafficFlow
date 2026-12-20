@@ -2,24 +2,25 @@
 
 /**
  * city-board.tsx: the live summary beside the headline: city flow, weather and
- * how many junctions are slow, the slowest junction's last 24 hours, the three
- * slowest junctions and the level mix. All of it is real data from the API.
+ * how many junctions are slow, today across the city against a usual day of the
+ * same weekday, the three slowest junctions and the level mix. All of it is real data.
  */
 
-import { ArrowUpRight } from "lucide-react"
 import Link from "next/link"
-import { TrendChart } from "@/components/charts/trend-chart"
+import { CityDayChart } from "@/components/charts/city-day-chart"
 import { LevelMix } from "@/components/traffic/level-mix"
 import { SpeedBar } from "@/components/traffic/speed-bar"
 import { LevelTag } from "@/components/ui/lamp"
 import { Skeleton } from "@/components/ui/skeleton"
-import { useHistory } from "@/hooks/use-api"
+import { useCityDay } from "@/hooks/use-api"
 import { useCountUp } from "@/hooks/use-count-up"
+import { useNowIst } from "@/hooks/use-now-ist"
+import { usualBasis } from "@/lib/city-day"
 import { formatNumber, formatPercent } from "@/lib/format"
-import type { LiveHotspot, LiveResponse } from "@/lib/types"
+import type { LiveResponse } from "@/lib/types"
+import { weekdayName } from "@/lib/usual"
 import { describeWeather } from "@/lib/weather"
 
-const TREND_HOURS = 24
 const TOP_COUNT = 3
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
@@ -41,7 +42,7 @@ function Stats({ live }: { live: LiveResponse }) {
   return (
     <dl className="grid grid-cols-3 divide-x divide-border">
       <Stat label="City flow" value={hasFlow ? formatPercent(flow / 100) : "n/a"} note={hasFlow ? "of free-flow speed" : "no fresh readings"} />
-      <Stat label="Slow or jammed" value={`${slow}/${hotspots.length}`} note="junctions under 60%" />
+      <Stat label="Slow or jammed" value={`${slow} of ${hotspots.length}`} note="junctions under 60%" />
       <Stat
         label="Weather"
         value={weather ? `${formatNumber(weather.temperature_c)}°` : "n/a"}
@@ -51,23 +52,54 @@ function Stats({ live }: { live: LiveResponse }) {
   )
 }
 
-function SlowestTrend({ hotspot }: { hotspot: LiveHotspot }) {
-  const { data } = useHistory(hotspot.id, TREND_HOURS)
+function Legend({ weekday, usualDays }: { weekday: string; usualDays: number }) {
+  return (
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
+      <span className="inline-flex items-center gap-2">
+        <span className="flex h-[3px] w-4 overflow-hidden rounded-full" aria-hidden>
+          <span className="flex-1 bg-[var(--lamp-low)]" />
+          <span className="flex-1 bg-[var(--lamp-normal)]" />
+          <span className="flex-1 bg-[var(--lamp-high)]" />
+        </span>
+        Today
+      </span>
+      {usualDays > 0 ? (
+        <span className="inline-flex items-center gap-2">
+          <span className="w-4 border-t-[1.5px] border-dashed border-muted-foreground" aria-hidden />
+          Usual {weekday}, from {usualBasis(usualDays, weekday)}
+        </span>
+      ) : (
+        <span>The usual {weekday} line appears after a week of readings</span>
+      )}
+    </div>
+  )
+}
+
+function CityToday() {
+  const { data, error, mutate } = useCityDay()
+  const now = useNowIst()
+  const nowMinute = now ? Number(now.slice(0, 2)) * 60 + Number(now.slice(3)) : null
+  const weekday = data ? weekdayName(data.day_of_week) : ""
+
   return (
     <div className="space-y-3">
-      <div className="flex items-baseline justify-between gap-3">
-        <Link href={`/hotspots/${hotspot.id}`} className="group inline-flex min-w-0 items-center gap-1 text-sm font-medium">
-          <span className="truncate">{hotspot.name}</span>
-          <ArrowUpRight className="size-3.5 shrink-0 text-muted-foreground transition-colors group-hover:text-foreground" strokeWidth={1.75} aria-hidden />
-        </Link>
-        <p className="shrink-0 text-[12px] text-muted-foreground">Slowest now, last {TREND_HOURS} h</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <h3 className="text-sm font-semibold">Today across the city</h3>
+        {data && <Legend weekday={weekday} usualDays={data.usual_days} />}
       </div>
-      {data && data.points.length > 1 ? (
-        <TrendChart points={data.points} />
-      ) : data ? (
-        <div className="grid h-[184px] place-items-center rounded-[8px] bg-muted text-[13px] text-muted-foreground">Not enough readings yet</div>
+      {error && !data ? (
+        <div className="flex h-[176px] flex-col items-center justify-center gap-3 rounded-[8px] bg-muted px-6 text-center text-[13px] text-muted-foreground">
+          <p>Today&apos;s city curve couldn&apos;t load. The live numbers above are unaffected.</p>
+          <button type="button" className="btn btn-secondary" onClick={() => mutate()}>
+            Try again
+          </button>
+        </div>
+      ) : !data ? (
+        <Skeleton className="h-[176px] w-full" />
+      ) : data.today.length === 0 && data.usual.length === 0 ? (
+        <div className="grid h-[176px] place-items-center rounded-[8px] bg-muted text-[13px] text-muted-foreground">No readings yet today</div>
       ) : (
-        <Skeleton className="h-[184px] w-full" />
+        <CityDayChart day={data} weekday={weekday} nowMinute={nowMinute} />
       )}
     </div>
   )
@@ -78,12 +110,12 @@ export function CityBoard({ live }: { live: LiveResponse }) {
   return (
     <section className="panel overflow-hidden shadow-[var(--shadow-float)]" aria-label="City summary">
       <div className="flex h-12 items-center justify-between gap-3 border-b border-border px-5 sm:px-6">
-        <h2 className="text-sm font-medium">{city.name} right now</h2>
-        {city.level && <LevelTag level={city.level} description />}
+        <h2 className="text-sm font-semibold">{city.name} right now</h2>
+        {city.level && <LevelTag level={city.level} />}
       </div>
       <div className="space-y-6 p-5 sm:p-6">
         <Stats live={live} />
-        <SlowestTrend hotspot={hotspots[0]} />
+        <CityToday />
       </div>
       <div className="grid gap-6 border-t border-border bg-background/50 p-5 sm:grid-cols-2 sm:p-6">
         <div className="space-y-3">
