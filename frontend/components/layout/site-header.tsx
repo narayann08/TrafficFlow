@@ -1,12 +1,14 @@
 "use client"
 
 /**
- * site-header.tsx: the logo on the left; the four main links, the live
- * status chip and the theme toggle on the right. On small screens the links move to a second, scrollable row.
+ * site-header.tsx: the logo on the left; the four main links, the data status
+ * and the theme toggle on the right. On phones the links fold into one menu button.
  */
 
+import { Menu, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
+import { useEffect, useState } from "react"
 import { Logo } from "@/components/brand/logo"
 import { StatusChip } from "@/components/layout/status-chip"
 import { ThemeToggle } from "@/components/layout/theme-toggle"
@@ -26,17 +28,30 @@ function isActive(pathname: string, href: string): boolean {
 
 export function SiteHeader() {
   const pathname = usePathname()
+  const [isMenuOpen, setIsMenuOpen] = useState(false)
+  const [menuPath, setMenuPath] = useState(pathname)
+
+  // close the phone menu after navigating
+  if (menuPath !== pathname) {
+    setMenuPath(pathname)
+    setIsMenuOpen(false)
+  }
+
+  useEffect(() => {
+    if (!isMenuOpen) return
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setIsMenuOpen(false)
+    window.addEventListener("keydown", onKey)
+    return () => window.removeEventListener("keydown", onKey)
+  }, [isMenuOpen])
+
   return (
-    <header className="sticky top-0 z-[1100] border-b border-border bg-background/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-2 gap-y-1 px-4 py-3 sm:px-6">
-        <Link href="/" aria-label="TrafficFlow home">
+    <header className="sticky top-0 z-[1100] border-b border-border bg-background/85 backdrop-blur-md">
+      <div className="shell flex h-14 items-center gap-2">
+        <Link href="/" aria-label="TrafficFlow home" className="-ml-1 rounded-[8px] p-1">
           <Logo />
         </Link>
-        <div className="ml-auto flex items-center gap-2 md:order-last md:ml-3">
-          <StatusChip />
-          <ThemeToggle />
-        </div>
-        <nav className="-mx-2 flex w-full gap-1 overflow-x-auto md:mx-0 md:ml-auto md:w-auto" aria-label="Main">
+
+        <nav className="ml-6 hidden items-center gap-1 md:flex" aria-label="Main">
           {NAV_LINKS.map((link) => {
             const active = isActive(pathname, link.href)
             return (
@@ -45,8 +60,8 @@ export function SiteHeader() {
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 className={cn(
-                  "whitespace-nowrap rounded-[10px] px-3 py-1.5 text-[15px] font-medium transition-colors",
-                  active ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground",
+                  "flex h-8 items-center rounded-[8px] px-3 text-sm font-medium transition-colors duration-150",
+                  active ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground",
                 )}
               >
                 {link.label}
@@ -54,7 +69,46 @@ export function SiteHeader() {
             )
           })}
         </nav>
+
+        <div className="ml-auto flex items-center gap-2">
+          <StatusChip />
+          <ThemeToggle />
+          <button
+            type="button"
+            className="btn btn-ghost btn-icon h-9 w-9 md:hidden"
+            aria-expanded={isMenuOpen}
+            aria-controls="phone-menu"
+            aria-label={isMenuOpen ? "Close menu" : "Open menu"}
+            onClick={() => setIsMenuOpen((open) => !open)}
+          >
+            {isMenuOpen ? <X className="size-[18px]" strokeWidth={1.75} /> : <Menu className="size-[18px]" strokeWidth={1.75} />}
+          </button>
+        </div>
       </div>
+
+      {isMenuOpen && (
+        <nav id="phone-menu" aria-label="Main" className="animate-pop border-t border-border bg-background md:hidden">
+          <ul className="shell grid gap-1 py-3">
+            {NAV_LINKS.map((link) => {
+              const active = isActive(pathname, link.href)
+              return (
+                <li key={link.href}>
+                  <Link
+                    href={link.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex h-11 items-center rounded-[8px] px-3 text-[15px] font-medium",
+                      active ? "bg-muted text-foreground" : "text-soft",
+                    )}
+                  >
+                    {link.label}
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </nav>
+      )}
     </header>
   )
 }

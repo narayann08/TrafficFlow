@@ -16,7 +16,7 @@ import { Moon, Sun } from "lucide-react"
 import { useTheme } from "next-themes"
 import { flushSync } from "react-dom"
 
-const SPREAD_MS = 700
+const SPREAD_MS = 240
 
 /** Radius that reaches the page corner farthest from the click point. */
 function farthestCornerPx(x: number, y: number): number {
@@ -28,7 +28,7 @@ function spreadFrom(x: number, y: number): void {
   const radius = farthestCornerPx(x, y)
   document.documentElement.animate(
     { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-    { duration: SPREAD_MS, easing: "cubic-bezier(0.4, 0, 0.2, 1)", pseudoElement: "::view-transition-new(root)" },
+    { duration: SPREAD_MS, easing: "cubic-bezier(0.22, 1, 0.36, 1)", pseudoElement: "::view-transition-new(root)" },
   )
 }
 
@@ -58,10 +58,10 @@ export function ThemeToggle() {
       onClick={toggle}
       aria-label="Switch between light and dark mode"
       title="Switch between light and dark mode"
-      className="grid size-9 shrink-0 place-items-center rounded-[10px] border border-border text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+      className="btn btn-ghost btn-icon h-9 w-9 shrink-0"
     >
-      <Moon className="size-4 dark:hidden" aria-hidden />
-      <Sun className="hidden size-4 dark:block" aria-hidden />
+      <Moon className="size-[18px] dark:hidden" strokeWidth={1.75} aria-hidden />
+      <Sun className="hidden size-[18px] dark:block" strokeWidth={1.75} aria-hidden />
     </button>
   )
 }
