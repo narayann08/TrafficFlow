@@ -23,11 +23,11 @@ import { describeWeather } from "@/lib/weather"
 
 const TOP_COUNT = 3
 
-function Stat({ label, value, note }: { label: string; value: string; note: string }) {
+function Stat({ label, value, note }: { label: string; value: React.ReactNode; note: string }) {
   return (
     <div className="min-w-0 px-4 first:pl-0 last:pr-0 sm:px-6">
       <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="figure readout mt-2 text-[26px] sm:text-[30px]">{value}</dd>
+      <dd className="figure readout mt-2 text-[26px] whitespace-nowrap sm:text-[30px]">{value}</dd>
       <dd className="mt-1.5 text-[12px] leading-4 text-muted-foreground">{note}</dd>
     </div>
   )
@@ -42,7 +42,17 @@ function Stats({ live }: { live: LiveResponse }) {
   return (
     <dl className="grid grid-cols-3 divide-x divide-border">
       <Stat label="City flow" value={hasFlow ? formatPercent(flow / 100) : "n/a"} note={hasFlow ? "of free-flow speed" : "no fresh readings"} />
-      <Stat label="Slow or jammed" value={`${slow} of ${hotspots.length}`} note="junctions under 60%" />
+      <Stat
+        label="Slow or jammed"
+        value={
+          <>
+            {slow}
+            {/* the total small and unbroken, so a phone never wraps "5 of / 40" */}
+            <span className="text-[15px] font-normal tracking-normal text-muted-foreground">&nbsp;of&nbsp;{hotspots.length}</span>
+          </>
+        }
+        note="junctions under 60%"
+      />
       <Stat
         label="Weather"
         value={weather ? `${Math.round(weather.temperature_c)}°` : "n/a"}

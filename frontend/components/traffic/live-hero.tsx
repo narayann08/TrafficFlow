@@ -84,12 +84,13 @@ export function LiveHero({ live }: { live: LiveResponse }) {
         <p className="mt-6 max-w-[34rem] text-[18px] leading-8 text-pretty text-soft">
           <Summary live={live} />
         </p>
-        <div className="mt-8 flex flex-wrap gap-3">
-          <a href="#live-map" className="btn btn-primary btn-lg">
+        {/* on phones both buttons are full width, so they line up */}
+        <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
+          <a href="#live-map" className="btn btn-primary btn-lg justify-center">
             See the live map
             <ArrowDown className="size-4" strokeWidth={2} aria-hidden />
           </a>
-          <Link href="/plan" className="btn btn-secondary btn-lg">
+          <Link href="/plan" className="btn btn-secondary btn-lg justify-center">
             Find the best time to leave
           </Link>
         </div>
