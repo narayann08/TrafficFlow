@@ -35,7 +35,9 @@ function cellStyle(level: Level, isThin: boolean): React.CSSProperties {
   if (!isThin) return { backgroundColor: colour }
   return {
     backgroundImage: `repeating-linear-gradient(135deg, ${colour} 0 1.5px, transparent 1.5px 5px)`,
-    boxShadow: `inset 0 0 0 1.5px ${colour}`,
+    // an outline, not a box-shadow: the ring that marks this hour is a box-shadow
+    outline: `1.5px solid ${colour}`,
+    outlineOffset: "-1.5px",
   }
 }
 
