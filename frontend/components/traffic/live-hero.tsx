@@ -26,29 +26,24 @@ function Headline({ live }: { live: LiveResponse }) {
   )
 }
 
-/** "That's 5 points slower than a usual Sunday at this time." or nothing, when there is no usual yet. */
-function VersusUsual({ day }: { day: CityDayResponse | undefined }) {
+/**
+ * "N points slower than a usual Sunday at this time": how the city compares, or null
+ * when there is no usual yet. The city's own % is on the card next to it, so the
+ * sentence tells what the card can't: whether that is normal for now.
+ */
+function versusUsual(day: CityDayResponse | undefined): React.ReactNode {
   const comparison = day ? cityVsUsual(day) : null
   if (!day || !comparison) return null
   const weekday = weekdayName(day.day_of_week)
   // one earlier day is not "usual": say exactly what is compared
   const usualDay = day.usual_days < FIRM_USUAL_DAYS ? `the one earlier ${weekday} on record` : `a usual ${weekday}`
-  const holiday = day.special_day ? <> Today is {day.special_day}, so it may not follow the usual pattern.</> : null
-  if (comparison.tone === "usual")
-    return (
-      <>
-        {" "}
-        That&apos;s about the same as {usualDay} at this time.{holiday}
-      </>
-    )
+  if (comparison.tone === "usual") return <>about the same as {usualDay} at this time</>
   return (
     <>
-      {" "}
-      That&apos;s{" "}
       <span className="font-semibold" style={{ color: comparison.tone === "slower" ? "var(--level-high)" : "var(--level-low)" }}>
         {comparison.points} points {comparison.tone}
       </span>{" "}
-      than {usualDay} at this time.{holiday}
+      than {usualDay} at this time
     </>
   )
 }
@@ -58,11 +53,18 @@ function Summary({ live }: { live: LiveResponse }) {
   const { average_ratio: ratio, hotspots_reporting: reporting } = live.city
   const slowest = live.hotspots[0]
   if (ratio == null || !live.updated_at) return <>No junction has a fresh reading. The last known levels are below.</>
+  const versus = versusUsual(day)
   return (
     <>
-      At the {formatIstTime(live.updated_at)} reading, traffic at {reporting} junctions moved at {formatPercent(ratio)} of its
-      free-flow speed.
-      <VersusUsual day={day} /> The slowest was{" "}
+      At the {formatIstTime(live.updated_at)} reading,{" "}
+      {versus ? (
+        <>traffic across {reporting} junctions was {versus}.</>
+      ) : (
+        <>
+          traffic at {reporting} junctions moved at {formatPercent(ratio)} of its free-flow speed.
+        </>
+      )}
+      {day?.special_day && <> Today is {day.special_day}, so it may not follow the usual pattern.</>} The slowest was{" "}
       <Link href={`/hotspots/${slowest.id}`} className="link">
         {slowest.name}
       </Link>
