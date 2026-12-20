@@ -1,7 +1,8 @@
 "use client"
 
 /**
- * hotspots/[id]/page.tsx: the Junction page. Live reading against the usual,
+ * hotspots/[id]/page.tsx: the Junction page. Where it is (a small map with the
+ * 250 m circle the readings cover), the live reading against the usual,
  * congestion history, the forecast for today and the next 6 days, and the typical-week heatmap.
  */
 
@@ -13,6 +14,7 @@ import { HistoryPanel } from "@/components/charts/history-panel"
 import { PatternPanel } from "@/components/charts/pattern-panel"
 import { PageContainer } from "@/components/layout/page-container"
 import { ForecastPanel } from "@/components/forecast/forecast-panel"
+import { JunctionMap } from "@/components/map/junction-map"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
@@ -77,19 +79,22 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
   const { hotspot, latest } = data
   return (
     <PageContainer className="space-y-10">
-      <div className="animate-rise space-y-5">
-        <Breadcrumb name={hotspot.name} />
-        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-          <div>
-            <h1 className="display text-[36px] text-balance sm:text-[48px]">{hotspot.name}</h1>
-            <p className="mt-3 text-[15px] text-soft">
-              {hotspot.area}
-              <SeparatorDot />
-              <span className="text-muted-foreground">main roads within 250 m</span>
-            </p>
+      <div className="animate-rise grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-end">
+        <div className="space-y-5">
+          <Breadcrumb name={hotspot.name} />
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+            <div>
+              <h1 className="display text-[36px] text-balance sm:text-[48px]">{hotspot.name}</h1>
+              <p className="mt-3 text-[15px] text-soft">
+                {hotspot.area}
+                <SeparatorDot />
+                <span className="text-muted-foreground">main roads within 250&nbsp;m</span>
+              </p>
+            </div>
+            <StarButton id={hotspot.id} name={hotspot.name} withLabel />
           </div>
-          <StarButton id={hotspot.id} name={hotspot.name} withLabel />
         </div>
+        <JunctionMap lat={hotspot.lat} lon={hotspot.lon} level={latest && !latest.is_stale ? latest.level : null} name={hotspot.name} />
       </div>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[380px_minmax(0,1fr)] lg:items-stretch">
         <HotspotLiveCard id={hotspot.id} latest={latest} />

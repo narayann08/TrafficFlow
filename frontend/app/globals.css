@@ -407,6 +407,20 @@
   opacity: 0.45;
 }
 
+/* Junction page map: the outside of the 250 m circle is dimmed, the circle drawn in the accent. */
+.leaflet-container path.tf-mask {
+  fill: var(--background);
+  fill-opacity: 0.6;
+  stroke: none;
+}
+.leaflet-container path.tf-radius {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 4;
+  stroke-opacity: 0.9;
+}
+
 .leaflet-tooltip.tf-tooltip {
   background: var(--inverse);
   color: var(--inverse-foreground);
