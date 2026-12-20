@@ -10,6 +10,7 @@
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { LevelBadge } from "@/components/traffic/level-badge"
+import { DayProgress } from "@/components/ui/day-progress"
 import { useModel } from "@/hooks/use-api"
 import { formatIstDay } from "@/lib/format"
 import { LEVEL_ORDER } from "@/lib/levels"
@@ -52,28 +53,13 @@ export function formatShare(share: number): string {
 function Progress({ data }: { data: ModelResponse }) {
   const { days_collected: days, min_training_days: needed } = data
   return (
-    <section className="panel space-y-4 p-5 sm:p-6">
+    <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold">The ML model</h2>
-        <p className="readout text-sm">
-          <span className="text-accent">{Math.min(days, needed)}</span>
-          <span className="text-muted-foreground">/{needed} days</span>
-        </p>
+        <h2 className="font-normal">The ML model</h2>
+        <DayProgress.Count days={days} needed={needed} />
       </div>
-      <div
-        className="grid gap-1"
-        style={{ gridTemplateColumns: `repeat(${needed}, minmax(0, 1fr))` }}
-        role="progressbar"
-        aria-valuemin={0}
-        aria-valuemax={needed}
-        aria-valuenow={Math.min(days, needed)}
-        aria-label="Days of data collected"
-      >
-        {Array.from({ length: needed }, (_, day) => (
-          <span key={day} className={cn("h-1.5 rounded-full", day < days ? "bg-accent" : "bg-muted")} />
-        ))}
-      </div>
-      <p className="text-sm text-muted-foreground">
+      <DayProgress days={days} needed={needed} />
+      <p className="max-w-3xl text-sm leading-6 text-soft">
         {days >= needed
           ? "Enough data collected. The models train automatically within a day; this page then shows how they compare."
           : `The ML models train automatically once ${needed} full days of readings exist (${days} so far). Until then, forecasts are historical averages: the same half hour on similar days over the past 4 weeks.`}
@@ -88,22 +74,22 @@ function ComparisonTable({ data }: { data: ModelResponse }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[620px] text-left text-sm">
-        <thead className="text-xs text-muted-foreground">
+        <thead className="text-[12px] text-muted-foreground">
           <tr className="border-b border-border">
-            <th className="py-2 pr-3 font-medium">Model</th>
-            <th className="px-3 py-2 text-right font-medium">Average error</th>
-            <th className="px-3 py-2 text-right font-medium">Level right</th>
-            <th className="px-3 py-2 text-right font-medium">Macro-F1</th>
-            <th className="px-3 py-2 text-right font-medium">Error vs baseline</th>
-            {windows > 1 && <th className="py-2 pl-3 text-right font-medium">Better than baseline</th>}
+            <th className="py-2 pr-3 font-normal">Model</th>
+            <th className="px-3 py-2 text-right font-normal">Average error</th>
+            <th className="px-3 py-2 text-right font-normal">Level right</th>
+            <th className="px-3 py-2 text-right font-normal">Macro-F1</th>
+            <th className="px-3 py-2 text-right font-normal">Error vs baseline</th>
+            {windows > 1 && <th className="py-2 pl-3 text-right font-normal">Better than baseline</th>}
           </tr>
         </thead>
         <tbody className="readout">
           {data.comparison.map((score) => (
-            <tr key={score.name} className={cn("border-b border-border", score.name === championName && "bg-muted/60 font-semibold")}>
-              <td className="py-2.5 pr-3">
+            <tr key={score.name} className={cn("border-b border-border last:border-0", score.name === championName && "bg-muted/60")}>
+              <td className="py-2.5 pr-3 font-sans">
                 {score.label}
-                {score.name === championName && <span className="ml-2 text-xs font-semibold text-accent">In use</span>}
+                {score.name === championName && <span className="ml-2 rounded-[4px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-1.5 py-0.5 font-sans text-[11px] font-medium text-accent">In use</span>}
               </td>
               <td className="px-3 py-2.5 text-right">{formatError(score)}</td>
               <td className="px-3 py-2.5 text-right">{formatShare(score.level_accuracy)}</td>
@@ -144,10 +130,10 @@ function Importance({ items }: { items: FeatureImportance[] }) {
   return (
     <ul className="space-y-2.5">
       {inputs.map((input) => (
-        <li key={input.name} className="grid grid-cols-[minmax(0,170px)_1fr] items-center gap-3 text-sm">
-          <span className="truncate">{input.name}</span>
-          <span className="h-2.5 rounded-full bg-muted" aria-hidden>
-            <span className="block h-full rounded-full bg-accent" style={{ width: `${(100 * input.importance) / largest}%` }} />
+        <li key={input.name} className="grid grid-cols-[minmax(0,170px)_1fr] items-center gap-3 text-[13px]">
+          <span className="truncate text-soft">{input.name}</span>
+          <span className="h-1.5 rounded-full bg-muted" aria-hidden>
+            <span className="animate-bar-grow block h-full rounded-full bg-accent" style={{ width: `${(100 * input.importance) / largest}%` }} />
           </span>
         </li>
       ))}
@@ -159,11 +145,11 @@ function ConfusionTable({ matrix }: { matrix: number[][] }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[420px] text-sm">
-        <thead className="text-xs text-muted-foreground">
+        <thead className="text-[12px] text-muted-foreground">
           <tr>
-            <th className="py-2 pr-3 text-left font-medium">Real level</th>
-            <th className="px-2 py-2 text-right font-medium">Predicted right</th>
-            <th className="py-2 pl-2 text-right font-medium">Slots</th>
+            <th className="py-2 pr-3 text-left font-normal">Real level</th>
+            <th className="px-2 py-2 text-right font-normal">Predicted right</th>
+            <th className="py-2 pl-2 text-right font-normal">Slots</th>
           </tr>
         </thead>
         <tbody className="readout">
@@ -198,10 +184,10 @@ export function ModelCard() {
     <div className="space-y-5">
       <section className="panel space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">In use: {champion.label}</h2>
-          <p className="text-sm text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
+          <h2 className="font-medium">In use: {champion.label}</h2>
+          <p className="mt-1 text-[13px] text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
         </div>
-        <p className="text-sm text-muted-foreground">
+        <p className="mt-1 text-[13px] text-muted-foreground">
           Trained on {training.days} days of readings ({training.from} to {training.to}, {training.rows.toLocaleString("en-IN")} half
           hours at {training.hotspots} junctions).{" "}
           {training.test_windows > 1
@@ -209,7 +195,7 @@ export function ModelCard() {
             : `All four models learned from the first ${training.train_days} days and were tested on the newest ${training.test_days}, which none of them had seen. The winner must beat the baseline by at least 5%.`}
         </p>
         <ComparisonTable data={data} />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-[12px] leading-5 text-muted-foreground">
           Average error is in percentage points of free-flow speed (lower is better); the ± is how much it moved between windows. Level right is how often the predicted level
           (Low, Normal, High, Heavy) was the real one. Macro-F1 weighs all four levels equally, so rare jams count as much as free roads.
         </p>
@@ -218,8 +204,8 @@ export function ModelCard() {
         {data.feature_importance.length > 0 && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h2 className="font-semibold">What the model relies on most</h2>
-              <p className="text-sm text-muted-foreground">How much worse it gets when each input is scrambled.</p>
+              <h2 className="font-medium">What the model relies on most</h2>
+              <p className="mt-1 text-[13px] text-muted-foreground">How much worse it gets when each input is scrambled.</p>
             </div>
             <Importance items={data.feature_importance} />
           </section>
@@ -227,8 +213,8 @@ export function ModelCard() {
         {data.confusion_matrix.length === LEVEL_ORDER.length && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h2 className="font-semibold">Right level, by level</h2>
-              <p className="text-sm text-muted-foreground">On all test days together. Jams are rarer, so they are harder to learn.</p>
+              <h2 className="font-medium">Right level, by level</h2>
+              <p className="mt-1 text-[13px] text-muted-foreground">On all test days together. Jams are rarer, so they are harder to learn.</p>
             </div>
             <ConfusionTable matrix={data.confusion_matrix} />
           </section>

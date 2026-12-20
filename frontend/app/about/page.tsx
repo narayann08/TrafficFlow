@@ -4,7 +4,8 @@
  */
 
 import Link from "next/link"
-import { PageContainer } from "@/components/layout/page-container"
+import { ArrowUpRight } from "lucide-react"
+import { PageContainer, PageHeader } from "@/components/layout/page-container"
 
 const SOURCES = [
   {
@@ -34,12 +35,10 @@ const LIMITATIONS = [
   "Forecasts are estimates of what usually happens. Don't use this app while driving.",
 ]
 
-const linkClass = "font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:text-accent hover:decoration-accent"
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="grid gap-3 border-t border-border py-8 md:grid-cols-[280px_1fr] md:gap-10 md:py-10">
-      <h2 className="display text-2xl sm:text-3xl">{title}</h2>
+    <section className="grid gap-4 border-t border-border py-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
+      <h2 className="display text-[24px]">{title}</h2>
       <div className="max-w-2xl">{children}</div>
     </section>
   )
@@ -48,45 +47,44 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export default function AboutPage() {
   return (
     <PageContainer>
-      <div className="max-w-4xl space-y-6 pb-12 pt-4 sm:pt-10">
-        <h1 className="display text-[40px] text-balance sm:text-6xl">
-          Real traffic readings for Ahmedabad&apos;s busiest junctions.
-        </h1>
-        <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and
-          when it is likely to be quietest. Every number on the site comes from a real reading.
-        </p>
-      </div>
+      <PageHeader
+        className="pb-12"
+        title="Real traffic readings for Ahmedabad's busiest junctions"
+        lead="TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and when it is likely to be quietest. Every number on the site comes from a real reading."
+      />
 
       <Section title="How often it updates">
-        <p className="text-lg leading-relaxed text-muted-foreground">
+        <p className="text-[15px] leading-7 text-soft">
           Every 30 minutes, TrafficFlow reads how traffic is moving around each junction from TomTom and saves the weather at the same
           time. The site checks for new readings every minute, and the header on every page shows how fresh they are.
         </p>
       </Section>
 
       <Section title="Data sources">
-        <ul className="space-y-5">
+        <ul className="divide-y divide-border">
           {SOURCES.map((source) => (
-            <li key={source.name}>
-              <a href={source.href} target="_blank" rel="noreferrer" className={linkClass}>
+            <li key={source.name} className="py-4 first:pt-0">
+              <a href={source.href} target="_blank" rel="noreferrer" className="group inline-flex items-center gap-1 font-medium transition-colors hover:text-accent">
                 {source.name}
+                <ArrowUpRight className="size-4 text-muted-foreground transition-colors group-hover:text-accent" strokeWidth={1.75} aria-hidden />
               </a>
-              <p className="mt-1 text-muted-foreground">{source.what}</p>
-              <p className="mt-0.5 text-sm text-muted-foreground">{source.licence}</p>
+              <p className="mt-1 text-[15px] leading-6 text-soft">{source.what}</p>
+              <p className="mt-1 text-[13px] text-muted-foreground">{source.licence}</p>
             </li>
           ))}
         </ul>
       </Section>
 
       <Section title="Limitations">
-        <ul className="list-disc space-y-2 pl-5 leading-relaxed text-muted-foreground">
+        <ul className="divide-y divide-border">
           {LIMITATIONS.map((limitation) => (
-            <li key={limitation}>{limitation}</li>
+            <li key={limitation} className="py-3 text-[15px] leading-6 text-soft first:pt-0">
+              {limitation}
+            </li>
           ))}
         </ul>
-        <p className="mt-4">
-          <Link href="/model" className={linkClass}>
+        <p className="mt-6">
+          <Link href="/model" className="link">
             How forecasts work
           </Link>
         </p>

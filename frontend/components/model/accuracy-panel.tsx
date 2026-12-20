@@ -7,6 +7,7 @@
  */
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { formatPoints, formatShare } from "@/components/model/model-card"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
@@ -15,7 +16,6 @@ import { useAccuracy } from "@/hooks/use-api"
 import type { AccuracyDay } from "@/lib/types"
 
 const DAYS = 30
-const AXIS_GREY = "var(--muted-foreground)"
 const SHORT_DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" })
 
 const shortDate = (isoDate: string) => SHORT_DATE.format(new Date(`${isoDate}T00:00:00Z`))
@@ -24,27 +24,21 @@ function DayTooltip({ active, payload }: { active?: boolean; payload?: { payload
   const day = payload?.[0]?.payload
   if (!active || !day) return null
   return (
-    <div className="panel space-y-1 rounded-xl px-3 py-2.5 text-xs shadow-lg">
-      <p className="font-medium">{shortDate(day.date)}</p>
-      <p>
-        Level right <span className="readout font-medium">{formatShare(day.level_accuracy)}</span>
-        {day.method === "model" && (
-          <span className="text-muted-foreground"> (baseline {formatShare(day.baseline_level_accuracy)})</span>
-        )}
-      </p>
-      <p className="text-muted-foreground">
-        Average error <span className="readout">{formatPoints(day.mae_ratio)}</span>, {day.n_slots.toLocaleString("en-IN")} half hours checked
-      </p>
-    </div>
+    <ChartTooltip title={shortDate(day.date)}>
+      <TooltipRow label="Level right" value={formatShare(day.level_accuracy)} />
+      {day.method === "model" && <TooltipRow label="Baseline" value={formatShare(day.baseline_level_accuracy)} />}
+      <TooltipRow label="Average error" value={formatPoints(day.mae_ratio)} />
+      <TooltipRow label="Half hours checked" value={day.n_slots.toLocaleString("en-IN")} />
+    </ChartTooltip>
   )
 }
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="rounded-xl bg-muted/60 p-4">
-      <p className="text-sm text-muted-foreground">{label}</p>
-      <p className="figure readout mt-2 text-3xl">{value}</p>
-      {sub && <p className="mt-1 text-xs text-muted-foreground">{sub}</p>}
+    <div className="px-5 first:pl-0">
+      <p className="text-[12px] text-muted-foreground">{label}</p>
+      <p className="figure readout mt-2 text-[30px]">{value}</p>
+      {sub && <p className="mt-1.5 text-[12px] text-muted-foreground">{sub}</p>}
     </div>
   )
 }
@@ -64,7 +58,7 @@ export function AccuracyPanel() {
   const { data, error, isLoading, mutate } = useAccuracy(DAYS)
 
   let body: React.ReactNode
-  if (isLoading) body = <LoadingCard className="border-none bg-transparent p-0 shadow-none" lines={4} />
+  if (isLoading) body = <LoadingCard bare lines={4} />
   else if (error || !data) body = <ErrorCard error={error} onRetry={() => mutate()} />
   else if (data.days.length === 0)
     body = (
@@ -78,7 +72,7 @@ export function AccuracyPanel() {
     const byModel = data.days.some((day) => day.method === "model")
     body = (
       <div className="space-y-5">
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-3 divide-x divide-border">
           <Stat label="Days checked" value={String(summary.days_scored)} sub={`${(summary.slots_checked ?? 0).toLocaleString("en-IN")} half hours`} />
           <Stat
             label="Level right"
@@ -92,17 +86,17 @@ export function AccuracyPanel() {
           />
         </div>
         <div className="space-y-2">
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted-foreground">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
             <LegendLine color="var(--accent)" label="Forecasts in use" />
             {byModel && <LegendLine dashed color="var(--muted-foreground)" label="Baseline (historical average)" />}
           </div>
           <div className="h-56 w-full sm:h-64">
             <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.days} margin={{ top: 8, right: 12, bottom: 0, left: -12 }}>
+              <LineChart data={data.days} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
                 <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="date" tickFormatter={shortDate} stroke={AXIS_GREY} fontSize={11} tickLine={false} axisLine={false} minTickGap={20} />
-                <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={formatShare} stroke={AXIS_GREY} fontSize={11} tickLine={false} axisLine={false} />
-                <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--border-strong)" }} />
+                <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={20} {...AXIS_PROPS} />
+                <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={formatShare} width={44} {...AXIS_PROPS} />
+                <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
                 {byModel && (
                   <Line
                     dataKey="baseline_level_accuracy"
@@ -118,7 +112,7 @@ export function AccuracyPanel() {
                   dataKey="level_accuracy"
                   stroke="var(--accent)"
                   strokeWidth={2}
-                  dot={{ r: 4, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
+                  dot={{ r: 3, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
                   activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
                   isAnimationActive={false}
                 />
@@ -127,7 +121,7 @@ export function AccuracyPanel() {
           </div>
         </div>
         {!byModel && (
-          <p className="text-xs text-muted-foreground">
+          <p className="text-[12px] leading-5 text-muted-foreground">
             So far the forecasts in use are the baseline itself, so there is nothing to compare yet. Once the ML model is in use, the
             baseline&apos;s score is shown next to it every day.
           </p>
@@ -139,8 +133,8 @@ export function AccuracyPanel() {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div>
-        <h2 className="font-semibold">Were we right? (last {DAYS} days)</h2>
-        <p className="text-sm text-muted-foreground">
+        <h2 className="font-medium">Were we right? Last {DAYS} days</h2>
+        <p className="mt-1 text-[13px] text-muted-foreground">
           How often the forecast level matched what really happened, checked every day on days no model had seen.
         </p>
       </div>
