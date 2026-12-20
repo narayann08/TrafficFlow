@@ -149,6 +149,14 @@ def test_hints_say_when_history_is_thin(
     )
 
 
+def test_rain_hint_leaves_out_dry_hours() -> None:
+    slots = [{"local_time": t} for t in ("06:00", "06:30", "07:00", "17:00", "17:30")]
+    features = pd.DataFrame({"rain_mm": [1.0, 1.0, 0.0, 0.0, 2.0]})
+    assert predictor.rain_hint(features, slots) == (
+        "Rain expected 06:00–07:00 and 17:30–18:00. Roads usually slow down in rain."
+    )
+
+
 def test_slot_ranges_group_neighbouring_half_hours() -> None:
     assert predictor.slot_ranges(["00:00", "00:30", "06:00"]) == (
         "00:00–01:00 and 06:00–06:30"

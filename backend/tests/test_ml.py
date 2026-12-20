@@ -132,6 +132,14 @@ def test_perfect_predictions_score_perfectly() -> None:
     ]
 
 
+def test_macro_f1_ignores_levels_that_never_happened() -> None:
+    # a quiet test day: no high or heavy at all, and none predicted
+    truth = np.array([0.9, 0.9, 0.7, 0.7])
+    assert compute_metrics(truth, truth)["macro_f1"] == 1.0
+    # predicting a jam that never came is still a mistake
+    assert compute_metrics(truth, np.array([0.9, 0.9, 0.7, 0.3]))["macro_f1"] < 1.0
+
+
 def test_windows_are_consecutive_and_newest_last() -> None:
     def day(n: int) -> date:
         return date(2026, 12, 13) + timedelta(days=n)
@@ -287,6 +295,21 @@ def test_dataset_joins_weather_by_time(fake_db: mongomock.Database) -> None:
 
     assert len(load_training_data(first_day=date(2026, 12, 16))) == 0
     assert len(load_training_data(last_day=date(2026, 12, 15))) == 2
+
+    # the first slot of a day joins weather saved just before IST midnight
+    midnight = datetime(2026, 12, 16, 18, 30, tzinfo=UTC)  # 17 Dec 00:00 IST
+    fake_db["tile_readings"].insert_one(
+        {"hotspot_id": "a", "slot_time": midnight, "congestion_ratio": 0.8}
+    )
+    fake_db["weather"].insert_one(
+        {
+            "slot_time": midnight - timedelta(minutes=20),
+            "rain_mm": 3.0,
+            "temperature_c": 18.0,
+        }
+    )
+    first = load_training_data(first_day=date(2026, 12, 17))
+    assert list(first["rain_mm"]) == [3.0]
 
 
 def test_model_store_keeps_one_champion(fake_db: mongomock.Database) -> None:

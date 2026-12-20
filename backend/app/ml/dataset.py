@@ -61,10 +61,17 @@ def load_training_data(
     if readings.empty:
         return pd.DataFrame(columns=COLUMNS)
 
+    # weather from up to 60 min before the first reading may be the one it joins to
+    weather_query: dict = {}
+    if "slot_time" in query:
+        weather_query["slot_time"] = dict(query["slot_time"])
+        if "$gte" in weather_query["slot_time"]:
+            weather_query["slot_time"]["$gte"] -= WEATHER_TOLERANCE.to_pytimedelta()
     weather = pd.DataFrame(
         list(
             database["weather"].find(
-                query, {"_id": 0, "slot_time": 1, "rain_mm": 1, "temperature_c": 1}
+                weather_query,
+                {"_id": 0, "slot_time": 1, "rain_mm": 1, "temperature_c": 1},
             )
         )
     )

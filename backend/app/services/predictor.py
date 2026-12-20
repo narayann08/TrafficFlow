@@ -265,7 +265,9 @@ def time_range(start: str, slots_long: int) -> str:
 
 
 def rain_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
-    """'Rain expected 17:00–19:00 ...' when any slot has at least 0.5 mm of rain."""
+    """'Rain expected 17:00–19:00 ...' when any slot has at least 0.5 mm of rain.
+
+    Dry hours in between are left out ('06:00–07:00 and 17:00–19:00')."""
     rainy = [
         slot["local_time"]
         for slot, rain in zip(slots, features["rain_mm"], strict=True)
@@ -273,9 +275,7 @@ def rain_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
     ]
     if not rainy:
         return None
-    first, last = rainy[0], rainy[-1]
-    window = time_range(first, (to_minutes(last) - to_minutes(first)) // 30 + 1)
-    return f"Rain expected {window}. Roads usually slow down in rain."
+    return f"Rain expected {slot_ranges(rainy)}. Roads usually slow down in rain."
 
 
 def to_minutes(hhmm: str) -> int:

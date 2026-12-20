@@ -20,10 +20,20 @@ def to_levels(ratios: np.ndarray) -> list[str]:
 
 
 def compute_metrics(true_ratio: np.ndarray, predicted_ratio: np.ndarray) -> dict:
-    """Average error of the ratio, share of slots with the right level, and macro-F1."""
+    """Average error of the ratio, share of slots with the right level, and macro-F1.
+
+    Macro-F1 averages over the levels that occur (really or predicted). A level that
+    never happened and was never predicted, like "heavy" on a quiet test day, was
+    not got wrong, so it must not count as an F1 of 0.
+    """
     true_ratio = np.asarray(true_ratio, dtype=float)
     predicted_ratio = np.clip(np.asarray(predicted_ratio, dtype=float), 0.0, 1.0)
     true_levels, predicted_levels = to_levels(true_ratio), to_levels(predicted_ratio)
+    occurring = [
+        level
+        for level in LEVEL_ORDER
+        if level in true_levels or level in predicted_levels
+    ]
     return {
         "mae_ratio": round(float(np.mean(np.abs(true_ratio - predicted_ratio))), 4),
         "level_accuracy": round(
@@ -34,7 +44,7 @@ def compute_metrics(true_ratio: np.ndarray, predicted_ratio: np.ndarray) -> dict
                 f1_score(
                     true_levels,
                     predicted_levels,
-                    labels=LEVEL_ORDER,
+                    labels=occurring,
                     average="macro",
                     zero_division=0,
                 )

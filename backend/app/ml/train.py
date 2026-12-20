@@ -53,7 +53,7 @@ MODEL_LABELS = {
 MIN_IMPROVEMENT_PCT = 5.0  # an ML model must beat the baseline by this much
 MAX_WINDOWS = 5  # test windows at most
 MIN_TRAIN_DAYS = 4  # even the first window learns from at least this many days
-DAYS_PER_WINDOW_DAY = 10  # windows are 1 day long per 10 days of data
+DATA_DAYS_PER_TEST_DAY = 10  # each window is 1 test day long per 10 days of data
 MAX_MODEL_MB = 50  # Render's free server has 512 MB of memory
 TOP_FEATURES = 10
 
@@ -73,7 +73,7 @@ def make_windows(data: pd.DataFrame, test_from: date | None = None) -> list[list
         count = min(MAX_WINDOWS, len(test_days))
         return [list(chunk) for chunk in np.array_split(np.array(test_days), count)]
 
-    window_length = max(1, len(all_days) // DAYS_PER_WINDOW_DAY)
+    window_length = max(1, len(all_days) // DATA_DAYS_PER_TEST_DAY)
     count = min(MAX_WINDOWS, (len(all_days) - MIN_TRAIN_DAYS) // window_length)
     if count < 1:
         raise ValueError(
