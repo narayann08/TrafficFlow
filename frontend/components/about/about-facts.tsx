@@ -1,34 +1,33 @@
 "use client"
 
 /**
- * about-facts.tsx: three live figures for the About page: how many junctions are
+ * about-facts.tsx: one live sentence for the About page: how many junctions are
  * read, how many days of readings exist, and the time of the latest reading.
  * Data: GET /api/traffic/live and GET /api/model (days_collected).
  */
 
-import { Skeleton } from "@/components/ui/skeleton"
 import { useLive, useModel } from "@/hooks/use-api"
 import { formatIstDay, formatIstTime } from "@/lib/format"
 
-function Fact({ value, label }: { value: React.ReactNode; label: string }) {
-  return (
-    <div className="bg-card p-5">
-      <div className="figure text-[28px]">{value ?? <Skeleton className="h-7 w-16" />}</div>
-      <p className="mt-2 text-[13px] text-muted-foreground">{label}</p>
-    </div>
-  )
+/** A figure inside the sentence, or a short placeholder while it loads. */
+function Figure({ children }: { children: React.ReactNode | undefined }) {
+  // a span, not <Skeleton /> (a div), because this sits inside a paragraph
+  if (children === undefined) return <span className="inline-block h-4 w-10 animate-pulse rounded-[6px] bg-muted align-middle motion-reduce:animate-none" />
+  return <span className="readout font-semibold text-foreground">{children}</span>
 }
 
 export function AboutFacts() {
   const live = useLive()
   const model = useModel()
   const updated = live.data?.updated_at
+  const days = model.data?.days_collected
 
   return (
-    <div className="panel grid gap-px overflow-hidden bg-border sm:grid-cols-3">
-      <Fact value={live.data?.hotspots.length} label="Junctions read every 30 minutes" />
-      <Fact value={model.data?.days_collected} label="Days of readings collected" />
-      <Fact value={updated ? formatIstTime(updated) : undefined} label={updated ? `Latest reading, ${formatIstDay(updated)}` : "Latest reading"} />
-    </div>
+    <p className="max-w-2xl text-[17px] leading-8 text-soft text-pretty">
+      So far TrafficFlow reads <Figure>{live.data?.hotspots.length}</Figure> junctions every 30&nbsp;minutes and has collected{" "}
+      <Figure>{days === undefined ? undefined : `${days} ${days === 1 ? "day" : "days"}`}</Figure> of readings. The latest is from{" "}
+      <Figure>{updated ? formatIstTime(updated).replace(" ", "\u00a0") : undefined}</Figure>
+      {updated ? `, ${formatIstDay(updated)}` : ""}.
+    </p>
   )
 }
