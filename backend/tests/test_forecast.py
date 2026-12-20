@@ -1,0 +1,269 @@
+"""
+test_forecast.py: checks the predictor, the forecast and best-time endpoints,
+the model card endpoint and the reload endpoint.
+
+Why it exists: forecasts must use Indian days (48 slots from IST midnight), refuse
+bad input with clear errors, and say whether the ML model or the baseline made them.
+The model and the weather are faked; nothing calls Open-Meteo or Atlas.
+"""
+
+from datetime import UTC, date, datetime, timedelta
+
+import numpy as np
+import pandas as pd
+import pytest
+from fastapi.testclient import TestClient
+
+from app.config import settings
+from app.ml.dataset import local_midnight_utc
+from app.routers import admin
+from app.services import predictor, weather
+from app.timeutil import today_local
+from tests.conftest import HOTSPOT_ID
+
+
+class FakeModel:
+    """Predicts a fixed curve: free roads except 0.5 from 18:00 to 20:00 IST."""
+
+    def predict(self, features: pd.DataFrame) -> np.ndarray:
+        minutes = features["minute_of_day"].to_numpy()
+        return np.where((minutes >= 18 * 60) & (minutes < 20 * 60), 0.5, 0.95)
+
+
+@pytest.fixture
+def loaded(fake_db: object, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A loaded fake model, no weather, and no champion check for 10 minutes."""
+    monkeypatch.setitem(predictor._state, "model", FakeModel())
+    monkeypatch.setitem(predictor._state, "method", "baseline")
+    monkeypatch.setitem(predictor._state, "card", None)
+    monkeypatch.setitem(predictor._state, "days_of_data", 5)
+    monkeypatch.setitem(predictor._state, "checked_at", datetime.now(UTC))
+    monkeypatch.setattr(
+        weather,
+        "get_hourly_forecast",
+        lambda: pd.DataFrame(columns=weather.FORECAST_COLUMNS),
+    )
+
+
+def test_slots_start_at_ist_midnight() -> None:
+    slots = predictor.make_slots(date(2027, 1, 21))
+    assert len(slots) == 48
+    assert slots[0] == datetime(2027, 1, 20, 18, 30, tzinfo=UTC)
+    assert slots[-1] == datetime(2027, 1, 21, 18, 0, tzinfo=UTC)
+
+
+def test_forecast_day_has_48_slots_levels_and_readings(
+    loaded: None, add_reading: object
+) -> None:
+    today = today_local()
+    first_slot = local_midnight_utc(today)
+    add_reading(slot_time=first_slot, ratio=0.42, level="high")
+    body = predictor.forecast_day(HOTSPOT_ID, today)
+    slots = body["slots"]
+    assert len(slots) == 48
+    assert slots[0]["local_time"] == "00:00"
+    assert slots[0]["actual_ratio"] == 0.42
+    assert slots[1]["actual_ratio"] is None
+    evening = next(s for s in slots if s["local_time"] == "18:30")
+    assert (evening["predicted_ratio"], evening["level"]) == (0.5, "high")
+    assert slots[0]["level"] == "low"
+    assert body["method"] == "baseline"
+    assert "Busiest expected time at this junction: 18:00–20:00." in body["hints"]
+
+
+def test_hints_mention_rain_and_holidays(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    republic_day = date(2027, 1, 26)
+    rainy_hours = pd.DataFrame(
+        {
+            # 17:00 and 18:00 IST = 11:30 and 12:30 UTC
+            "hour_time": pd.to_datetime(
+                ["2027-01-26T11:00Z", "2027-01-26T12:00Z", "2027-01-26T13:00Z"],
+                utc=True,
+            ),
+            "rain_mm": [2.0, 1.0, 0.0],
+            "temperature_c": [20.0, 20.0, 20.0],
+        }
+    )
+    monkeypatch.setattr(weather, "get_hourly_forecast", lambda: rainy_hours)
+    monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
+    hints = predictor.forecast_day(HOTSPOT_ID, republic_day)["hints"]
+    assert hints[0] == "Public holiday (Republic Day). Traffic is usually lighter."
+    assert hints[1] == "Rain expected 16:30–18:30. Roads usually slow down in rain."
+    assert len(hints) == 3
+
+
+def test_free_day_says_so() -> None:
+    slots = [
+        {"local_time": f"{i // 2:02d}:{30 * (i % 2):02d}", "predicted_ratio": 0.9}
+        for i in range(48)
+    ]
+    assert (
+        predictor.busiest_hint(slots)
+        == "Traffic here is expected to flow freely all day."
+    )
+
+
+def test_best_time_averages_the_route(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def fake_day(hotspot_id: str, local_date: date) -> dict:
+        ratio = {"a": 0.9, "b": 0.5}[hotspot_id]
+        slots = [
+            {"local_time": "08:00", "predicted_ratio": ratio},
+            {"local_time": "08:30", "predicted_ratio": ratio - 0.4},
+            {"local_time": "09:00", "predicted_ratio": ratio + 0.05},
+        ]
+        return {"slots": slots}
+
+    monkeypatch.setattr(predictor, "forecast_day", fake_day)
+    result = predictor.best_time(["a", "b"], today_local(), "08:00", "09:00")
+    assert [o["local_time"] for o in result["options"]] == ["08:00", "08:30"]
+    assert result["best"] == {
+        "local_time": "08:00",
+        "average_ratio": 0.7,
+        "level": "normal",
+    }
+    assert result["worst"]["average_ratio"] == 0.3
+    assert result["worst"]["level"] == "heavy"
+
+
+def test_forecast_endpoint(client: TestClient, loaded: None) -> None:
+    body = client.get(f"/api/forecast/{HOTSPOT_ID}").json()
+    assert body["date"] == today_local().isoformat()
+    assert len(body["slots"]) == 48
+    assert body["slots"][0]["slot_time"].endswith("Z")
+
+
+@pytest.mark.parametrize(
+    ("path", "code"),
+    [
+        (f"/api/forecast/{HOTSPOT_ID}?date=2020-01-01", "DATE_OUT_OF_RANGE"),
+        (f"/api/forecast/{HOTSPOT_ID}?date=tomorrow", "INVALID_PARAMETER"),
+        ("/api/forecast/best-time?hotspots=nowhere", "INVALID_PARAMETER"),
+        ("/api/forecast/best-time?hotspots=a,b,c,d", "INVALID_PARAMETER"),
+        (
+            f"/api/forecast/best-time?hotspots={HOTSPOT_ID}&from=10:00&to=09:00",
+            "INVALID_PARAMETER",
+        ),
+        (
+            f"/api/forecast/best-time?hotspots={HOTSPOT_ID}&from=10:15",
+            "INVALID_PARAMETER",
+        ),
+    ],
+)
+def test_bad_input_is_refused(
+    client: TestClient, loaded: None, path: str, code: str
+) -> None:
+    response = client.get(path)
+    assert response.status_code == 400
+    assert response.json()["error"]["code"] == code
+
+
+def test_best_time_endpoint_is_not_a_hotspot(client: TestClient, loaded: None) -> None:
+    tomorrow = (today_local() + timedelta(days=1)).isoformat()
+    response = client.get(
+        f"/api/forecast/best-time?hotspots={HOTSPOT_ID},iskcon-cross-roads"
+        f"&date={tomorrow}&from=17:00&to=24:00"
+    )
+    assert response.status_code == 200
+    body = response.json()
+    assert len(body["options"]) == 14  # 17:00 .. 23:30
+    assert body["worst"]["level"] == "high"
+
+
+def test_unknown_hotspot_is_404(client: TestClient, loaded: None) -> None:
+    response = client.get("/api/forecast/does-not-exist")
+    assert response.status_code == 404
+
+
+def test_no_data_means_409(
+    client: TestClient, loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setitem(predictor._state, "method", "none")
+    response = client.get(f"/api/forecast/{HOTSPOT_ID}")
+    assert response.status_code == 409
+    assert response.json()["error"]["code"] == "NOT_ENOUGH_DATA"
+
+
+def test_fallback_needs_three_days_and_skips_today(
+    fake_db: object, add_reading: object
+) -> None:
+    midnight = local_midnight_utc(today_local())
+    for slot in range(1, 48 * 2 + 1):  # 2 complete days before today
+        add_reading(slot_time=midnight - timedelta(minutes=30 * slot))
+    model, days_of_data = predictor.fit_fallback_baseline()
+    assert (model, days_of_data) == (None, 2)
+
+    for slot in range(48 * 2 + 1, 48 * 3 + 1):  # a 3rd day
+        add_reading(slot_time=midnight - timedelta(minutes=30 * slot), ratio=0.6)
+    add_reading(slot_time=midnight, ratio=0.1)  # today: must not be learned
+    model, days_of_data = predictor.fit_fallback_baseline()
+    assert days_of_data == 3
+    assert 0.5 <= model.overall_average <= 0.6
+
+
+def test_model_endpoint_before_training(client: TestClient, loaded: None) -> None:
+    body = client.get("/api/model").json()
+    assert body["status"] == "collecting_data"
+    assert body["champion"] is None
+    assert body["min_training_days"] == settings.min_training_days
+    assert body["level_thresholds"] == {"low": 0.8, "normal": 0.6, "high": 0.4}
+
+
+def test_model_endpoint_shows_the_card(
+    client: TestClient, loaded: None, fake_db: object
+) -> None:
+    score = {"mae_ratio": 0.05, "level_accuracy": 0.8, "macro_f1": 0.5}
+    fake_db["model_registry"].insert_one(
+        {
+            "version": "2027-01-17-gradient_boosting",
+            "model_name": "gradient_boosting",
+            "created_at": datetime(2027, 1, 17, tzinfo=UTC),
+            "is_champion": True,
+            "training_data": {
+                "from": "2026-12-14",
+                "to": "2027-01-16",
+                "days": 34,
+                "train_days": 27,
+                "test_days": 7,
+                "test_from": "2027-01-10",
+                "rows": 65000,
+                "hotspots": 40,
+            },
+            "comparison": [
+                {"name": "baseline", **score, "vs_baseline_pct": 0.0},
+                {
+                    "name": "gradient_boosting",
+                    **score,
+                    "vs_baseline_pct": 12.5,
+                    "best_params": {},
+                },
+            ],
+            "feature_importance": [{"feature": "minute_of_day", "importance": 0.04}],
+            "confusion_matrix": [[1, 0, 0, 0]] * 4,
+            "notes": "First training",
+        }
+    )
+    body = client.get("/api/model").json()
+    assert body["status"] == "ready"
+    assert body["champion"]["label"] == "Gradient Boosting"
+    assert body["champion"]["training_data"]["from"] == "2026-12-14"
+    assert body["comparison"][1]["vs_baseline_pct"] == 12.5
+    assert "best_params" not in body["comparison"][1]
+
+
+def test_reload_needs_the_token(
+    client: TestClient, loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(admin.settings, "admin_token", "right-token")
+    monkeypatch.setattr(
+        predictor, "reload", lambda: {"model_version": None, "method": "baseline"}
+    )
+    wrong = client.post("/api/admin/reload-model", headers={"X-Admin-Token": "nope"})
+    assert wrong.status_code == 401
+    right = client.post(
+        "/api/admin/reload-model", headers={"X-Admin-Token": "right-token"}
+    )
+    assert right.json() == {"reloaded": True, "version": None, "method": "baseline"}

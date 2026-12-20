@@ -14,6 +14,9 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.main import app
+from app.ml.dataset import local_midnight_utc
+from app.services import predictor
+from app.timeutil import today_local
 from tests.conftest import current_slot
 
 
@@ -24,7 +27,8 @@ def test_health_ok_when_data_is_fresh(
     assert body["status"] == "ok"
     assert body["db"] == "connected"
     assert body["data"]["is_fresh"] is True
-    assert body["data"]["days_collected"] >= 1
+    assert body["data"]["days_collected"] == 0  # today is not complete yet
+    assert body["model"]["method"] in {"model", "baseline", "none"}
     assert body["data"]["active_hotspots"] == 40
 
 
@@ -38,6 +42,17 @@ def test_health_degraded_when_stale(
     assert body["status"] == "degraded"
     assert body["data"]["is_fresh"] is False
     assert body["data"]["minutes_since_last_reading"] >= 180
+
+
+def test_complete_days_count_from_half_the_slots(
+    client: TestClient, add_reading: Callable[..., datetime]
+) -> None:
+    midnight = local_midnight_utc(today_local())
+    for slot in range(1, 25):  # 24 slots of yesterday: half a day counts
+        add_reading(slot_time=midnight - timedelta(minutes=30 * slot))
+    for slot in range(49, 59):  # only 10 slots of the day before: doesn't count
+        add_reading(slot_time=midnight - timedelta(minutes=30 * slot))
+    assert client.get("/api/health").json()["data"]["days_collected"] == 1
 
 
 def test_health_degraded_with_no_data_yet(client: TestClient) -> None:
@@ -64,6 +79,7 @@ def test_server_starts_when_mongodb_is_down(monkeypatch: pytest.MonkeyPatch) -> 
         raise ServerSelectionTimeoutError("no servers found")
 
     monkeypatch.setattr("app.main.create_indexes", unreachable)
+    monkeypatch.setattr(predictor, "reload", unreachable)  # the model can't load either
     monkeypatch.setattr(db, "ping", lambda: False)
     with TestClient(app) as started_client:  # `with` runs the startup code
         assert started_client.get("/api/health").status_code == 503

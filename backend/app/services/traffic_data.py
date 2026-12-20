@@ -15,7 +15,8 @@ from app.config import settings
 from app.db import get_db
 from app.hotspots import load_hotspots
 from app.levels import ratio_to_level
-from app.timeutil import minutes_since, to_local_hhmm
+from app.ml.dataset import MIN_SLOTS_FOR_A_DAY
+from app.timeutil import minutes_since, to_local_hhmm, today_local
 
 FRESHNESS_SLOTS = 2  # tolerate this many missed slots ...
 FRESHNESS_EXTRA_MIN = 15  # ... plus this much delay (GitHub Actions can start late)
@@ -172,7 +173,11 @@ def get_weekly_pattern(hotspot_id: str, weeks: int) -> dict:
 
 
 def count_days_collected() -> int:
-    """Number of distinct IST dates that have readings."""
+    """Complete IST days with data: before today, with at least half their slots.
+
+    The same rule the training uses (ml/dataset.py), so "14 of 14 days" means
+    the models can really be trained.
+    """
     # distinct() returns each slot once (48 a day), not every reading (1,920 a day)
     slot_times = get_db()[READINGS].distinct("slot_time")
     if not slot_times:
@@ -180,7 +185,11 @@ def count_days_collected() -> int:
     local_time = pd.to_datetime(pd.Series(slot_times), utc=True).dt.tz_convert(
         settings.timezone
     )
-    return int(local_time.dt.date.nunique())
+    slots_per_day = local_time.dt.date.value_counts()
+    complete = slots_per_day[
+        (slots_per_day.index < today_local()) & (slots_per_day >= MIN_SLOTS_FOR_A_DAY)
+    ]
+    return len(complete)
 
 
 def get_data_status() -> dict:

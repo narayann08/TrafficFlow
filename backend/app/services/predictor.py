@@ -1,0 +1,330 @@
+"""
+predictor.py: makes forecasts with the champion model, or with the baseline before one exists.
+
+Who calls this:  routers/forecast.py, routers/model.py, routers/health.py,
+                 routers/admin.py (reload), scripts/snapshot_forecasts.py
+Why it exists:   keeps "which model is loaded" and "how to forecast a day" in one place.
+
+What is served:
+  - a champion trained by scripts/train_models.py (method "model", or "baseline"
+    if the plain average won the comparison);
+  - before that, from 3 days of data: the baseline fitted on the last 28 days
+    (method "baseline", refitted each new day so it learns from yesterday too);
+  - with less data: nothing (method "none", the API answers 409 NOT_ENOUGH_DATA).
+A new champion is picked up within 10 minutes, without restarting the server.
+"""
+
+import logging
+import threading
+from datetime import UTC, date, datetime, timedelta
+
+import numpy as np
+import pandas as pd
+
+from app.config import settings
+from app.db import get_db
+from app.errors import ApiError
+from app.levels import ratio_to_level
+from app.ml import model_store
+from app.ml.baseline import BaselineModel
+from app.ml.dataset import (
+    READINGS,
+    days_with_data,
+    load_training_data,
+    local_midnight_utc,
+)
+from app.ml.features import RAIN_THRESHOLD_MM, build_features
+from app.ml.train import MODEL_LABELS
+from app.services import days, weather
+from app.timeutil import to_local_hhmm, today_local
+
+logger = logging.getLogger(__name__)
+
+MIN_FORECAST_DAYS = 3  # fewer days of data: no forecast at all
+FALLBACK_DAYS = 28  # the baseline learns from this many recent days
+CHECK_CHAMPION_AFTER = timedelta(minutes=10)
+FORECAST_DAYS_AHEAD = 6  # today + 6 days (the weather forecast covers 7)
+MAX_HINTS = 3
+BUSY_WINDOW_SLOTS = 4  # 2 hours of 30-minute slots
+
+_state: dict = {
+    "model": None,
+    "card": None,
+    "method": "none",
+    "days_of_data": 0,
+    "loaded_on": None,  # IST date of the last reload
+    "checked_at": None,
+}
+_lock = threading.Lock()
+
+
+def fit_fallback_baseline(
+    before: date | None = None,
+) -> tuple[BaselineModel | None, int]:
+    """The baseline fitted on the 28 complete days before `before` (default: today, IST).
+
+    Never learns from the day it forecasts, so today's forecast can't copy today's
+    readings. Returns (model, days of data); the model is None with fewer than 3 days.
+    """
+    before = before or today_local()
+    data = load_training_data(
+        first_day=before - timedelta(days=FALLBACK_DAYS),
+        last_day=before - timedelta(days=1),
+    )
+    full_days = days_with_data(data)
+    if full_days < MIN_FORECAST_DAYS:
+        return None, full_days
+    model = BaselineModel().fit(build_features(data), data["congestion_ratio"])
+    return model, full_days
+
+
+def reload() -> dict:
+    """(Re)load the champion from MongoDB, or fit the baseline. Returns status()."""
+    with _lock:
+        model, card = model_store.load_champion()
+        if model is not None:
+            method = "baseline" if card["model_name"] == "baseline" else "model"
+            days_of_data = card["training_data"].get("days", 0)
+        else:
+            model, days_of_data = fit_fallback_baseline()
+            method = "baseline" if model is not None else "none"
+        now = datetime.now(UTC)
+        _state.update(
+            model=model,
+            card=card,
+            method=method,
+            days_of_data=days_of_data,
+            loaded_on=today_local(),
+            checked_at=now,
+        )
+    logger.info(
+        "Predictor loaded: method=%s version=%s",
+        method,
+        card["version"] if card else None,
+    )
+    return status()
+
+
+def ensure_current() -> None:
+    """Reload if a new champion was saved, or the fallback baseline is from an earlier day."""
+    now = datetime.now(UTC)
+    checked_at = _state["checked_at"]
+    if checked_at and now - checked_at < CHECK_CHAMPION_AFTER:
+        return
+    _state["checked_at"] = now  # only one request per 10 minutes does the check
+    card = model_store.champion_card()
+    loaded_version = _state["card"]["version"] if _state["card"] else None
+    current_version = card["version"] if card else None
+    fallback_is_old = current_version is None and _state["loaded_on"] != today_local()
+    if current_version != loaded_version or fallback_is_old:
+        reload()
+
+
+def status() -> dict:
+    """What is loaded right now (the `model` block of /api/health and every forecast)."""
+    card = _state["card"]
+    return {
+        "method": _state["method"],
+        "model_version": card["version"] if card else None,
+        "model_name": MODEL_LABELS[card["model_name"]] if card else None,
+        "trained_at": card["created_at"] if card else None,
+        "days_of_data": _state["days_of_data"],
+    }
+
+
+def current_model() -> object | None:
+    """The loaded model (for scripts that must not touch _state directly)."""
+    return _state["model"]
+
+
+def make_slots(local_date: date) -> list[datetime]:
+    """All slot start times (UTC) of one IST calendar day: 48 with 30-minute collection."""
+    start = local_midnight_utc(local_date)
+    count = 24 * 60 // settings.collect_interval_min
+    return [
+        start + timedelta(minutes=i * settings.collect_interval_min)
+        for i in range(count)
+    ]
+
+
+def attach_weather_forecast(rows: pd.DataFrame) -> pd.DataFrame:
+    """Add rain_mm and temperature_c from the hourly forecast (missing = filled later)."""
+    hours = weather.get_hourly_forecast()
+    rows = rows.copy()
+    rows["hour_time"] = (
+        pd.to_datetime(rows["slot_time"], utc=True).dt.floor("h").dt.as_unit("us")
+    )
+    if hours.empty:
+        rows["rain_mm"], rows["temperature_c"] = np.nan, np.nan
+        return rows.drop(columns="hour_time")
+    hours = hours.assign(hour_time=hours["hour_time"].dt.as_unit("us"))
+    merged = rows.merge(hours, on="hour_time", how="left")
+    merged.index = rows.index
+    return merged.drop(columns="hour_time")
+
+
+def day_features(
+    hotspot_id: str, local_date: date
+) -> tuple[list[datetime], pd.DataFrame]:
+    """Slot times and model inputs for one junction and IST day."""
+    slots = make_slots(local_date)
+    rows = pd.DataFrame(
+        {"hotspot_id": hotspot_id, "slot_time": pd.to_datetime(slots, utc=True)}
+    )
+    return slots, build_features(attach_weather_forecast(rows))
+
+
+def predict_ratios(model: object, hotspot_id: str, local_date: date) -> np.ndarray:
+    """Predicted ratio (0..1) for every slot of one IST day, with any model."""
+    _, features = day_features(hotspot_id, local_date)
+    return np.clip(np.asarray(model.predict(features), dtype=float), 0.0, 1.0)
+
+
+def actual_ratios(hotspot_id: str, local_date: date) -> dict[datetime, float]:
+    """The readings already collected for that day, by slot time."""
+    start = local_midnight_utc(local_date)
+    cursor = get_db()[READINGS].find(
+        {
+            "hotspot_id": hotspot_id,
+            "slot_time": {"$gte": start, "$lt": start + timedelta(days=1)},
+        },
+        {"_id": 0, "slot_time": 1, "congestion_ratio": 1},
+    )
+    return {
+        row["slot_time"].replace(tzinfo=UTC): row["congestion_ratio"] for row in cursor
+    }
+
+
+def check_date(local_date: date) -> None:
+    """Forecasts exist for today .. today + 6 (IST)."""
+    today = today_local()
+    if not today <= local_date <= today + timedelta(days=FORECAST_DAYS_AHEAD):
+        raise ApiError(
+            400,
+            "DATE_OUT_OF_RANGE",
+            f"Pick a date from {today} to {today + timedelta(days=FORECAST_DAYS_AHEAD)}.",
+        )
+
+
+def require_forecasts() -> None:
+    """Stop with 409 when there is no model and too little data for the baseline."""
+    ensure_current()
+    if _state["method"] == "none":
+        raise ApiError(
+            409,
+            "NOT_ENOUGH_DATA",
+            f"Forecasts start after {MIN_FORECAST_DAYS} days of collected data.",
+        )
+
+
+def forecast_day(hotspot_id: str, local_date: date) -> dict:
+    """Predicted ratio + level for every slot of one day, with the readings so far."""
+    require_forecasts()
+    slots, features = day_features(hotspot_id, local_date)
+    ratios = np.clip(
+        np.asarray(_state["model"].predict(features), dtype=float), 0.0, 1.0
+    )
+    actual = actual_ratios(hotspot_id, local_date)
+    slot_rows = [
+        {
+            "slot_time": slot,
+            "local_time": to_local_hhmm(slot),
+            "predicted_ratio": round(float(ratio), 3),
+            "level": ratio_to_level(float(ratio)),
+            "actual_ratio": actual.get(slot),
+        }
+        for slot, ratio in zip(slots, ratios, strict=True)
+    ]
+    return {
+        "hotspot_id": hotspot_id,
+        "date": local_date.isoformat(),
+        "generated_at": datetime.now(UTC),
+        **status(),
+        "slots": slot_rows,
+        "hints": make_hints(local_date, features, slot_rows),
+    }
+
+
+def time_range(start: str, slots_long: int) -> str:
+    """'17:00' and 4 slots -> '17:00–19:00'."""
+    hours, minutes = map(int, start.split(":"))
+    end = hours * 60 + minutes + slots_long * settings.collect_interval_min
+    return f"{start}–{end // 60 % 24:02d}:{end % 60:02d}"
+
+
+def rain_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
+    """'Rain expected 17:00–19:00 ...' when any slot has at least 0.5 mm of rain."""
+    rainy = [
+        slot["local_time"]
+        for slot, rain in zip(slots, features["rain_mm"], strict=True)
+        if rain >= RAIN_THRESHOLD_MM
+    ]
+    if not rainy:
+        return None
+    first, last = rainy[0], rainy[-1]
+    window = time_range(first, (to_minutes(last) - to_minutes(first)) // 30 + 1)
+    return f"Rain expected {window}. Roads usually slow down in rain."
+
+
+def to_minutes(hhmm: str) -> int:
+    """'17:30' -> 1050."""
+    hours, minutes = map(int, hhmm.split(":"))
+    return hours * 60 + minutes
+
+
+def busiest_hint(slots: list[dict]) -> str:
+    """The 2-hour window with the lowest average forecast ratio."""
+    ratios = [slot["predicted_ratio"] for slot in slots]
+    averages = [
+        sum(ratios[i : i + BUSY_WINDOW_SLOTS]) / BUSY_WINDOW_SLOTS
+        for i in range(len(ratios) - BUSY_WINDOW_SLOTS + 1)
+    ]
+    worst = int(np.argmin(averages))
+    if ratio_to_level(averages[worst]) == "low":
+        return "Traffic here is expected to flow freely all day."
+    window = time_range(slots[worst]["local_time"], BUSY_WINDOW_SLOTS)
+    return f"Busiest expected time at this junction: {window}."
+
+
+def make_hints(
+    local_date: date, features: pd.DataFrame, slots: list[dict]
+) -> list[str]:
+    """Up to 3 short reasons, from simple rules on the inputs (not from inside the model)."""
+    hints = []
+    name = days.special_day_name(local_date)
+    if days.is_public_holiday(local_date):
+        hints.append(f"Public holiday ({name}). Traffic is usually lighter.")
+    elif name:
+        hints.append(f"Special day: {name}. Traffic can differ from a normal day.")
+    rain = rain_hint(features, slots)
+    if rain:
+        hints.append(rain)
+    hints.append(busiest_hint(slots))
+    return hints[:MAX_HINTS]
+
+
+def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) -> dict:
+    """Average the forecasts of the junctions on a route per slot, inside a time window."""
+    per_hotspot = [forecast_day(h, local_date)["slots"] for h in hotspot_ids]
+    options = []
+    for same_time in zip(*per_hotspot, strict=True):
+        local_time = same_time[0]["local_time"]
+        if start <= local_time < end:  # "HH:MM" strings compare correctly
+            average = sum(s["predicted_ratio"] for s in same_time) / len(same_time)
+            options.append(
+                {
+                    "local_time": local_time,
+                    "average_ratio": round(average, 3),
+                    "level": ratio_to_level(average),
+                }
+            )
+    # best (freest) first; sorted() keeps time order for equal averages
+    ranked = sorted(options, key=lambda option: option["average_ratio"], reverse=True)
+    return {
+        "date": local_date.isoformat(),
+        "hotspots": hotspot_ids,
+        **status(),
+        "options": ranked,
+        "best": ranked[0],
+        "worst": ranked[-1],
+    }

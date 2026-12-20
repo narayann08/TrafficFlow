@@ -9,7 +9,7 @@ Why it exists:   Swagger (/docs) shows the exact shapes, and FastAPI checks that
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 Level = Literal["low", "normal", "high", "heavy"]
 
@@ -106,8 +106,96 @@ class DataStatus(BaseModel):
     active_hotspots: int
 
 
+class ModelStatus(BaseModel):
+    model_config = ConfigDict(protected_namespaces=())  # fields may start with model_
+
+    method: Literal["model", "baseline", "none"]
+    model_version: str | None  # None while the fallback baseline is used
+    model_name: str | None  # e.g. "Gradient Boosting"
+    trained_at: datetime | None
+    days_of_data: int
+
+
 class HealthResponse(BaseModel):
     status: Literal["ok", "degraded", "down"]
     time: datetime
     db: Literal["connected", "unreachable"]
     data: DataStatus | None = None  # left out when the database is down
+    model: ModelStatus | None = None  # left out when the database is down
+
+
+class ForecastSlot(BaseModel):
+    slot_time: datetime
+    local_time: str
+    predicted_ratio: float
+    level: Level
+    actual_ratio: float | None  # the reading, once that slot has been collected
+
+
+class ForecastResponse(ModelStatus):
+    hotspot_id: str
+    date: str  # IST date, YYYY-MM-DD
+    generated_at: datetime
+    slots: list[ForecastSlot]
+    hints: list[str]
+
+
+class BestTimeOption(BaseModel):
+    local_time: str
+    average_ratio: float
+    level: Level
+
+
+class BestTimeResponse(ModelStatus):
+    date: str
+    hotspots: list[str]
+    options: list[BestTimeOption]  # best (freest) first
+    best: BestTimeOption
+    worst: BestTimeOption
+
+
+class ModelScore(BaseModel):
+    name: str
+    label: str
+    mae_ratio: float
+    level_accuracy: float
+    macro_f1: float
+    vs_baseline_pct: float
+
+
+class FeatureImportance(BaseModel):
+    feature: str
+    importance: float
+
+
+class TrainingData(BaseModel):
+    model_config = ConfigDict(extra="ignore")
+
+    from_: str = Field(alias="from", serialization_alias="from")
+    to: str
+    days: int
+    train_days: int
+    test_days: int
+    rows: int
+    hotspots: int
+
+
+class Champion(BaseModel):
+    version: str
+    name: str
+    label: str
+    created_at: datetime
+    training_data: TrainingData
+    notes: str
+
+
+class ModelResponse(BaseModel):
+    status: Literal["ready", "collecting_data"]
+    method: Literal["model", "baseline", "none"]
+    days_collected: int
+    min_training_days: int
+    champion: Champion | None
+    comparison: list[ModelScore]
+    feature_importance: list[FeatureImportance]
+    confusion_matrix: list[list[int]]  # rows = real level, columns = predicted
+    level_thresholds: dict[str, float]

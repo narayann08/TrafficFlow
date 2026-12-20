@@ -71,8 +71,13 @@ def load_training_data(
     if weather.empty:
         weather = pd.DataFrame(columns=["slot_time", "rain_mm", "temperature_c"])
 
-    readings["slot_time"] = pd.to_datetime(readings["slot_time"], utc=True)
-    weather["slot_time"] = pd.to_datetime(weather["slot_time"], utc=True)
+    # the same time unit on both sides, or merge_asof refuses to join them
+    readings["slot_time"] = pd.to_datetime(readings["slot_time"], utc=True).dt.as_unit(
+        "us"
+    )
+    weather["slot_time"] = pd.to_datetime(weather["slot_time"], utc=True).dt.as_unit(
+        "us"
+    )
     weather[["rain_mm", "temperature_c"]] = weather[
         ["rain_mm", "temperature_c"]
     ].astype(float)

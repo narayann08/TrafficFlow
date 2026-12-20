@@ -12,7 +12,7 @@ from fastapi import APIRouter, Response
 
 from app import db
 from app.schemas import HealthResponse
-from app.services import traffic_data
+from app.services import predictor, traffic_data
 
 router = APIRouter()
 
@@ -36,4 +36,5 @@ def health(response: Response) -> dict:
         "time": now,
         "db": "connected",
         "data": data,
+        "model": predictor.status(),
     }

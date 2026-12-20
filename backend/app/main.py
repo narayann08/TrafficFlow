@@ -15,7 +15,8 @@ from pymongo.errors import PyMongoError
 from app.config import settings
 from app.db import create_indexes
 from app.errors import register_error_handlers
-from app.routers import admin, health, hotspots, traffic
+from app.routers import admin, forecast, health, hotspots, model, traffic
+from app.services import predictor
 
 logging.basicConfig(
     level=settings.log_level, format="%(asctime)s %(levelname)s %(name)s: %(message)s"
@@ -28,11 +29,15 @@ logger = logging.getLogger(__name__)
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Create the MongoDB indexes once at startup; start anyway if MongoDB is down."""
+    """Create the indexes and load the forecast model; start anyway if either fails."""
     try:
         create_indexes()
     except PyMongoError as error:
         logger.warning("Could not create indexes at startup: %s", type(error).__name__)
+    try:
+        predictor.reload()
+    except Exception as error:  # noqa: BLE001 - forecasts retry on the next request
+        logger.warning("Could not load the forecast model: %s", type(error).__name__)
     yield
 
 
@@ -49,4 +54,6 @@ app.add_middleware(
 app.include_router(health.router)
 app.include_router(hotspots.router)
 app.include_router(traffic.router)
+app.include_router(forecast.router)
+app.include_router(model.router)
 app.include_router(admin.router)
