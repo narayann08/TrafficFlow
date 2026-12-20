@@ -32,3 +32,7 @@ Thumbs.db
 
 # --- Private planning docs (kept locally only) ---
 docs/
+
+# local tools and generated files
+.claude/
+frontend/next-env.d.ts
