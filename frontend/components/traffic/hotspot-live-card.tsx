@@ -21,28 +21,27 @@ import { cn } from "@/lib/utils"
 
 const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
 
-/** A dot sitting on the scale; Now is solid with its label above, Usual hollow with its label below. */
-function Marker({ ratio, label, hollow }: { ratio: number; label: string; hollow?: boolean }) {
-  const position = Math.min(1, Math.max(0, ratio)) * 100
+const MARKER = {
+  now: "z-10 bg-foreground ring-2 ring-card",
+  usual: "z-0 border-2 border-foreground bg-card",
+}
+
+/** A dot on the scale: Now solid, Usual hollow. Their numbers are in the key under the scale, so they never crowd. */
+function Marker({ ratio, kind }: { ratio: number; kind: keyof typeof MARKER }) {
   return (
     <span
-      className={cn(
-        "absolute top-1/2 size-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full",
-        hollow ? "z-0 border-2 border-foreground bg-card" : "z-10 bg-foreground ring-2 ring-card",
-      )}
-      style={{ left: `${position}%` }}
+      className={cn("absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full", MARKER[kind])}
+      style={{ left: `${Math.min(1, Math.max(0, ratio)) * 100}%` }}
       aria-hidden
-    >
-      <span
-        className={cn(
-          "readout absolute text-[11px] whitespace-nowrap",
-          // near the ends the label leans inwards so it stays inside the card
-          position > 85 ? "right-0" : position < 15 ? "left-0" : "left-1/2 -translate-x-1/2",
-          hollow ? "top-full mt-1.5 text-muted-foreground" : "bottom-full mb-1.5 text-foreground",
-        )}
-      >
-        {label} {formatPercent(ratio)}
-      </span>
+    />
+  )
+}
+
+function KeyItem({ ratio, kind, label }: { ratio: number; kind: keyof typeof MARKER; label: string }) {
+  return (
+    <span className="inline-flex items-center gap-2">
+      <span className={cn("size-3 rounded-full", MARKER[kind])} aria-hidden />
+      {label} <span className="readout font-semibold text-foreground">{formatPercent(ratio)}</span>
     </span>
   )
 }
@@ -53,23 +52,32 @@ function NowVsUsual({ id, latest }: { id: string; latest: LatestReading }) {
   const comparison = cell ? compareWithUsual(latest.congestion_ratio, cell.average_ratio) : null
 
   return (
-    <div className="space-y-4">
-      <div className="relative h-[60px]" role="img" aria-label={cell ? `Now ${formatPercent(latest.congestion_ratio)}, usual ${formatPercent(cell.average_ratio)}` : `Now ${formatPercent(latest.congestion_ratio)}`}>
-        <div className="absolute inset-x-0 top-1/2 flex h-1.5 -translate-y-1/2 gap-[3px]">
+    <div className="space-y-3">
+      <div className="relative h-6" role="img" aria-label={cell ? `Now ${formatPercent(latest.congestion_ratio)}, usual ${formatPercent(cell.average_ratio)}` : `Now ${formatPercent(latest.congestion_ratio)}`}>
+        <div className="absolute inset-x-0 top-1/2 flex h-2.5 -translate-y-1/2 gap-[3px]">
           {JAMMED_TO_FREE.map((level) => (
             <span
               key={level}
               className="h-full rounded-full"
-              style={{ flexGrow: levelMaxRatio(level) - LEVELS[level].minRatio, flexBasis: 0, backgroundColor: LEVELS[level].fill, opacity: level === latest.level ? 1 : 0.3 }}
+              style={{
+                flexGrow: levelMaxRatio(level) - LEVELS[level].minRatio,
+                flexBasis: 0,
+                // the other levels stay their own colour, only softened, so the scale still reads
+                backgroundColor: level === latest.level ? LEVELS[level].fill : `color-mix(in srgb, ${LEVELS[level].fill} 55%, var(--muted))`,
+              }}
             />
           ))}
         </div>
-        <Marker ratio={latest.congestion_ratio} label="Now" />
-        {cell && <Marker ratio={cell.average_ratio} label="Usual" hollow />}
+        {cell && <Marker ratio={cell.average_ratio} kind="usual" />}
+        <Marker ratio={latest.congestion_ratio} kind="now" />
       </div>
-      <div className="readout flex justify-between text-[11px] text-muted-foreground" aria-hidden>
+      <div className="flex justify-between text-[12px] text-muted-foreground" aria-hidden>
         <span>Jammed</span>
         <span>Free flow</span>
+      </div>
+      <div className="flex flex-wrap gap-x-5 gap-y-1 pt-1 text-[13px] text-soft" aria-hidden>
+        <KeyItem ratio={latest.congestion_ratio} kind="now" label="Now" />
+        {cell && <KeyItem ratio={cell.average_ratio} kind="usual" label="Usual" />}
       </div>
       {!data ? (
         <Skeleton className="h-4 w-2/3" />
