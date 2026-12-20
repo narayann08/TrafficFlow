@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 // The dark theme's lamp colours: they always look lit, in either theme.
 const LAMPS = [
-  { cy: 8, color: "#fb7185" },
+  { cy: 8, color: "#ef4444" },
   { cy: 16, color: "#facc15" },
   { cy: 24, color: "#4ade80" },
 ]

@@ -39,12 +39,12 @@
   --level-low: #15803d;
   --level-normal: #946200;
   --level-high: #c2410c;
-  --level-heavy: #be123c;
+  --level-heavy: #b91c1c;
   /* The same levels as lamps: for bars, dots, lines and markers, never text. */
   --lamp-low: #22a355;
   --lamp-normal: #f2b705;
   --lamp-high: #f97316;
-  --lamp-heavy: #e11d48;
+  --lamp-heavy: #dc2626;
 
   --map-tiles: grayscale(1) contrast(0.9) brightness(1.05);
 }
@@ -74,11 +74,11 @@
   --level-low: #4ade80;
   --level-normal: #facc15;
   --level-high: #fb923c;
-  --level-heavy: #fb7185;
+  --level-heavy: #f87171;
   --lamp-low: #4ade80;
   --lamp-normal: #facc15;
   --lamp-high: #fb923c;
-  --lamp-heavy: #fb7185;
+  --lamp-heavy: #ef4444;
 
   --map-tiles: grayscale(1) invert(1) brightness(0.78) contrast(0.9);
 }
@@ -405,6 +405,11 @@
 .tf-dot[data-stale="true"],
 .tf-pin[data-stale="true"] {
   opacity: 0.45;
+}
+
+/* Live roads under the markers: quieter in dark mode, where the lamp colours glow. */
+.dark .tf-roads {
+  opacity: 0.6;
 }
 
 /* Junction page map: the outside of the 250 m circle is dimmed, the circle drawn in the accent. */
