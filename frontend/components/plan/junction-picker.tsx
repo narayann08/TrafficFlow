@@ -3,10 +3,11 @@
 /**
  * junction-picker.tsx: choose up to 3 junctions for a trip. The chosen ones show
  * as removable chips; a search field below opens a filtered list (arrow keys,
- * Enter to add, Escape to close), following the ARIA combobox pattern.
+ * Enter to add, Escape to close), following the ARIA combobox pattern. With the
+ * most chosen, the field gives way to a note saying how to change them.
  */
 
-import { Plus, Search, X } from "lucide-react"
+import { Search, X } from "lucide-react"
 import { useId, useRef, useState } from "react"
 import { matchesSearch } from "@/lib/search"
 import type { LiveHotspot } from "@/lib/types"
@@ -85,66 +86,65 @@ export function JunctionPicker({
         </ol>
       )}
 
-      <div className="relative">
-        {canAdd ? (
+      {canAdd ? (
+        <div className="relative">
           <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-        ) : (
-          <Plus className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
-        )}
-        <input
-          ref={inputRef}
-          type="text"
-          role="combobox"
-          aria-labelledby={labelId}
-          aria-expanded={isOpen && canAdd}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={isOpen && options[activeIndex] ? `${listId}-${options[activeIndex].id}` : undefined}
-          disabled={!canAdd}
-          value={query}
-          placeholder={canAdd ? (chosen.length ? "Add another junction" : "Search a junction or area") : `${max} junctions chosen`}
-          autoComplete="off"
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setActive(0)
-            setIsOpen(true)
-          }}
-          onFocus={() => setIsOpen(true)}
-          onBlur={() => setIsOpen(false)}
-          onKeyDown={onKeyDown}
-          className="field pl-9 disabled:cursor-not-allowed disabled:bg-muted"
-        />
-        {isOpen && canAdd && (
-          <ul
-            id={listId}
-            role="listbox"
-            className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[12px] border border-border bg-card p-1 shadow-[var(--shadow-float)]"
-          >
-            {options.length === 0 && <li className="px-3 py-3 text-[13px] text-muted-foreground">No junction matches that</li>}
-            {options.map((junction, index) => (
-              <li
-                key={junction.id}
-                id={`${listId}-${junction.id}`}
-                role="option"
-                aria-selected={index === activeIndex}
-                // mousedown, not click: it fires before the input's blur closes the list
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  add(junction.id)
-                }}
-                onMouseMove={() => setActive(index)}
-                className={cn(
-                  "flex h-10 cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 text-sm",
-                  index === activeIndex && "bg-muted",
-                )}
-              >
-                <span className="min-w-0 truncate">{junction.name}</span>
-                <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-foreground">{junction.area}</span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+          <input
+            ref={inputRef}
+            type="text"
+            role="combobox"
+            aria-labelledby={labelId}
+            aria-expanded={isOpen}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={isOpen && options[activeIndex] ? `${listId}-${options[activeIndex].id}` : undefined}
+            value={query}
+            placeholder={chosen.length ? "Add another junction" : "Search a junction or area"}
+            autoComplete="off"
+            onChange={(event) => {
+              setQuery(event.target.value)
+              setActive(0)
+              setIsOpen(true)
+            }}
+            onFocus={() => setIsOpen(true)}
+            onBlur={() => setIsOpen(false)}
+            onKeyDown={onKeyDown}
+            className="field pl-9"
+          />
+          {isOpen && (
+            <ul
+              id={listId}
+              role="listbox"
+              className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[12px] border border-border bg-card p-1 shadow-[var(--shadow-float)]"
+            >
+              {options.length === 0 && <li className="px-3 py-3 text-[13px] text-muted-foreground">No junction matches that</li>}
+              {options.map((junction, index) => (
+                <li
+                  key={junction.id}
+                  id={`${listId}-${junction.id}`}
+                  role="option"
+                  aria-selected={index === activeIndex}
+                  // mousedown, not click: it fires before the input's blur closes the list
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                    add(junction.id)
+                  }}
+                  onMouseMove={() => setActive(index)}
+                  className={cn(
+                    "flex h-10 cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 text-sm",
+                    index === activeIndex && "bg-muted",
+                  )}
+                >
+                  <span className="min-w-0 truncate">{junction.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-foreground">{junction.area}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : (
+        <p className="text-[13px] text-muted-foreground">That&apos;s the most, remove one to change the route.</p>
+      )}
     </div>
   )
 }
