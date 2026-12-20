@@ -32,7 +32,7 @@ export const LEVELS: Record<Level, LevelInfo> = {
     color: "var(--level-normal)", fill: "var(--lamp-normal)", pulse: false, minRatio: 0.6,
   },
   high: {
-    label: "Slow", description: "Noticeably slower than usual roads", cityPhrase: "running slow",
+    label: "Slow", description: "Well below empty-road speed", cityPhrase: "running slow",
     color: "var(--level-high)", fill: "var(--lamp-high)", pulse: true, minRatio: 0.4,
   },
   heavy: {
