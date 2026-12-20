@@ -5,6 +5,8 @@ Who calls this:  you, by hand (run from backend/):
                    python -m scripts.train_models             train, print, save champion
                    python -m scripts.train_models --dry-run   train and print only
                    python -m scripts.train_models --weekly    retrain if due (see below)
+                   python -m scripts.train_models --dry-run --last-day 2026-12-22
+                                                  stop at that IST day (any mode)
                  and .github/workflows/train.yml every night with --weekly.
 Why it exists:   one command for the whole ML pipeline (docs/specs/phase-5, phase-7).
 
@@ -135,17 +137,29 @@ def train_and_save(
     return card["version"]
 
 
-def load_complete_days() -> pd.DataFrame:
-    """All readings up to the end of yesterday (IST)."""
-    return load_training_data(last_day=today_local() - timedelta(days=1))
+def load_complete_days(last_day: date | None = None) -> pd.DataFrame:
+    """All readings up to the end of last_day (default: yesterday, IST)."""
+    return load_training_data(last_day=check_last_day(last_day))
 
 
-def weekly_retrain(quick: bool = False) -> str:
+def check_last_day(last_day: date | None) -> date:
+    """The newest day to train on: last_day, or yesterday. Today is never complete."""
+    yesterday = today_local() - timedelta(days=1)
+    if last_day is None:
+        return yesterday
+    if last_day > yesterday:
+        raise ValueError(
+            f"--last-day {last_day} is not over yet (IST); use {yesterday} or earlier."
+        )
+    return last_day
+
+
+def weekly_retrain(quick: bool = False, last_day: date | None = None) -> str:
     """Retrain if due. Returns "waiting", "first", "not due", "promoted" or "kept"."""
     current_model, current_card = model_store.load_champion()
 
     if current_card is None:
-        data = load_complete_days()
+        data = load_complete_days(last_day)
         full_days = days_with_data(data)
         if full_days < settings.min_training_days:
             print(
@@ -167,7 +181,7 @@ def weekly_retrain(quick: bool = False) -> str:
         print(f"Newest model {newest['version']} is {age.days} days old: not due.")
         return "not due"
 
-    data = load_complete_days()
+    data = load_complete_days(last_day)
     # Test on the days since the champion was trained: no model has seen them.
     test_from = date.fromisoformat(current_card["training_data"]["to"]) + timedelta(
         days=1
@@ -209,16 +223,27 @@ def main() -> int:
         "--force", action="store_true", help="train even with fewer than 14 days"
     )
     parser.add_argument("--quick", action="store_true", help="tiny grids (tests)")
+    parser.add_argument(
+        "--last-day",
+        type=date.fromisoformat,
+        help="newest IST day to train on, YYYY-MM-DD (default: yesterday)",
+    )
     args = parser.parse_args()
     logging.basicConfig(
         level=settings.log_level, format="%(levelname)s %(name)s: %(message)s"
     )
 
+    try:
+        check_last_day(args.last_day)
+    except ValueError as error:
+        print(error)
+        return 1
+
     if args.weekly:
-        print(f"Result: {weekly_retrain(quick=args.quick)}")
+        print(f"Result: {weekly_retrain(quick=args.quick, last_day=args.last_day)}")
         return 0
 
-    data = load_complete_days()
+    data = load_complete_days(args.last_day)
     full_days = days_with_data(data)
     if full_days < settings.min_training_days and not args.force:
         print(
@@ -226,7 +251,11 @@ def main() -> int:
             "Wait, or use --force to try anyway (results will be noisy)."
         )
         return 1
-    run = train_and_compare(data, quick=args.quick)
+    try:
+        run = train_and_compare(data, quick=args.quick)
+    except ValueError as error:  # too few days for even one test window
+        print(error)
+        return 1
     describe_data(data, run)
     picked = pick_and_refit(run, data)
     train_and_save(data, run, picked, save=not args.dry_run, notes="Trained by hand")

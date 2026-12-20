@@ -62,7 +62,7 @@ def use(
     newest: dict | None = None,
 ) -> None:
     """The data, the champion (None = nothing trained) and the newest model's card."""
-    monkeypatch.setattr(train_models, "load_complete_days", lambda: data)
+    monkeypatch.setattr(train_models, "load_complete_days", lambda last_day=None: data)
     monkeypatch.setattr(
         train_models.model_store, "list_models", lambda: [newest or champion]
     )
@@ -161,3 +161,33 @@ def test_a_model_that_lost_last_week_still_waits_a_week(
     )
     assert train_models.weekly_retrain() == "not due"
     assert fake_training == {}
+
+
+def test_last_day_stops_training_at_that_day(monkeypatch: pytest.MonkeyPatch) -> None:
+    asked: dict = {}
+
+    def load(first_day=None, last_day=None):
+        asked["last_day"] = last_day
+        return make_rows(FIRST_DAY, 3)
+
+    monkeypatch.setattr(train_models, "load_training_data", load)
+    monkeypatch.setattr(train_models, "today_local", lambda: date(2026, 12, 23))
+    train_models.load_complete_days(date(2026, 12, 22))
+    assert asked["last_day"] == date(2026, 12, 22)
+    train_models.load_complete_days()
+    assert asked["last_day"] == date(2026, 12, 22)  # default: yesterday (IST)
+    train_models.load_complete_days(date(2026, 12, 20))
+    assert asked["last_day"] == date(2026, 12, 20)
+    with pytest.raises(ValueError, match="not over yet"):
+        train_models.check_last_day(date(2026, 12, 23))  # today is never complete
+
+
+def test_main_refuses_a_last_day_that_is_not_over(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    monkeypatch.setattr(train_models, "today_local", lambda: date(2026, 12, 23))
+    monkeypatch.setattr(
+        "sys.argv", ["train_models", "--dry-run", "--last-day", "2026-12-23"]
+    )
+    assert train_models.main() == 1
+    assert "not over yet" in capsys.readouterr().out
