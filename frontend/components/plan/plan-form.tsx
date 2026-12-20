@@ -5,7 +5,7 @@
  * which junctions the trip passes (up to 3), which day (today + 6), and when the
  * visitor could leave. The window has presets for the usual trips (morning,
  * midday, evening, whole day) and two selects for anything else, all in
- * 30-minute steps, Indian time.
+ * 30-minute steps, Indian time. Today, presets that are over are greyed out as "passed".
  */
 
 import { ChevronDown } from "lucide-react"
@@ -69,6 +69,7 @@ export function PlanForm({
   onDayChange,
   startsLater,
   hasPassed,
+  earliestToday,
 }: {
   junctions: Pick<LiveHotspot, "id" | "name" | "area" | "lat" | "lon">[]
   choice: PlanChoice
@@ -80,6 +81,8 @@ export function PlanForm({
   startsLater: string | null
   /** True when all of today's window has passed. */
   hasPassed: boolean
+  /** Today only: the first half hour you could still leave in ("18:30"); null on other days. */
+  earliestToday: string | null
 }) {
   const known = new Set(junctions.map((junction) => junction.id))
   const chosen = choice.ids.filter((id) => known.has(id))
@@ -116,19 +119,28 @@ export function PlanForm({
         <div className="grid grid-cols-2 gap-2" role="group" aria-label="Common windows">
           {PRESETS.map((preset) => {
             const isOn = preset.from === choice.from && preset.to === choice.to
+            const isOver = earliestToday !== null && preset.to <= earliestToday
             return (
               <button
                 key={preset.name}
                 type="button"
                 aria-pressed={isOn}
+                disabled={isOver}
                 onClick={() => onChange({ ...choice, from: preset.from, to: preset.to })}
                 className={cn(
-                  "flex flex-col items-start rounded-[8px] border px-3 py-2 text-left transition-colors duration-150 active:scale-[0.98]",
-                  isOn ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]" : "border-border-strong bg-card hover:bg-muted",
+                  "flex flex-col items-start rounded-[8px] border px-3 py-2 text-left transition-colors duration-150",
+                  isOver
+                    ? "cursor-not-allowed border-dashed border-border bg-transparent text-muted-foreground"
+                    : isOn
+                      ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))] active:scale-[0.98]"
+                      : "border-border-strong bg-card hover:bg-muted active:scale-[0.98]",
                 )}
               >
                 <span className="text-sm font-semibold">{preset.name}</span>
-                <span className="readout text-[12px] text-muted-foreground">{clockRange(preset.from, preset.to)}</span>
+                <span className="readout text-[12px] text-muted-foreground">
+                  {clockRange(preset.from, preset.to)}
+                  {isOver && ", passed"}
+                </span>
               </button>
             )
           })}

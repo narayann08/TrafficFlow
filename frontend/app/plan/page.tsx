@@ -239,6 +239,7 @@ export default function PlanPage() {
             }}
             startsLater={from !== choice.from && !hasPassed ? from : null}
             hasPassed={hasPassed}
+            earliestToday={earliestToday}
           />
           <div className="lg:sticky lg:top-20">
             {ids.length === 0 ? (
