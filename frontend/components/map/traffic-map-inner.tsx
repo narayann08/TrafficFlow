@@ -1,16 +1,18 @@
 "use client"
 
 /**
- * traffic-map-inner.tsx: a soft grey map of Ahmedabad with one level-coloured marker
- * per junction (slow and jammed ones a little larger), over roads coloured by live traffic when
- * NEXT_PUBLIC_TOMTOM_MAP_KEY is set. Loaded only via traffic-map.tsx (ssr: false).
+ * traffic-map-inner.tsx: a soft grey map of Ahmedabad with one marker per junction,
+ * over roads coloured by live traffic when NEXT_PUBLIC_TOMTOM_MAP_KEY is set.
+ * Slow and jammed junctions are labels with their % so they stand out; the rest are
+ * small quiet dots until you zoom in, then every junction gets a label.
+ * Loaded only via traffic-map.tsx (ssr: false).
  */
 
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
 import Link from "next/link"
 import { useState } from "react"
-import { MapContainer, Marker, Popup, TileLayer, Tooltip } from "react-leaflet"
+import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMapEvents } from "react-leaflet"
 import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
@@ -20,7 +22,7 @@ import type { LiveHotspot } from "@/lib/types"
 
 const AHMEDABAD_CENTRE: [number, number] = [23.0225, 72.5714]
 const CITY_ZOOM = 12
-const MARKER_SIZE_PX = 16
+const LABEL_ALL_ZOOM = 13 // from this zoom on, every junction shows its %
 const ROADS_KEY = process.env.NEXT_PUBLIC_TOMTOM_MAP_KEY // map tiles only, never the collector's key
 
 export interface TrafficMapProps {
@@ -29,19 +31,27 @@ export interface TrafficMapProps {
   onFocusChange: (id: string | null) => void
 }
 
-/** A CSS-only marker (no image files, which break in bundlers). */
-function markerIcon(hotspot: LiveHotspot, isFocused: boolean): L.DivIcon {
-  const { fill, pulse } = LEVELS[hotspot.level]
-  const isAlert = pulse && !hotspot.is_stale
+/** A CSS-only marker (no image files, which break in bundlers), centred on the junction. */
+function markerIcon(hotspot: LiveHotspot, isFocused: boolean, isLabelled: boolean): L.DivIcon {
+  const { fill } = LEVELS[hotspot.level]
+  const state = `style="--c:${fill}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"`
   return L.divIcon({
     className: "",
-    iconSize: [MARKER_SIZE_PX, MARKER_SIZE_PX],
-    html: `<span class="tf-marker" style="--c:${fill}" data-alert="${isAlert}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"></span>`,
+    iconSize: [0, 0],
+    html: isLabelled
+      ? `<span class="tf-pin" ${state}><i></i>${formatPercent(hotspot.congestion_ratio)}</span>`
+      : `<span class="tf-dot" ${state}></span>`,
   })
+}
+
+function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
+  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) })
+  return null
 }
 
 export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: TrafficMapProps) {
   const [hasRoads, setHasRoads] = useState(false)
+  const [zoom, setZoom] = useState(CITY_ZOOM)
   return (
     <>
       <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom={false} className="h-full w-full">
@@ -53,15 +63,20 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
         {ROADS_KEY && <TrafficRoads apiKey={ROADS_KEY} onStatusChange={setHasRoads} />}
         <FitToHotspots hotspots={hotspots} />
         <WheelZoomAfterClick />
-        {hotspots.map((hotspot) => (
+        <ZoomWatcher onZoom={setZoom} />
+        {hotspots.map((hotspot) => {
+          const isFocused = focusedId === hotspot.id
+          const isLabelled = isFocused || zoom >= LABEL_ALL_ZOOM || (LEVELS[hotspot.level].pulse && !hotspot.is_stale)
+          return (
           <Marker
             key={hotspot.id}
             position={[hotspot.lat, hotspot.lon]}
-            icon={markerIcon(hotspot, focusedId === hotspot.id)}
-            zIndexOffset={focusedId === hotspot.id ? 1000 : 0}
+            icon={markerIcon(hotspot, isFocused, isLabelled)}
+            // focused on top, then labels, slowest first
+            zIndexOffset={(isFocused ? 2000 : isLabelled ? 1000 : 0) + Math.round((1 - hotspot.congestion_ratio) * 100)}
             eventHandlers={{ mouseover: () => onFocusChange(hotspot.id), mouseout: () => onFocusChange(null) }}
           >
-            <Tooltip direction="top" offset={[0, -10]} className="tf-tooltip">
+            <Tooltip direction="top" offset={[0, isLabelled ? -14 : -8]} className="tf-tooltip">
               {hotspot.name}
             </Tooltip>
             <Popup>
@@ -79,12 +94,13 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
               </Link>
             </Popup>
           </Marker>
-        ))}
+          )
+        })}
       </MapContainer>
       {hasRoads && (
         <p className="pointer-events-none absolute bottom-8 left-3 z-[1000] max-w-[calc(100%-1.5rem)] rounded-[8px] border border-border bg-card/95 px-3 py-2 text-[12px] leading-5 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm">
           <span className="font-medium text-foreground">Roads:</span> live, faint when free flowing.{" "}
-          <span className="font-medium text-foreground">Dots:</span> our readings, every 30 min.
+          <span className="font-medium text-foreground">Markers:</span> our readings, every 30 min. Slow ones show their %.
         </p>
       )}
     </>

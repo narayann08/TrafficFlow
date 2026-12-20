@@ -359,24 +359,56 @@
 }
 
 /* Junction marker: a lamp in its level colour with a ring. Slow ones are bigger, never blinking. */
-.tf-marker {
-  position: relative;
-  display: block;
-  width: 100%;
-  height: 100%;
+/* Map markers: a quiet dot, or a label with the junction's % (slow ones, or all when zoomed in).
+   Both are centred on the junction; --c is the level's lamp colour. */
+.tf-dot,
+.tf-pin {
+  position: absolute;
+  left: 0;
+  top: 0;
+  translate: -50% -50%;
+  transition: scale 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
+}
+.tf-dot {
+  width: 10px;
+  height: 10px;
   border-radius: 9999px;
   background: var(--c);
   border: 2px solid var(--card);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.18), 0 2px 4px rgb(0 0 0 / 0.2);
-  transition: transform 180ms var(--ease-out);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.16);
 }
-.tf-marker[data-alert="true"] {
-  transform: scale(1.2);
+.tf-dot[data-focused="true"] {
+  scale: 1.5;
 }
-.tf-marker[data-focused="true"] {
-  transform: scale(1.55);
+.tf-pin {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 20px;
+  padding: 0 6px 0 5px;
+  border-radius: 10px;
+  background: var(--card);
+  color: var(--foreground);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 3px rgb(0 0 0 / 0.16);
+  cursor: pointer;
 }
-.tf-marker[data-stale="true"] {
+.tf-pin i {
+  width: 8px;
+  height: 8px;
+  border-radius: 9999px;
+  background: var(--c);
+}
+.tf-pin[data-focused="true"] {
+  box-shadow: 0 0 0 2px var(--foreground), 0 2px 6px rgb(0 0 0 / 0.2);
+}
+.tf-dot[data-stale="true"],
+.tf-pin[data-stale="true"] {
   opacity: 0.45;
 }
 

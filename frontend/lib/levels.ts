@@ -18,7 +18,7 @@ export interface LevelInfo {
   cityPhrase: string // finishes "Ahmedabad is ..."
   color: string // for text: a CSS colour such as "var(--level-low)", usable in style props and SVG
   fill: string // for bars, dots, lines and markers: the brighter lamp colour
-  pulse: boolean // slow and jammed junctions are drawn a little larger on the map
+  pulse: boolean // slow and jammed junctions get a label with their % on the map
   minRatio: number // the level applies from this ratio up to the next level's minRatio
 }
 
