@@ -87,7 +87,7 @@ def build_city_summary(live_hotspots: list[dict]) -> dict:
 
 def get_live_overview() -> dict:
     """Latest status of every active hotspot (worst first), city summary and weather."""
-    hotspots = load_hotspots(active_only=True)
+    hotspots = load_hotspots()
     latest_by_id = get_latest_readings([hotspot["id"] for hotspot in hotspots])
     live_hotspots = []
     for hotspot in hotspots:
@@ -196,5 +196,5 @@ def get_data_status() -> dict:
         "is_fresh": minutes is not None and minutes <= freshness_limit_min(),
         "days_collected": count_days_collected(),
         "min_training_days": settings.min_training_days,
-        "active_hotspots": len(load_hotspots(active_only=True)),
+        "active_hotspots": len(load_hotspots()),
     }

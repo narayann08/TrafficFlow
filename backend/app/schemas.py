@@ -18,7 +18,6 @@ class Hotspot(BaseModel):
     id: str
     name: str
     area: str
-    road: str
     lat: float
     lon: float
 

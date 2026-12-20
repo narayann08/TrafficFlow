@@ -16,8 +16,8 @@ router = APIRouter(prefix="/api/hotspots")
 
 @router.get("", response_model=HotspotList)
 def list_hotspots() -> dict:
-    """All active junctions (the response model leaves out internal fields)."""
-    return {"hotspots": load_hotspots(active_only=True)}
+    """All 40 junctions (the response model leaves out internal fields)."""
+    return {"hotspots": load_hotspots()}
 
 
 @router.get("/{hotspot_id}", response_model=HotspotDetail)

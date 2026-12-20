@@ -10,7 +10,7 @@ web
 Primary: daily commuters in Ahmedabad (office on SG Highway, college in Navrangpura and similar), usually on a phone, glancing to answer "is my junction jammed right now, and how bad is it?". Secondary: weekend or occasional travellers checking one junction's usual pattern, and project evaluators who want to see that the data and ML are real (served mainly by /about and /model).
 
 ## Product Purpose
-TrafficFlow shows live congestion at about 10 key Ahmedabad junctions from real TomTom readings saved every 30 minutes, each junction's history and typical week, and (from Phase 6) forecasts and a best-time-to-travel planner. Success: a commuter understands the state of their junctions within seconds, and every number on screen is real and honestly labelled.
+TrafficFlow shows live congestion at 40 key Ahmedabad junctions from real TomTom traffic-tile readings saved every 30 minutes, each junction's history and typical week, and (from Phase 6) forecasts and a best-time-to-travel planner. Success: a commuter understands the state of their junctions within seconds, and every number on screen is real and honestly labelled.
 
 ## Positioning
 Honest, explainable junction-level traffic: its own collected readings, visible freshness ("updated 7 min ago", "data delayed"), and no invented numbers. Navigation apps answer "now"; TrafficFlow shows the pattern and, later, a tracked forecast.
@@ -30,7 +30,7 @@ Readings arrive every 30 minutes (GitHub Actions collector); the site refreshes 
 - Nothing from v1 may appear (look, logo, Bebas Neue, team names or credits), even where older specs say so.
 
 ## Evidence on Hand
-Live API data from MongoDB Atlas (10 junctions, collection started Dec 2026). No testimonials, usage numbers or accuracy figures exist yet; do not invent them.
+Live API data from MongoDB Atlas (40 junctions measured with traffic tiles since 13 Dec 2026). No testimonials, usage numbers or accuracy figures exist yet; do not invent them.
 
 ## Product Principles
 1. Every number is real and its age is visible.

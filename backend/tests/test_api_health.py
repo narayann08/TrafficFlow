@@ -25,7 +25,7 @@ def test_health_ok_when_data_is_fresh(
     assert body["db"] == "connected"
     assert body["data"]["is_fresh"] is True
     assert body["data"]["days_collected"] >= 1
-    assert body["data"]["active_hotspots"] == 10
+    assert body["data"]["active_hotspots"] == 40
 
 
 def test_health_degraded_when_stale(

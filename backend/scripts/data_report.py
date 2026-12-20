@@ -15,7 +15,7 @@ from pymongo.database import Database
 
 from app.config import settings
 from app.db import get_db
-from app.hotspots import load_hotspots
+from app.hotspots import load_point_hotspots
 from app.services.collector import round_down_to_slot
 
 LEVELS = ["low", "normal", "high", "heavy"]
@@ -112,7 +112,7 @@ def main() -> None:
         f"expected {MINUTES_PER_DAY // interval_min}/day per hotspot)"
     )
     readings = load_period(database, "readings", start, end)
-    hotspot_ids = [hotspot["id"] for hotspot in load_hotspots(active_only=True)]
+    hotspot_ids = [hotspot["id"] for hotspot in load_point_hotspots(active_only=True)]
     print_hotspots(hotspot_table(readings, hotspot_ids, expected), expected)
     weather_filled = len(load_period(database, "weather", start, end))
     print(

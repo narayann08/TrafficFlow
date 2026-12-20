@@ -18,7 +18,7 @@ from fastapi.testclient import TestClient
 from pymongo.errors import DuplicateKeyError, ServerSelectionTimeoutError
 
 from app import db
-from app.hotspots import load_hotspots
+from app.hotspots import load_point_hotspots as load_hotspots
 from app.main import app
 from app.routers import admin
 from app.services import collector, flow_tiles, tomtom, weather

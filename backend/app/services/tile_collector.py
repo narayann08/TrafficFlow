@@ -9,27 +9,25 @@ Why it exists:   tiles see the jam at the junction itself, which the per-point
                  without collecting again.
 """
 
-import json
 import logging
 from datetime import UTC, datetime
-from pathlib import Path
 
 from app.db import get_db
+from app.hotspots import load_hotspots
 from app.levels import ratio_to_level
 from app.services import flow_tiles
 from app.services.tomtom import TomTomError
 
 logger = logging.getLogger(__name__)
 
-JUNCTIONS_FILE = Path(__file__).resolve().parents[2] / "data" / "tile_junctions.json"
 MAX_FAILED_TILES = (
     3  # then TomTom is probably down: stop instead of waiting for each tile
 )
 
 
 def load_junctions() -> list[dict]:
-    """Every junction we measure: the 10 on the website, plus 30 not shown yet."""
-    return json.loads(JUNCTIONS_FILE.read_text(encoding="utf-8"))
+    """Every junction we measure: all 40 shown on the website."""
+    return load_hotspots()
 
 
 def fetch_tiles(junctions: list[dict]) -> tuple[dict, list[str]]:

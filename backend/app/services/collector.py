@@ -14,7 +14,7 @@ from pymongo.database import Database
 
 from app.config import settings
 from app.db import get_db
-from app.hotspots import load_hotspots
+from app.hotspots import load_point_hotspots
 from app.levels import congestion_ratio, ratio_to_level
 from app.services import flow_tiles, tomtom, weather
 
@@ -61,7 +61,7 @@ def is_closed_here(hotspot: dict, flow: dict) -> bool:
 
 def save_hotspots(database: Database, slot_time: datetime) -> tuple[int, list[dict]]:
     """Fetch and upsert one reading per active hotspot. Returns (hotspot count, errors)."""
-    hotspots = load_hotspots(active_only=True)
+    hotspots = load_point_hotspots(active_only=True)
     errors = []
     for hotspot in hotspots:
         try:

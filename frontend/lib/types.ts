@@ -12,7 +12,6 @@ export interface Hotspot {
   id: string
   name: string
   area: string
-  road: string
   lat: number
   lon: number
 }

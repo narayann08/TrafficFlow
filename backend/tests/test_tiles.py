@@ -15,7 +15,7 @@ import pytest
 import requests
 
 from app import db
-from app.hotspots import load_hotspots
+from app.hotspots import load_point_hotspots as load_hotspots
 from app.services import flow_tiles, tile_collector, tomtom, weather
 from scripts import collect_once, compare_methods, rescore_tiles
 

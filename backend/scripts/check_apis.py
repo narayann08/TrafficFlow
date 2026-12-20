@@ -13,7 +13,7 @@ import sys
 from datetime import date, timedelta
 from pathlib import Path
 
-from app.hotspots import get_hotspot, load_hotspots
+from app.hotspots import load_point_hotspots
 from app.services import days
 from app.services.tomtom import TomTomError, fetch_flow
 from app.services.weather import WeatherError, fetch_current_weather
@@ -127,12 +127,11 @@ def main() -> None:
     args = parser.parse_args()
 
     if args.hotspot:
-        hotspot = get_hotspot(args.hotspot)
-        if hotspot is None:
+        hotspots = [h for h in load_point_hotspots() if h["id"] == args.hotspot]
+        if not hotspots:
             sys.exit(f"Unknown hotspot id: {args.hotspot}")
-        hotspots = [hotspot]
     else:
-        hotspots = load_hotspots()
+        hotspots = load_point_hotspots()
 
     flows, requests_used = check_hotspots(hotspots)
     print_weather()

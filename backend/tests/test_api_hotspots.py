@@ -18,8 +18,8 @@ from tests.conftest import HOTSPOT_ID
 
 def test_list_has_only_public_fields(client: TestClient) -> None:
     hotspots = client.get("/api/hotspots").json()["hotspots"]
-    assert len(hotspots) == 10
-    assert set(hotspots[0]) == {"id", "name", "area", "road", "lat", "lon"}
+    assert len(hotspots) == 40
+    assert set(hotspots[0]) == {"id", "name", "area", "lat", "lon"}
 
 
 def test_detail_has_latest_reading(
