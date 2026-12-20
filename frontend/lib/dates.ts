@@ -23,6 +23,20 @@ export function todayIst(now: Date = new Date()): string {
   return IST_DATE.format(now)
 }
 
+const IST_TIME = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Kolkata", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+
+/** The time in India right now, e.g. "18:24". */
+export function timeIst(now: Date = new Date()): string {
+  return IST_TIME.format(now)
+}
+
+/** The first half-hour slot at or after a time: "18:24" -> "18:30", "18:00" -> "18:00", "23:45" -> "24:00". */
+export function nextSlotTime(time: string): string {
+  const [hours, minutes] = time.split(":").map(Number)
+  const total = Math.ceil((hours * 60 + minutes) / 30) * 30
+  return `${String(Math.floor(total / 60)).padStart(2, "0")}:${total % 60 ? "30" : "00"}`
+}
+
 /** "2027-01-20" + 2 -> "2027-01-22". */
 export function addDays(isoDate: string, days: number): string {
   const date = new Date(`${isoDate}T00:00:00Z`)
