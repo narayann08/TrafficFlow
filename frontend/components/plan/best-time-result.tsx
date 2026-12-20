@@ -102,6 +102,7 @@ function ShareLink({ plan }: { plan: SharedPlan }) {
  * Bridge about 12 min later." The minutes are an estimate from the distance.
  */
 function arrivalNote(names: string[], minutes: number[]): string {
+  if (minutes.length !== names.length) return ""
   const later = names.slice(1).map((name, index) => `${name} about ${minutes[index + 1]} min later`)
   return `Averaged over your route, each junction when you would reach it: ${names[0]} first, ${later.join(", ")} (estimated from the distance at city speeds).`
 }

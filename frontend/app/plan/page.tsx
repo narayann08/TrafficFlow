@@ -49,7 +49,7 @@ function WindowPassed({ now, to, onTomorrow }: { now: string; to: string; onTomo
 }
 
 const HOW_IT_WORKS = [
-  { title: "Add the junctions you pass", text: "Up to three, in the order you pass them. Each one is measured on the main roads within 250 m of it." },
+  { title: "Add the junctions you pass", text: "Up to three, in the order you pass them, or pick the areas you go from and to and they are filled in. Each is measured on the main roads within 250 m of it." },
   { title: "Choose a day and when you could leave", text: "Any day from today to six days ahead, and the earliest and latest you could set off." },
   {
     title: "Every half hour is compared",
@@ -148,7 +148,9 @@ function Result({
 }) {
   const { data, error, isLoading, mutate } = useBestTime(ids, date, from, to)
   if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
-  if (isLoading) return <LoadingCard lines={8} />
+  // While a changed route loads, the previous result is still held: never pair it with the new route.
+  const stale = data !== undefined && (data.hotspots.length !== ids.length || data.hotspots.some((id, index) => id !== ids[index]))
+  if (isLoading || (stale && !error)) return <LoadingCard lines={8} />
   if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
   return <BestTimeResult
       data={data}
