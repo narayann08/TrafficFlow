@@ -68,8 +68,8 @@ export function JunctionPicker({
           {chosen.map((id, index) => (
             <li key={id} className="flex h-10 items-center gap-3 rounded-[8px] bg-muted pr-1 pl-3 text-sm">
               <span className="readout text-[12px] text-muted-foreground">{index + 1}</span>
-              <span className="min-w-0 flex-1 truncate font-medium">{byId.get(id)?.name}</span>
-              <span className="hidden truncate text-[12px] text-muted-foreground sm:block">{byId.get(id)?.area}</span>
+              <span className="min-w-0 truncate font-medium">{byId.get(id)?.name}</span>
+              <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground sm:block">{byId.get(id)?.area}</span>
               <button
                 type="button"
                 onClick={() => onChange(chosen.filter((other) => other !== id))}
@@ -136,8 +136,8 @@ export function JunctionPicker({
                   index === activeIndex && "bg-muted",
                 )}
               >
-                <span className="truncate">{junction.name}</span>
-                <span className="shrink-0 truncate text-[12px] text-muted-foreground">{junction.area}</span>
+                <span className="min-w-0 truncate">{junction.name}</span>
+                <span className="min-w-0 flex-1 truncate text-right text-[12px] text-muted-foreground">{junction.area}</span>
               </li>
             ))}
           </ul>

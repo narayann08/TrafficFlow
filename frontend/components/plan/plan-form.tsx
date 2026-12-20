@@ -52,6 +52,8 @@ export function PlanForm({
   today,
   dayOffset,
   onDayChange,
+  startsLater,
+  hasPassed,
 }: {
   junctions: Pick<LiveHotspot, "id" | "name" | "area">[]
   choice: PlanChoice
@@ -59,6 +61,10 @@ export function PlanForm({
   today: string
   dayOffset: number
   onDayChange: (offset: number) => void
+  /** Set when today's window is cut short because its first half hours have passed. */
+  startsLater: string | null
+  /** True when all of today's window has passed. */
+  hasPassed: boolean
 }) {
   const known = new Set(junctions.map((junction) => junction.id))
   const chosen = choice.ids.filter((id) => known.has(id))
@@ -98,6 +104,12 @@ export function PlanForm({
             onChange={(to) => onChange({ ...choice, to })}
           />
         </div>
+        {hasPassed && <p className="text-[13px] text-warning">This window has passed for today. Choose later times or another day.</p>}
+        {startsLater && (
+          <p className="text-[13px] text-muted-foreground">
+            Earlier times today have passed, so this starts at <span className="readout text-foreground">{startsLater}</span>
+          </p>
+        )}
       </Step>
     </section>
   )
