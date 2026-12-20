@@ -69,6 +69,29 @@ class LiveResponse(BaseModel):
     hotspots: list[LiveHotspot]  # worst first
 
 
+class CitySlot(BaseModel):
+    slot_time: datetime
+    local_time: str  # "HH:MM" in IST
+    average_ratio: float  # over the junctions read in this slot
+    level: Level
+    junctions: int
+
+
+class UsualCitySlot(BaseModel):
+    local_time: str  # "HH:MM" in IST, start of the half hour
+    average_ratio: float
+    level: Level
+    days: int  # earlier same weekdays with this half hour
+
+
+class CityDayResponse(BaseModel):
+    date: str  # today in IST, YYYY-MM-DD
+    day_of_week: int  # 0 = Monday ... 6 = Sunday
+    usual_days: int  # earlier same weekdays the usual is built from (0 = no usual yet)
+    today: list[CitySlot]  # oldest first
+    usual: list[UsualCitySlot]  # by time of day
+
+
 class HistoryPoint(BaseModel):
     slot_time: datetime
     local_time: str

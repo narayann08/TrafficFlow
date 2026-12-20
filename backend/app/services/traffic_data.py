@@ -207,3 +207,98 @@ def get_data_status() -> dict:
         "min_training_days": settings.min_training_days,
         "active_hotspots": len(load_hotspots()),
     }
+
+
+CITY_DAY_WEEKS = 4  # the usual comes from up to this many earlier same weekdays
+
+
+def city_slot_averages(since: datetime) -> pd.DataFrame:
+    """City average per half-hour slot since `since`: one row per slot_time (avg, junctions).
+
+    Averaged inside MongoDB, so ~1,300 rows come back for 4 weeks instead of ~50,000 readings.
+    Slots where fewer than half the junctions were read are left out: their average
+    would lean on whichever junctions happened to answer.
+    """
+    rows = list(
+        get_db()[READINGS].aggregate(
+            [
+                {"$match": {"slot_time": {"$gte": since}}},
+                {
+                    "$group": {
+                        "_id": "$slot_time",
+                        "average_ratio": {"$avg": "$congestion_ratio"},
+                        "junctions": {"$sum": 1},
+                    }
+                },
+            ]
+        )
+    )
+    if not rows:
+        return pd.DataFrame()
+    data = pd.DataFrame(rows).rename(columns={"_id": "slot_time"})
+    data = data[data["junctions"] * 2 >= len(load_hotspots())].copy()
+    if data.empty:
+        return data
+    data["local"] = pd.to_datetime(data["slot_time"], utc=True).dt.tz_convert(
+        settings.timezone
+    )
+    return data.sort_values("slot_time")
+
+
+def get_city_day() -> dict:
+    """Today's city average for each half hour so far, and the usual for this weekday.
+
+    The usual is the mean, per half hour, over the earlier same weekdays in the last
+    4 weeks (today excluded), so "busier than usual" compares like with like.
+    """
+    today = today_local()
+    data = city_slot_averages(
+        datetime.now(UTC) - timedelta(weeks=CITY_DAY_WEEKS, days=1)
+    )
+    if data.empty:
+        return {
+            "date": today.isoformat(),
+            "day_of_week": today.weekday(),
+            "usual_days": 0,
+            "today": [],
+            "usual": [],
+        }
+    dates = data["local"].dt.date
+
+    today_rows = data[dates == today]
+    earlier = data[(dates < today) & (data["local"].dt.day_of_week == today.weekday())]
+
+    usual: list[dict] = []
+    if len(earlier):
+        earlier = earlier.assign(local_time=earlier["local"].dt.strftime("%H:%M"))
+        grouped = (
+            earlier.groupby("local_time")["average_ratio"]
+            .agg(average_ratio="mean", days="count")
+            .reset_index()
+        )
+        usual = [
+            {
+                "local_time": row.local_time,
+                "average_ratio": round(float(row.average_ratio), 3),
+                "level": ratio_to_level(row.average_ratio),
+                "days": int(row.days),
+            }
+            for row in grouped.itertuples()
+        ]
+
+    return {
+        "date": today.isoformat(),
+        "day_of_week": today.weekday(),
+        "usual_days": int(earlier["local"].dt.date.nunique()) if len(earlier) else 0,
+        "today": [
+            {
+                "slot_time": row.slot_time,
+                "local_time": to_local_hhmm(row.slot_time),
+                "average_ratio": round(float(row.average_ratio), 3),
+                "level": ratio_to_level(row.average_ratio),
+                "junctions": int(row.junctions),
+            }
+            for row in today_rows.itertuples()
+        ],
+        "usual": usual,
+    }

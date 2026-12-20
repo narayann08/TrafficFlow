@@ -1,5 +1,5 @@
 """
-traffic.py: live status, history and weekly patterns for the website.
+traffic.py: live status, today's city curve, history and weekly patterns for the website.
 
 Who calls this:  the website (Live page, junction detail charts, heatmap).
 Why it exists:   serves what the collector saved. It never calls TomTom.
@@ -8,7 +8,7 @@ Why it exists:   serves what the collector saved. It never calls TomTom.
 from fastapi import APIRouter, Query
 
 from app.hotspots import require_hotspot
-from app.schemas import HistoryResponse, LiveResponse, PatternResponse
+from app.schemas import CityDayResponse, HistoryResponse, LiveResponse, PatternResponse
 from app.services import traffic_data
 
 router = APIRouter(prefix="/api/traffic")
@@ -17,11 +17,17 @@ MAX_HISTORY_HOURS = 168  # 7 days
 MAX_PATTERN_WEEKS = 12
 
 
-# /live must be declared BEFORE /{hotspot_id}/..., or "live" would be read as a hotspot id.
+# /live and /city/day must be declared BEFORE /{hotspot_id}/..., or they would be read as hotspot ids.
 @router.get("/live", response_model=LiveResponse)
 def live() -> dict:
     """Latest status of every junction (worst first) plus a city summary."""
     return traffic_data.get_live_overview()
+
+
+@router.get("/city/day", response_model=CityDayResponse)
+def city_day() -> dict:
+    """The city average for each half hour today, and the usual for this weekday."""
+    return traffic_data.get_city_day()
 
 
 @router.get("/{hotspot_id}/history", response_model=HistoryResponse)
