@@ -68,7 +68,7 @@ def test_forecast_day_has_48_slots_levels_and_readings(
     assert (evening["predicted_ratio"], evening["level"]) == (0.5, "high")
     assert slots[0]["level"] == "low"
     assert body["method"] == "baseline"
-    assert "Busiest expected time at this junction: 18:00–20:00." in body["hints"]
+    assert "Busiest expected time at this junction: 6–8 pm." in body["hints"]
 
 
 def test_hints_mention_rain_and_holidays(
@@ -90,7 +90,7 @@ def test_hints_mention_rain_and_holidays(
     monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
     hints = predictor.forecast_day(HOTSPOT_ID, republic_day)["hints"]
     assert hints[0] == "Public holiday (Republic Day). Traffic is usually lighter."
-    assert hints[1] == "Rain expected 16:30–18:30. Roads usually slow down in rain."
+    assert hints[1] == "Rain expected 4:30–6:30 pm. Roads usually slow down in rain."
     assert len(hints) == 3
 
 
@@ -116,7 +116,7 @@ def test_hints_say_when_history_is_thin(
     sunday = date(2027, 1, 3)
     hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
     assert hints[0] == (
-        "No Sundays or holidays in the history yet for 00:00–18:00; "
+        "No Sundays or holidays in the history yet for 12 am–6 pm; "
         "those hours use the average of all days."
     )
     assert hints[-1].startswith("Busiest expected time")
@@ -153,16 +153,16 @@ def test_rain_hint_leaves_out_dry_hours() -> None:
     slots = [{"local_time": t} for t in ("06:00", "06:30", "07:00", "17:00", "17:30")]
     features = pd.DataFrame({"rain_mm": [1.0, 1.0, 0.0, 0.0, 2.0]})
     assert predictor.rain_hint(features, slots) == (
-        "Rain expected 06:00–07:00 and 17:30–18:00. Roads usually slow down in rain."
+        "Rain expected 6–7 am and 5:30–6 pm. Roads usually slow down in rain."
     )
 
 
 def test_slot_ranges_group_neighbouring_half_hours() -> None:
     assert predictor.slot_ranges(["00:00", "00:30", "06:00"]) == (
-        "00:00–01:00 and 06:00–06:30"
+        "12–1 am and 6–6:30 am"
     )
     assert predictor.slot_ranges(["01:00", "03:00", "05:00"]) == (
-        "01:00–01:30 and 03:00–03:30 and other hours"
+        "1–1:30 am and 3–3:30 am and other hours"
     )
 
 
@@ -364,3 +364,10 @@ def test_reload_needs_the_token(
         "/api/admin/reload-model", headers={"X-Admin-Token": "right-token"}
     )
     assert right.json() == {"reloaded": True, "version": None, "method": "baseline"}
+
+
+def test_time_range_reads_like_people_say_times() -> None:
+    assert predictor.time_range("17:00", 4) == "5–7 pm"
+    assert predictor.time_range("11:00", 4) == "11 am–1 pm"
+    assert predictor.time_range("22:00", 4) == "10 pm–midnight"
+    assert predictor.time_range("12:30", 1) == "12:30–1 pm"

@@ -257,17 +257,32 @@ def forecast_day(hotspot_id: str, local_date: date) -> dict:
     }
 
 
+def clock_parts(minutes: int) -> tuple[str, str]:
+    """1050 -> ('5:30', 'pm'), 1080 -> ('6', 'pm'), 0 -> ('12', 'am'): the way people say times."""
+    hours, mins = minutes // 60 % 24, minutes % 60
+    hour12 = hours % 12 or 12
+    return (f"{hour12}:{mins:02d}" if mins else str(hour12)), (
+        "am" if hours < 12 else "pm"
+    )
+
+
 def time_range(start: str, slots_long: int) -> str:
-    """'17:00' and 4 slots -> '17:00–19:00'."""
-    hours, minutes = map(int, start.split(":"))
-    end = hours * 60 + minutes + slots_long * settings.collect_interval_min
-    return f"{start}–{end // 60 % 24:02d}:{end % 60:02d}"
+    """'17:00' and 4 slots -> '5–7 pm'; '11:00' and 4 -> '11 am–1 pm'; '22:00' and 4 -> '10 pm–midnight'."""
+    begin = to_minutes(start)
+    end = begin + slots_long * settings.collect_interval_min
+    first, first_half = clock_parts(begin)
+    if end >= 24 * 60:
+        return f"{first} {first_half}–midnight"
+    last, last_half = clock_parts(end)
+    if first_half == last_half:
+        return f"{first}–{last} {last_half}"
+    return f"{first} {first_half}–{last} {last_half}"
 
 
 def rain_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
-    """'Rain expected 17:00–19:00 ...' when any slot has at least 0.5 mm of rain.
+    """'Rain expected 5–7 pm ...' when any slot has at least 0.5 mm of rain.
 
-    Dry hours in between are left out ('06:00–07:00 and 17:00–19:00')."""
+    Dry hours in between are left out ('6–7 am and 5–7 pm')."""
     rainy = [
         slot["local_time"]
         for slot, rain in zip(slots, features["rain_mm"], strict=True)
@@ -299,7 +314,7 @@ def busiest_hint(slots: list[dict]) -> str:
 
 
 def slot_ranges(times: list[str]) -> str:
-    """['00:00', '00:30', '06:00'] -> '00:00–01:00 and 06:00–06:30' (at most 2 ranges)."""
+    """['00:00', '00:30', '06:00'] -> '12–1 am and 6–6:30 am' (at most 2 ranges)."""
     runs: list[list[str]] = []
     for hhmm in times:
         if runs and to_minutes(hhmm) - to_minutes(runs[-1][-1]) == (
