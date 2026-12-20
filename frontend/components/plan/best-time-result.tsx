@@ -2,7 +2,8 @@
 
 /**
  * best-time-result.tsx: the trip planner's answer (GET /api/forecast/best-time).
- * First the answer as a sentence ("Leave at 7 am"), then what the choice means in
+ * First the answer as a sentence ("Leave at 7 am"; a later time is only suggested
+ * when it saves at least a minute of a 10-minute drive), then what the choice means in
  * minutes: a 10-minute empty-road drive at the best time, the soonest time (today
  * only) and the busiest time. Last, every half hour of the window as a bar
  * (taller is freer), the best one in the accent colour.
@@ -25,6 +26,13 @@ const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
 const NEUTRAL_BAR = "color-mix(in srgb, var(--foreground) 14%, transparent)"
 const BUSIEST_BAR = "color-mix(in srgb, var(--foreground) 55%, transparent)"
 const EXAMPLE_TRIP_MIN = 10
+/** A later time has to save at least this much of the example drive to be worth waiting for. */
+const MIN_WORTH_WAITING = 1
+
+/** Unrounded minutes for the example drive, so two close times aren't split by rounding. */
+function driveMinutes(ratio: number): number {
+  return EXAMPLE_TRIP_MIN / Math.max(ratio, 0.05)
+}
 
 /** The end of a half hour: "21:30" -> "22:00", "23:30" -> "24:00". */
 function slotEnd(time: string): string {
@@ -126,9 +134,12 @@ export function BestTimeResult({
 }) {
   const inTimeOrder = [...data.options].sort((a, b) => a.local_time.localeCompare(b.local_time))
   const windowText = clockRange(inTimeOrder[0].local_time, slotEnd(inTimeOrder[inTimeOrder.length - 1].local_time))
-  const isFlat = data.best.average_ratio - data.worst.average_ratio < 0.02
+  // A later time is only worth waiting for when it saves real minutes on the example drive.
+  const isFlat = driveMinutes(data.worst.average_ratio) - driveMinutes(data.best.average_ratio) < MIN_WORTH_WAITING
   const subject = junctionCount > 1 ? "your route" : "this junction"
   const soonest = inTimeOrder[0]
+  // the soonest half hour is as good as the best one: no reason to wait
+  const goNow = !isFlat && driveMinutes(soonest.average_ratio) - driveMinutes(data.best.average_ratio) < MIN_WORTH_WAITING
   const showSoonest = isToday && soonest.local_time !== data.best.local_time && soonest.local_time !== data.worst.local_time
   const saved = tripMinutes(data.worst.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN)
   // "leave now?": the live reading against the best time, in minutes of a 10-minute drive
@@ -142,11 +153,24 @@ export function BestTimeResult({
         </p>
         {isFlat ? (
           <>
-            <h2 className="display mt-2 text-[32px] sm:text-[40px]">Leave whenever suits you</h2>
+            <h2 className="display mt-2 text-[32px] sm:text-[40px]">Any time works, leave when you&apos;re ready</h2>
             <p className="mt-3 max-w-xl text-[15px] leading-6 text-soft">
               Traffic at {subject} is expected to stay about the same all through this window, around{" "}
               <span className="font-semibold text-foreground">{formatPercent(data.best.average_ratio)}</span> of free-flow speed (
-              {LEVELS[data.best.level].label.toLowerCase()}).
+              {LEVELS[data.best.level].label.toLowerCase()}). Waiting for a better time saves less than a minute.
+            </p>
+          </>
+        ) : goNow ? (
+          <>
+            <h2 className="display mt-2 text-[32px] sm:text-[40px]">
+              {isToday ? "Leave when you're ready" : <>Leave at <span className="text-accent">{clock(soonest.local_time)}</span></>}
+            </h2>
+            <p className="mt-3 max-w-xl text-[15px] leading-6 text-soft">
+              {isToday ? `Leaving at ${clock(soonest.local_time)}` : "That"} is within a minute of the freest time, at{" "}
+              <span className="font-semibold text-foreground">{formatPercent(soonest.average_ratio)}</span> of free-flow speed (
+              {LEVELS[soonest.level].label.toLowerCase()}), so there&apos;s no need to wait. Avoid {clock(data.worst.local_time)}, when it
+              drops to <span className="font-semibold text-foreground">{formatPercent(data.worst.average_ratio)}</span> (
+              {LEVELS[data.worst.level].label.toLowerCase()}).
             </p>
           </>
         ) : (
