@@ -50,7 +50,7 @@ export function StatusChip({ className }: { className?: string }) {
       href="/about#updates"
       title="A new reading of every junction is saved every 30 minutes"
       className={cn(
-        "inline-flex h-8 items-center gap-2.5 rounded-[8px] px-2.5 text-[13px] text-soft transition-colors duration-150 hover:bg-muted hover:text-foreground",
+        "inline-flex h-8 items-center gap-1.5 rounded-[8px] sm:gap-2.5 px-2.5 text-[13px] text-soft transition-colors duration-150 hover:bg-muted hover:text-foreground",
         className,
       )}
     >
@@ -59,12 +59,22 @@ export function StatusChip({ className }: { className?: string }) {
           <time className="readout font-semibold text-foreground" aria-label={`It is ${clock(now)} in Ahmedabad`}>
             {clock(now)}
           </time>
-          <span className="h-3.5 w-px bg-border-strong" aria-hidden />
+          <span className="h-3.5 w-px bg-border-strong max-sm:hidden" aria-hidden />
         </>
       )}
       <span role="status" className="inline-flex items-center gap-1.5">
         <span className="size-1.5 shrink-0 rounded-full" style={{ backgroundColor: DOT[tone] }} aria-hidden />
-        <span className={cn("font-medium", tone === "amber" && "text-warning", tone === "red" && "text-destructive")}>{label}</span>
+        {/* on phones a healthy status is just the dot, beside the clock; problems keep their word */}
+        <span
+          className={cn(
+            "font-medium",
+            tone === "amber" && "text-warning",
+            tone === "red" && "text-destructive",
+            (tone === "green" || tone === "grey") && "max-sm:sr-only",
+          )}
+        >
+          {label}
+        </span>
         {detail && (
           <span className="readout inline-flex items-center max-sm:hidden">
             <SeparatorDot className="mr-1.5 ml-0" />
