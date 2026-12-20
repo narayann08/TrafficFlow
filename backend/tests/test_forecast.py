@@ -116,8 +116,8 @@ def test_hints_say_when_history_is_thin(
     sunday = date(2027, 1, 3)
     hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
     assert hints[0] == (
-        "No Sundays or holidays in the history yet for 12 am–6 pm; "
-        "those hours use the average of all days."
+        "No Sundays or holidays on record for 12 am–6 pm yet, "
+        "so those hours use all days."
     )
     assert hints[-1].startswith("Busiest expected time")
 

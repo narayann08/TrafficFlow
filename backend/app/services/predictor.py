@@ -349,8 +349,8 @@ def history_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
             return f"No {many} in the history yet, so this is the average of all days."
         if fell_back:
             return (
-                f"No {many} in the history yet for {slot_ranges(fell_back)}; "
-                "those hours use the average of all days."
+                f"No {many} on record for {slot_ranges(fell_back)} yet, "
+                "so those hours use all days."
             )
         days_seen = min(model.days_behind(features))
     elif card is not None:
