@@ -6,6 +6,7 @@
  * this shows how often the level was right, next to the simple baseline.
  */
 
+import { CalendarCheck } from "lucide-react"
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { formatPoints, formatShare } from "@/components/model/model-card"
@@ -13,6 +14,7 @@ import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { useAccuracy } from "@/hooks/use-api"
+import { addDays, formatLongDate } from "@/lib/dates"
 import type { AccuracyDay } from "@/lib/types"
 
 const DAYS = 30
@@ -63,8 +65,17 @@ export function AccuracyPanel() {
   else if (data.days.length === 0)
     body = (
       <EmptyCard
-        title="The first check comes after the first full day"
-        message="Each day's forecasts are saved at midnight and checked against the real readings the next day. The results appear here."
+        icon={CalendarCheck}
+        title={
+          data.first_check_on
+            ? `The first results appear on ${formatLongDate(data.first_check_on)}`
+            : "The first check comes after the first full day"
+        }
+        message={
+          data.first_check_on
+            ? `Forecasts have been saved every day since ${formatLongDate(addDays(data.first_check_on, -1))}. Each day is checked against the real readings just after midnight, once it is over.`
+            : "Each day's forecasts are saved at midnight and checked against the real readings the next day. The results appear here."
+        }
       />
     )
   else {

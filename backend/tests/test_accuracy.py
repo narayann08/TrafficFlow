@@ -195,6 +195,15 @@ def test_accuracy_endpoint_when_nothing_is_scored(client: TestClient) -> None:
     body = response.json()
     assert body["days"] == []
     assert body["summary"]["days_scored"] == 0
+    assert body["first_check_on"] is None
+
+
+def test_accuracy_endpoint_says_when_the_first_check_is_due(
+    client: TestClient, fake_db: mongomock.Database
+) -> None:
+    for made_on in ("2027-01-21", "2027-01-20"):
+        fake_db[accuracy.SNAPSHOTS].insert_one({"made_on": made_on})
+    assert client.get("/api/model/accuracy").json()["first_check_on"] == "2027-01-21"
 
 
 def test_accuracy_endpoint_returns_recent_days_oldest_first(

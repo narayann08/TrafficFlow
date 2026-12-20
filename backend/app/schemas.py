@@ -267,3 +267,5 @@ class AccuracySummary(BaseModel):
 class AccuracyResponse(BaseModel):
     days: list[AccuracyDay]  # oldest first
     summary: AccuracySummary
+    # before any day is scored: the IST date the first check is due, if forecasts are saved
+    first_check_on: str | None = None

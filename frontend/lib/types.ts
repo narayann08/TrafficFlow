@@ -250,6 +250,7 @@ export interface AccuracyResponse {
     avg_mae_ratio?: number | null
     avg_baseline_mae_ratio?: number | null
   }
+  first_check_on?: string | null // before any day is scored: the IST date the first check is due
 }
 
 /** The body of every API error: {"error": {"code", "message"}}. */

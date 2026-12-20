@@ -170,7 +170,11 @@ def get_recent_scores(days: int) -> dict:
     )
     scores.reverse()  # oldest first, ready for a chart
     if not scores:
-        return {"days": [], "summary": {"days_scored": 0}}
+        return {
+            "days": [],
+            "summary": {"days_scored": 0},
+            "first_check_on": first_check_on(),
+        }
     return {
         "days": scores,
         "summary": {
@@ -186,6 +190,15 @@ def get_recent_scores(days: int) -> dict:
             ),
         },
     }
+
+
+def first_check_on() -> str | None:
+    """The IST date the first saved forecasts get scored: the day after the oldest
+    snapshot (its first collection run after midnight). None if nothing is saved yet."""
+    oldest = get_db()[SNAPSHOTS].find_one({}, {"made_on": 1}, sort=[("made_on", 1)])
+    if oldest is None:
+        return None
+    return (date.fromisoformat(oldest["made_on"]) + timedelta(days=1)).isoformat()
 
 
 def has_snapshot(local_date: date) -> bool:
