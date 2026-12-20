@@ -10,6 +10,7 @@
  */
 
 import { Clock } from "lucide-react"
+import Link from "next/link"
 import { useState } from "react"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { BestTimeResult } from "@/components/plan/best-time-result"
@@ -18,7 +19,7 @@ import { CollectingDataCard } from "@/components/states/collecting-data-card"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
-import { useBestTime, useLive } from "@/hooks/use-api"
+import { useBestTime, useLive, useModel } from "@/hooks/use-api"
 import { useNowIst } from "@/hooks/use-now-ist"
 import { MAX_ROUTE_JUNCTIONS } from "@/hooks/use-plan-choice"
 import { usePlanChoice } from "@/hooks/use-plan-choice"
@@ -46,10 +47,33 @@ function WindowPassed({ now, to, onTomorrow }: { now: string; to: string; onTomo
 }
 
 const HOW_IT_WORKS = [
-  { title: "Add the junctions you pass", text: "Up to three on your route, like the signals you always get stuck at." },
-  { title: "Say when you could leave", text: "Pick a day this week and a window, such as 7 to 11 in the morning." },
-  { title: "Get one time to leave", text: "TrafficFlow checks every half hour in that window against the forecast and picks the freest." },
+  { title: "Add the junctions you pass", text: "Up to three. Each one is measured on the main roads within 250 m of it." },
+  { title: "Choose a day and when you could leave", text: "Any day from today to six days ahead, and the earliest and latest you could set off." },
+  {
+    title: "Every half hour is compared",
+    text: "For each half hour in your window, the forecasts of your junctions are averaged. The freest half hour is your time to leave; the slowest is the one to avoid.",
+  },
 ]
+
+/** Where the forecasts come from, matching what the API is using right now. */
+function ForecastSource() {
+  const { data } = useModel()
+  if (!data) return null
+  const text =
+    data.method === "model" && data.champion
+      ? `Forecasts come from the ${data.champion.label} model, which learned from past readings, the weather forecast and holidays.`
+      : data.method === "baseline"
+        ? "Forecasts are the average of past readings at each junction and half hour, on the same kind of day: weekday, Saturday, or Sunday and holidays."
+        : "Forecasts start once 3 days of readings are collected."
+  return (
+    <p className="mt-5 text-[13px] leading-5 text-muted-foreground">
+      {text} Accidents and one-off events can&apos;t be forecast.{" "}
+      <Link href="/model" className="link">
+        How forecasts work
+      </Link>
+    </p>
+  )
+}
 
 /** Shown before any junction is chosen: what the planner does, and a one-click start. */
 function GettingStarted({ junctions, onStart }: { junctions: LiveHotspot[]; onStart: (ids: string[]) => void }) {
@@ -76,6 +100,7 @@ function GettingStarted({ junctions, onStart }: { junctions: LiveHotspot[]; onSt
           </li>
         ))}
       </ol>
+      <ForecastSource />
       <div className="mt-6 border-t border-border pt-5">
         <p className="text-[13px] text-soft">Not sure where to start?</p>
         <div className="mt-3 flex flex-wrap gap-2">
