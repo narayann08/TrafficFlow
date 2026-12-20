@@ -61,7 +61,7 @@ export function YourJunctions({ hotspots }: { hotspots: LiveHotspot[] }) {
   if (starred.length === 0) return null
 
   return (
-    <section className="shell pb-16 lg:pb-24" aria-labelledby="yours-title">
+    <section className="shell" aria-labelledby="yours-title">
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-2">
         <h2 id="yours-title" className="display text-[28px] sm:text-[36px]">
           Your junctions

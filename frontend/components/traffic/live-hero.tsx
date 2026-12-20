@@ -11,7 +11,7 @@ import { ArrowDown } from "lucide-react"
 import { CityBoard } from "@/components/traffic/city-board"
 import { useCityDay } from "@/hooks/use-api"
 import { cityVsUsual, FIRM_USUAL_DAYS } from "@/lib/city-day"
-import { formatIstTime, formatPercent } from "@/lib/format"
+import { clock, formatIstTime, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { CityDayResponse, LiveResponse } from "@/lib/types"
 import { weekdayName } from "@/lib/usual"
@@ -27,23 +27,24 @@ function Headline({ live }: { live: LiveResponse }) {
 }
 
 /**
- * "N points slower than a usual Sunday at this time": how the city compares, or null
- * when there is no usual yet. The city's own % is on the card next to it, so the
- * sentence tells what the card can't: whether that is normal for now.
+ * "about the same as last Sunday at 7 pm" / "6 points slower than a usual Sunday at
+ * 7 pm": how the city compares, or null when there is no usual yet. The city's own %
+ * is on the card next to it, so the sentence tells what the card can't: whether
+ * that is normal for now.
  */
 function versusUsual(day: CityDayResponse | undefined): React.ReactNode {
   const comparison = day ? cityVsUsual(day) : null
   if (!day || !comparison) return null
   const weekday = weekdayName(day.day_of_week)
   // one earlier day is not "usual": say exactly what is compared
-  const usualDay = day.usual_days < FIRM_USUAL_DAYS ? `the one earlier ${weekday} on record` : `a usual ${weekday}`
-  if (comparison.tone === "usual") return <>about the same as {usualDay} at this time</>
+  const usualDay = `${day.usual_days < FIRM_USUAL_DAYS ? "last" : "a usual"} ${weekday} at ${clock(comparison.time)}`
+  if (comparison.tone === "usual") return <>about the same as {usualDay}</>
   return (
     <>
       <span className="font-semibold" style={{ color: comparison.tone === "slower" ? "var(--level-high)" : "var(--level-low)" }}>
         {comparison.points} points {comparison.tone}
       </span>{" "}
-      than {usualDay} at this time
+      than {usualDay}
     </>
   )
 }
@@ -56,15 +57,15 @@ function Summary({ live }: { live: LiveResponse }) {
   const versus = versusUsual(day)
   return (
     <>
-      At the {formatIstTime(live.updated_at)} reading,{" "}
       {versus ? (
-        <>traffic across {reporting} junctions was {versus}.</>
+        <>Traffic across {reporting} junctions is {versus}.</>
       ) : (
         <>
-          traffic at {reporting} junctions moved at {formatPercent(ratio)} of its free-flow speed.
+          At the {formatIstTime(live.updated_at)} reading, traffic at {reporting} junctions moved at {formatPercent(ratio)} of its
+          free-flow speed.
         </>
       )}
-      {day?.special_day && <> Today is {day.special_day}, so it may not follow the usual pattern.</>} The slowest was{" "}
+      {day?.special_day && <> Today is {day.special_day}, so it may not follow the usual pattern.</>} The slowest is{" "}
       <Link href={`/hotspots/${slowest.id}`} className="link">
         {slowest.name}
       </Link>
@@ -75,7 +76,7 @@ function Summary({ live }: { live: LiveResponse }) {
 
 export function LiveHero({ live }: { live: LiveResponse }) {
   return (
-    <section className="shell grid items-center gap-10 pt-10 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:pt-16 lg:pb-24">
+    <section className="shell grid items-center gap-10 pt-10 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:pt-16">
       <div className="animate-rise">
         <h1 className="display text-[42px] text-balance sm:text-[58px] xl:text-[68px]">
           <Headline live={live} />

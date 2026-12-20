@@ -132,12 +132,13 @@ export default function LivePage() {
     )
   }
 
+  // one gap between every section, and the same before the footer (its own mt-16 plus pb)
   return (
-    <>
+    <div className="flex flex-col gap-16 lg:gap-24 lg:pb-8">
       <LiveHero live={data} />
       <YourJunctions hotspots={data.hotspots} />
       <LiveBoard live={data} />
       <LevelScale hotspots={data.hotspots} />
-    </>
+    </div>
   )
 }
