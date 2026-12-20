@@ -255,6 +255,7 @@ def forecast_day(hotspot_id: str, local_date: date) -> dict:
         "generated_at": datetime.now(UTC),
         **status(),
         "slots": slot_rows,
+        "busiest": busiest_window(slot_rows),
         "hints": make_hints(local_date, features, slot_rows),
     }
 
@@ -301,8 +302,10 @@ def to_minutes(hhmm: str) -> int:
     return hours * 60 + minutes
 
 
-def busiest_hint(slots: list[dict]) -> str:
-    """The 2-hour window with the lowest average forecast ratio."""
+def busiest_window(slots: list[dict]) -> str | None:
+    """The 2-hour window with the lowest average forecast ratio, as '6–8 pm'.
+
+    None when even that window flows freely: there is no busy time to name."""
     ratios = [slot["predicted_ratio"] for slot in slots]
     averages = [
         sum(ratios[i : i + BUSY_WINDOW_SLOTS]) / BUSY_WINDOW_SLOTS
@@ -310,9 +313,8 @@ def busiest_hint(slots: list[dict]) -> str:
     ]
     worst = int(np.argmin(averages))
     if ratio_to_level(averages[worst]) == "low":
-        return "Traffic here is expected to flow freely all day."
-    window = time_range(slots[worst]["local_time"], BUSY_WINDOW_SLOTS)
-    return f"Busiest expected time at this junction: {window}."
+        return None
+    return time_range(slots[worst]["local_time"], BUSY_WINDOW_SLOTS)
 
 
 def slot_ranges(times: list[str]) -> str:
@@ -351,8 +353,8 @@ def history_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
             return f"No {many} in the history yet, so this is the average of all days."
         if fell_back:
             return (
-                f"No {many} on record for {slot_ranges(fell_back)} yet, "
-                "so those hours use all days."
+                f"Earlier {many} haven't been recorded for "
+                f"{slot_ranges(fell_back)} yet, so those hours use all days."
             )
         days_seen = min(model.days_behind(features))
     elif card is not None:
@@ -375,7 +377,7 @@ def make_hints(
     """Up to 3 short notes, from simple rules on the inputs (not from inside the model).
 
     Order: the kind of day, how much history there is, rain. The busiest time is
-    always the last one, so the most useful hint is never cut off.
+    not a note: forecast_day() returns it on its own, for the page to show first.
     """
     notes = []
     name = days.special_day_name(local_date)
@@ -386,7 +388,7 @@ def make_hints(
     for note in (history_hint(features, slots), rain_hint(features, slots)):
         if note:
             notes.append(note)
-    return notes[: MAX_HINTS - 1] + [busiest_hint(slots)]
+    return notes[:MAX_HINTS]
 
 
 # Reaching the later junctions of a route takes time: they are counted when you get there.

@@ -68,7 +68,7 @@ def test_forecast_day_has_48_slots_levels_and_readings(
     assert (evening["predicted_ratio"], evening["level"]) == (0.5, "high")
     assert slots[0]["level"] == "low"
     assert body["method"] == "baseline"
-    assert "Busiest expected time at this junction: 6–8 pm." in body["hints"]
+    assert body["busiest"] == "6–8 pm"
 
 
 def test_hints_mention_rain_and_holidays(
@@ -91,7 +91,7 @@ def test_hints_mention_rain_and_holidays(
     hints = predictor.forecast_day(HOTSPOT_ID, republic_day)["hints"]
     assert hints[0] == "Public holiday (Republic Day). Traffic is usually lighter."
     assert hints[1] == "Rain expected 4:30–6:30 pm. Roads usually slow down in rain."
-    assert len(hints) == 3
+    assert len(hints) == 2
 
 
 def test_hints_say_when_history_is_thin(
@@ -116,17 +116,16 @@ def test_hints_say_when_history_is_thin(
     sunday = date(2027, 1, 3)
     hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
     assert hints[0] == (
-        "No Sundays or holidays on record for 12 am–6 pm yet, "
+        "Earlier Sundays or holidays haven't been recorded for 12 am–6 pm yet, "
         "so those hours use all days."
     )
-    assert hints[-1].startswith("Busiest expected time")
 
     saturday = date(2027, 1, 2)
     hints = predictor.forecast_day(HOTSPOT_ID, saturday)["hints"]
     assert hints[0] == "Based on only 1 Saturday so far, so this forecast is rough."
 
     weekday = date(2027, 1, 4)  # five weekdays seen: no note
-    assert len(predictor.forecast_day(HOTSPOT_ID, weekday)["hints"]) == 1
+    assert predictor.forecast_day(HOTSPOT_ID, weekday)["hints"] == []
 
     # an ML champion: the card says how many days of each type it learned from
     monkeypatch.setitem(predictor._state, "model", FakeModel())
@@ -171,10 +170,7 @@ def test_free_day_says_so() -> None:
         {"local_time": f"{i // 2:02d}:{30 * (i % 2):02d}", "predicted_ratio": 0.9}
         for i in range(48)
     ]
-    assert (
-        predictor.busiest_hint(slots)
-        == "Traffic here is expected to flow freely all day."
-    )
+    assert predictor.busiest_window(slots) is None
 
 
 def test_best_time_averages_the_route(

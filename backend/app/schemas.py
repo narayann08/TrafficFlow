@@ -161,6 +161,7 @@ class ForecastResponse(ModelStatus):
     date: str  # IST date, YYYY-MM-DD
     generated_at: datetime
     slots: list[ForecastSlot]
+    busiest: str | None  # the busiest 2-hour window, "6–8 pm"; None = free flow all day
     hints: list[str]
 
 
