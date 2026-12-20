@@ -1,0 +1,148 @@
+"use client"
+
+/**
+ * junction-picker.tsx: choose up to 3 junctions for a trip. The chosen ones show
+ * as removable chips; a search field below opens a filtered list (arrow keys,
+ * Enter to add, Escape to close), following the ARIA combobox pattern.
+ */
+
+import { Plus, Search, X } from "lucide-react"
+import { useId, useRef, useState } from "react"
+import { matchesSearch } from "@/lib/search"
+import type { LiveHotspot } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+type Junction = Pick<LiveHotspot, "id" | "name" | "area">
+
+export function JunctionPicker({
+  junctions,
+  chosen,
+  max,
+  onChange,
+  labelId,
+}: {
+  junctions: Junction[]
+  chosen: string[]
+  max: number
+  onChange: (ids: string[]) => void
+  labelId: string
+}) {
+  const listId = useId()
+  const inputRef = useRef<HTMLInputElement>(null)
+  const [query, setQuery] = useState("")
+  const [isOpen, setIsOpen] = useState(false)
+  const [active, setActive] = useState(0)
+
+  const byId = new Map(junctions.map((junction) => [junction.id, junction]))
+  const canAdd = chosen.length < max
+  const options = junctions.filter((junction) => !chosen.includes(junction.id) && matchesSearch(junction, query))
+  const activeIndex = Math.min(active, Math.max(0, options.length - 1))
+
+  function add(id: string) {
+    onChange([...chosen, id])
+    setQuery("")
+    setActive(0)
+    if (chosen.length + 1 >= max) setIsOpen(false)
+  }
+
+  function onKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault()
+      setIsOpen(true)
+      const step = event.key === "ArrowDown" ? 1 : -1
+      setActive((activeIndex + step + options.length) % Math.max(1, options.length))
+    } else if (event.key === "Enter") {
+      event.preventDefault()
+      if (isOpen && options[activeIndex]) add(options[activeIndex].id)
+    } else if (event.key === "Escape") {
+      setIsOpen(false)
+    } else if (event.key === "Backspace" && query === "" && chosen.length > 0) {
+      onChange(chosen.slice(0, -1))
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      {chosen.length > 0 && (
+        <ol className="space-y-2">
+          {chosen.map((id, index) => (
+            <li key={id} className="flex h-10 items-center gap-3 rounded-[8px] bg-muted pr-1 pl-3 text-sm">
+              <span className="readout text-[12px] text-muted-foreground">{index + 1}</span>
+              <span className="min-w-0 flex-1 truncate font-medium">{byId.get(id)?.name}</span>
+              <span className="hidden truncate text-[12px] text-muted-foreground sm:block">{byId.get(id)?.area}</span>
+              <button
+                type="button"
+                onClick={() => onChange(chosen.filter((other) => other !== id))}
+                className="grid size-8 shrink-0 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                aria-label={`Remove ${byId.get(id)?.name}`}
+              >
+                <X className="size-4" strokeWidth={1.75} aria-hidden />
+              </button>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      <div className="relative">
+        {canAdd ? (
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+        ) : (
+          <Plus className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+        )}
+        <input
+          ref={inputRef}
+          type="text"
+          role="combobox"
+          aria-labelledby={labelId}
+          aria-expanded={isOpen && canAdd}
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={isOpen && options[activeIndex] ? `${listId}-${options[activeIndex].id}` : undefined}
+          disabled={!canAdd}
+          value={query}
+          placeholder={canAdd ? (chosen.length ? "Add another junction" : "Search a junction or area") : `${max} junctions chosen`}
+          autoComplete="off"
+          onChange={(event) => {
+            setQuery(event.target.value)
+            setActive(0)
+            setIsOpen(true)
+          }}
+          onFocus={() => setIsOpen(true)}
+          onBlur={() => setIsOpen(false)}
+          onKeyDown={onKeyDown}
+          className="field pl-9 disabled:cursor-not-allowed disabled:bg-muted"
+        />
+        {isOpen && canAdd && (
+          <ul
+            id={listId}
+            role="listbox"
+            className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[12px] border border-border bg-card p-1 shadow-[var(--shadow-float)]"
+          >
+            {options.length === 0 && <li className="px-3 py-3 text-[13px] text-muted-foreground">No junction matches that</li>}
+            {options.map((junction, index) => (
+              <li
+                key={junction.id}
+                id={`${listId}-${junction.id}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                // mousedown, not click: it fires before the input's blur closes the list
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                  add(junction.id)
+                }}
+                onMouseMove={() => setActive(index)}
+                className={cn(
+                  "flex h-10 cursor-pointer items-center justify-between gap-3 rounded-[8px] px-3 text-sm",
+                  index === activeIndex && "bg-muted",
+                )}
+              >
+                <span className="truncate">{junction.name}</span>
+                <span className="shrink-0 truncate text-[12px] text-muted-foreground">{junction.area}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </div>
+  )
+}

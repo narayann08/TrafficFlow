@@ -6,8 +6,9 @@
  * The route and window are remembered on this device.
  */
 
+import { Route } from "lucide-react"
 import { useState } from "react"
-import { PageContainer } from "@/components/layout/page-container"
+import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { BestTimeResult } from "@/components/plan/best-time-result"
 import { PlanForm } from "@/components/plan/plan-form"
 import { CollectingDataCard } from "@/components/states/collecting-data-card"
@@ -23,10 +24,17 @@ import { addDays } from "@/lib/dates"
 function Result({ ids, date, from, to }: { ids: string[]; date: string; from: string; to: string }) {
   const { data, error, isLoading, mutate } = useBestTime(ids, date, from, to)
   if (ids.length === 0) {
-    return <EmptyCard title="Choose a junction" message="Add the junctions you pass on your trip, and the best time to leave appears here." />
+    return (
+      <EmptyCard
+        icon={Route}
+        className="min-h-[320px] justify-center"
+        title="Add the junctions you pass"
+        message="Pick one to three junctions on your route, and the best half hour to leave appears here, with the busiest one to avoid."
+      />
+    )
   }
   if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
-  if (isLoading) return <LoadingCard lines={6} />
+  if (isLoading) return <LoadingCard lines={8} />
   if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
   return <BestTimeResult data={data} junctionCount={ids.length} />
 }
@@ -41,19 +49,20 @@ export default function PlanPage() {
   const ids = choice.ids.filter((id) => known.has(id))
 
   return (
-    <PageContainer className="space-y-8">
-      <div className="max-w-3xl space-y-4 pt-4 sm:pt-8">
-        <h1 className="display text-[40px] text-balance sm:text-6xl">Plan a trip</h1>
-        <p className="text-lg leading-relaxed text-muted-foreground">
-          Choose the junctions on your route and when you could leave. TrafficFlow finds the half hour when they are expected to be freest.
-        </p>
-      </div>
+    <PageContainer className="space-y-10">
+      <PageHeader
+        title="Plan a trip"
+        lead="Choose the junctions on your route and when you could leave. TrafficFlow finds the half hour when they are expected to be freest."
+      />
       {live.error ? (
         <ErrorCard error={live.error} onRetry={() => live.mutate()} />
       ) : !live.data || !today ? (
-        <LoadingCard lines={6} />
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
+          <LoadingCard lines={7} />
+          <LoadingCard lines={7} />
+        </div>
       ) : (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,420px)_minmax(0,1fr)] lg:items-start">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[400px_minmax(0,1fr)] lg:items-start">
           <PlanForm
             junctions={junctions}
             choice={{ ...choice, ids }}

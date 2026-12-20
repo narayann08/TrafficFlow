@@ -5,22 +5,43 @@
  * the day (today + 6), and the window to leave in (IST, 30-minute steps).
  */
 
-import { X } from "lucide-react"
+import { ChevronDown } from "lucide-react"
+import { JunctionPicker } from "@/components/plan/junction-picker"
+import { Segmented } from "@/components/ui/segmented"
 import { MAX_ROUTE_JUNCTIONS, type PlanChoice } from "@/hooks/use-plan-choice"
 import { addDays, dayChipLabel, FORECAST_DAYS } from "@/lib/dates"
 import type { LiveHotspot } from "@/lib/types"
-import { cn } from "@/lib/utils"
 
 const SLOT_TIMES = Array.from({ length: 48 }, (_, slot) => `${String(Math.floor(slot / 2)).padStart(2, "0")}:${slot % 2 ? "30" : "00"}`)
 const END_TIMES = [...SLOT_TIMES.slice(1), "24:00"]
 
-const fieldClass = "h-11 rounded-[10px] border border-border-strong bg-card px-3 text-[15px] text-foreground"
-
-function Label({ children, htmlFor }: { children: React.ReactNode; htmlFor?: string }) {
+function Step({ number, title, id, children }: { number: number; title: string; id: string; children: React.ReactNode }) {
   return (
-    <label htmlFor={htmlFor} className="text-sm font-medium">
+    <div className="space-y-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
+      <p id={id} className="flex items-baseline gap-3 text-sm font-medium">
+        <span className="readout text-[12px] text-muted-foreground">{String(number).padStart(2, "0")}</span>
+        {title}
+      </p>
       {children}
-    </label>
+    </div>
+  )
+}
+
+function TimeSelect({ id, label, value, times, onChange }: { id: string; label: string; value: string; times: string[]; onChange: (time: string) => void }) {
+  return (
+    <div className="relative flex-1">
+      <label htmlFor={id} className="sr-only">
+        {label}
+      </label>
+      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="field readout appearance-none pr-9">
+        {times.map((time) => (
+          <option key={time} value={time}>
+            {time}
+          </option>
+        ))}
+      </select>
+      <ChevronDown className="pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2 text-muted-foreground" strokeWidth={1.75} aria-hidden />
+    </div>
   )
 }
 
@@ -39,10 +60,9 @@ export function PlanForm({
   dayOffset: number
   onDayChange: (offset: number) => void
 }) {
-  const byId = new Map(junctions.map((junction) => [junction.id, junction]))
-  const chosen = choice.ids.filter((id) => byId.has(id))
-  const canAdd = chosen.length < MAX_ROUTE_JUNCTIONS
-  const remaining = junctions.filter((junction) => !chosen.includes(junction.id))
+  const known = new Set(junctions.map((junction) => junction.id))
+  const chosen = choice.ids.filter((id) => known.has(id))
+  const days = Array.from({ length: FORECAST_DAYS }, (_, day) => ({ value: day, label: dayChipLabel(addDays(today, day), today) }))
 
   const setFrom = (from: string) => {
     // keep the window valid: "to" moves along if it would end up before "from"
@@ -51,95 +71,34 @@ export function PlanForm({
   }
 
   return (
-    <section className="panel space-y-6 p-5 sm:p-6">
-      <div className="space-y-2.5">
-        <Label htmlFor="add-junction">Junctions on your route (up to {MAX_ROUTE_JUNCTIONS})</Label>
-        {chosen.length > 0 && (
-          <ul className="flex flex-wrap gap-2">
-            {chosen.map((id) => (
-              <li key={id} className="inline-flex items-center gap-1 rounded-full bg-secondary py-1 pl-3.5 pr-1 text-sm font-medium">
-                {byId.get(id)?.name}
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...choice, ids: chosen.filter((other) => other !== id) })}
-                  className="grid size-7 place-items-center rounded-full text-muted-foreground hover:bg-secondary-hover hover:text-foreground"
-                  aria-label={`Remove ${byId.get(id)?.name}`}
-                >
-                  <X className="size-3.5" aria-hidden />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-        <select
-          id="add-junction"
-          className={cn(fieldClass, "w-full sm:max-w-sm")}
-          value=""
-          disabled={!canAdd}
-          onChange={(event) => event.target.value && onChange({ ...choice, ids: [...chosen, event.target.value] })}
-        >
-          <option value="">{canAdd ? "Add a junction…" : `${MAX_ROUTE_JUNCTIONS} junctions chosen`}</option>
-          {remaining.map((junction) => (
-            <option key={junction.id} value={junction.id}>
-              {junction.name} ({junction.area})
-            </option>
-          ))}
-        </select>
-      </div>
+    <section className="panel space-y-5 p-5 sm:p-6" aria-label="Your trip">
+      <Step number={1} title={`Junctions on your route, up to ${MAX_ROUTE_JUNCTIONS}`} id="plan-route">
+        <JunctionPicker
+          junctions={junctions}
+          chosen={chosen}
+          max={MAX_ROUTE_JUNCTIONS}
+          onChange={(ids) => onChange({ ...choice, ids })}
+          labelId="plan-route"
+        />
+      </Step>
 
-      <div className="space-y-2.5">
-        <p className="text-sm font-medium" id="plan-day">
-          Day
-        </p>
-        <div className="-mx-1 flex gap-1 overflow-x-auto px-1 pb-1" role="group" aria-labelledby="plan-day">
-          {Array.from({ length: FORECAST_DAYS }, (_, day) => (
-            <button
-              key={day}
-              type="button"
-              aria-pressed={day === dayOffset}
-              onClick={() => onDayChange(day)}
-              className={cn(
-                "whitespace-nowrap rounded-[10px] px-3 py-2 text-sm font-medium transition-colors",
-                day === dayOffset ? "bg-foreground text-background" : "bg-muted text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {dayChipLabel(addDays(today, day), today)}
-            </button>
-          ))}
-        </div>
-      </div>
+      <Step number={2} title="Day" id="plan-day">
+        <Segmented label="Day" options={days} value={dayOffset} onChange={onDayChange} size="sm" />
+      </Step>
 
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="grid gap-2.5">
-          <Label htmlFor="plan-from">Leave between</Label>
-          <select id="plan-from" className={fieldClass} value={choice.from} onChange={(event) => setFrom(event.target.value)}>
-            {SLOT_TIMES.map((time) => (
-              <option key={time} value={time}>
-                {time}
-              </option>
-            ))}
-          </select>
-        </div>
-        <span className="pb-3 text-sm text-muted-foreground">and</span>
-        <div className="grid gap-2.5">
-          <Label htmlFor="plan-to">
-            <span className="sr-only">Leave before</span>
-          </Label>
-          <select
+      <Step number={3} title="Leave between, IST" id="plan-window">
+        <div className="flex items-center gap-3" role="group" aria-labelledby="plan-window">
+          <TimeSelect id="plan-from" label="Earliest" value={choice.from} times={SLOT_TIMES} onChange={setFrom} />
+          <span className="text-[13px] text-muted-foreground">and</span>
+          <TimeSelect
             id="plan-to"
-            className={fieldClass}
+            label="Latest"
             value={choice.to}
-            onChange={(event) => onChange({ ...choice, to: event.target.value })}
-          >
-            {END_TIMES.filter((time) => time > choice.from).map((time) => (
-              <option key={time} value={time}>
-                {time}
-              </option>
-            ))}
-          </select>
+            times={END_TIMES.filter((time) => time > choice.from)}
+            onChange={(to) => onChange({ ...choice, to })}
+          />
         </div>
-        <span className="pb-3 text-sm text-muted-foreground">IST</span>
-      </div>
+      </Step>
     </section>
   )
 }
