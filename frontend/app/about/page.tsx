@@ -31,7 +31,7 @@ const LIMITATIONS = [
   "A junction is scored on all its main roads within 250 m together, so one jammed approach can be worse than the score suggests. Its page also shows the slowest quarter of those roads.",
   "Speeds are TomTom's view of traffic. At night there is little live data, so values lean on TomTom's history.",
   "Accidents, VIP movements and sudden road work can't be known in advance.",
-  "Forecasts will be estimates. Don't use this app while driving.",
+  "Forecasts are estimates of what usually happens. Don't use this app while driving.",
 ]
 
 const linkClass = "font-medium text-foreground underline decoration-foreground/25 underline-offset-4 hover:text-accent hover:decoration-accent"
@@ -53,8 +53,8 @@ export default function AboutPage() {
           Real traffic readings for Ahmedabad&apos;s busiest junctions.
         </h1>
         <p className="max-w-2xl text-lg leading-relaxed text-muted-foreground sm:text-xl">
-          TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and,
-          once enough data exists, when it will be quietest. Every number on the site comes from a real reading.
+          TrafficFlow shows how fast traffic is moving right now, how today compares with a normal week, and
+          when it is likely to be quietest. Every number on the site comes from a real reading.
         </p>
       </div>
 
@@ -87,7 +87,7 @@ export default function AboutPage() {
         </ul>
         <p className="mt-4">
           <Link href="/model" className={linkClass}>
-            How forecasts will work
+            How forecasts work
           </Link>
         </p>
       </Section>

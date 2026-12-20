@@ -1,0 +1,224 @@
+"use client"
+
+/**
+ * model-card.tsx: the "How it works" page's model section (GET /api/model).
+ * Before the first training: progress towards it. After: the champion, how all
+ * four models compared on days they never saw, what the model relies on most,
+ * and how often each real level was predicted right.
+ */
+
+import { ErrorCard } from "@/components/states/error-card"
+import { LoadingCard } from "@/components/states/loading-card"
+import { LevelBadge } from "@/components/traffic/level-badge"
+import { useModel } from "@/hooks/use-api"
+import { formatIstDay } from "@/lib/format"
+import { LEVEL_ORDER } from "@/lib/levels"
+import type { FeatureImportance, ModelResponse } from "@/lib/types"
+import { cn } from "@/lib/utils"
+
+/** Plain names for the model's inputs (backend/app/ml/features.py). */
+const FEATURE_NAMES: Record<string, string> = {
+  hotspot_id: "Which junction",
+  special_day_type: "Festival or special day",
+  hour: "Hour of the day",
+  minute_of_day: "Time of day",
+  time_sin: "Time of day (cycle)",
+  time_cos: "Time of day (cycle)",
+  day_of_week: "Day of the week",
+  is_weekend: "Weekend",
+  is_holiday: "Public holiday",
+  rain_mm: "Rain",
+  temperature_c: "Temperature",
+  is_raining: "Raining or not",
+}
+
+const MAX_FEATURES = 8
+
+/** 0.074 -> "7.4 pts": the error in percentage points of free-flow speed. */
+export function formatPoints(ratio: number): string {
+  return `${(ratio * 100).toFixed(1)} pts`
+}
+
+export function formatShare(share: number): string {
+  return `${Math.round(share * 100)}%`
+}
+
+function Progress({ data }: { data: ModelResponse }) {
+  const { days_collected: days, min_training_days: needed } = data
+  return (
+    <section className="panel space-y-4 p-5 sm:p-6">
+      <div className="flex items-baseline justify-between gap-3">
+        <h2 className="font-semibold">The ML model</h2>
+        <p className="readout text-sm">
+          <span className="text-accent">{Math.min(days, needed)}</span>
+          <span className="text-muted-foreground">/{needed} days</span>
+        </p>
+      </div>
+      <div
+        className="grid gap-1"
+        style={{ gridTemplateColumns: `repeat(${needed}, minmax(0, 1fr))` }}
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={needed}
+        aria-valuenow={Math.min(days, needed)}
+        aria-label="Days of data collected"
+      >
+        {Array.from({ length: needed }, (_, day) => (
+          <span key={day} className={cn("h-1.5 rounded-full", day < days ? "bg-accent" : "bg-muted")} />
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {days >= needed
+          ? "Enough data collected. The models train automatically within a day; this page then shows how they compare."
+          : `The ML models train automatically once ${needed} full days of readings exist (${days} so far). Until then, forecasts are historical averages: the same half hour on similar days over the past 4 weeks.`}
+      </p>
+    </section>
+  )
+}
+
+function ComparisonTable({ data }: { data: ModelResponse }) {
+  const championName = data.champion?.name
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[520px] text-left text-sm">
+        <thead className="text-xs text-muted-foreground">
+          <tr className="border-b border-border">
+            <th className="py-2 pr-3 font-medium">Model</th>
+            <th className="px-3 py-2 text-right font-medium">Average error</th>
+            <th className="px-3 py-2 text-right font-medium">Level right</th>
+            <th className="px-3 py-2 text-right font-medium">Macro-F1</th>
+            <th className="py-2 pl-3 text-right font-medium">Error vs baseline</th>
+          </tr>
+        </thead>
+        <tbody className="readout">
+          {data.comparison.map((score) => (
+            <tr key={score.name} className={cn("border-b border-border", score.name === championName && "bg-muted/60 font-semibold")}>
+              <td className="py-2.5 pr-3">
+                {score.label}
+                {score.name === championName && <span className="ml-2 text-xs font-semibold text-accent">In use</span>}
+              </td>
+              <td className="px-3 py-2.5 text-right">{formatPoints(score.mae_ratio)}</td>
+              <td className="px-3 py-2.5 text-right">{formatShare(score.level_accuracy)}</td>
+              <td className="px-3 py-2.5 text-right">{score.macro_f1.toFixed(2)}</td>
+              <td className="py-2.5 pl-3 text-right">
+                {score.name === "baseline" ? "-" : `${score.vs_baseline_pct > 0 ? "-" : "+"}${Math.abs(score.vs_baseline_pct).toFixed(0)}%`}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/** Inputs merged by plain name (the two time-of-day cycle inputs become one bar). */
+function topInputs(items: FeatureImportance[]): { name: string; importance: number }[] {
+  const merged = new Map<string, number>()
+  for (const item of items) {
+    const name = FEATURE_NAMES[item.feature] ?? item.feature
+    merged.set(name, (merged.get(name) ?? 0) + Math.max(0, item.importance))
+  }
+  return [...merged.entries()]
+    .map(([name, importance]) => ({ name, importance }))
+    .sort((a, b) => b.importance - a.importance)
+    .slice(0, MAX_FEATURES)
+}
+
+function Importance({ items }: { items: FeatureImportance[] }) {
+  const inputs = topInputs(items)
+  const largest = inputs[0]?.importance ?? 0
+  if (largest <= 0) return null
+  return (
+    <ul className="space-y-2.5">
+      {inputs.map((input) => (
+        <li key={input.name} className="grid grid-cols-[minmax(0,170px)_1fr] items-center gap-3 text-sm">
+          <span className="truncate">{input.name}</span>
+          <span className="h-2.5 rounded-full bg-muted" aria-hidden>
+            <span className="block h-full rounded-full bg-accent" style={{ width: `${(100 * input.importance) / largest}%` }} />
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+function ConfusionTable({ matrix }: { matrix: number[][] }) {
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full min-w-[420px] text-sm">
+        <thead className="text-xs text-muted-foreground">
+          <tr>
+            <th className="py-2 pr-3 text-left font-medium">Real level</th>
+            <th className="px-2 py-2 text-right font-medium">Predicted right</th>
+            <th className="py-2 pl-2 text-right font-medium">Slots</th>
+          </tr>
+        </thead>
+        <tbody className="readout">
+          {LEVEL_ORDER.map((level, row) => {
+            const total = matrix[row]?.reduce((sum, count) => sum + count, 0) ?? 0
+            const right = matrix[row]?.[row] ?? 0
+            return (
+              <tr key={level} className="border-t border-border">
+                <td className="py-2 pr-3">
+                  <LevelBadge level={level} />
+                </td>
+                <td className="px-2 py-2 text-right">{total ? formatShare(right / total) : "-"}</td>
+                <td className="py-2 pl-2 text-right text-muted-foreground">{total.toLocaleString("en-IN")}</td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+export function ModelCard() {
+  const { data, error, isLoading, mutate } = useModel()
+  if (isLoading) return <LoadingCard lines={6} />
+  if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
+  if (data.status === "collecting_data" || !data.champion) return <Progress data={data} />
+
+  const { champion } = data
+  const training = champion.training_data
+  return (
+    <div className="space-y-5">
+      <section className="panel space-y-5 p-5 sm:p-6">
+        <div className="flex flex-wrap items-baseline justify-between gap-2">
+          <h2 className="font-semibold">In use: {champion.label}</h2>
+          <p className="text-sm text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
+        </div>
+        <p className="text-sm text-muted-foreground">
+          Trained on {training.days} days of readings ({training.from} to {training.to}, {training.rows.toLocaleString("en-IN")} half
+          hours at {training.hotspots} junctions). All four models learned from the first {training.train_days} days and were tested on the
+          newest {training.test_days}, which none of them had seen. The winner must beat the baseline by at least 5%.
+        </p>
+        <ComparisonTable data={data} />
+        <p className="text-xs text-muted-foreground">
+          Average error is in percentage points of free-flow speed (lower is better). Level right is how often the predicted level
+          (Low, Normal, High, Heavy) was the real one. Macro-F1 weighs all four levels equally, so rare jams count as much as free roads.
+        </p>
+      </section>
+      <div className="grid gap-5 lg:grid-cols-2">
+        {data.feature_importance.length > 0 && (
+          <section className="panel space-y-4 p-5 sm:p-6">
+            <div>
+              <h2 className="font-semibold">What the model relies on most</h2>
+              <p className="text-sm text-muted-foreground">How much worse it gets when each input is scrambled.</p>
+            </div>
+            <Importance items={data.feature_importance} />
+          </section>
+        )}
+        {data.confusion_matrix.length === LEVEL_ORDER.length && (
+          <section className="panel space-y-4 p-5 sm:p-6">
+            <div>
+              <h2 className="font-semibold">Right level, by level</h2>
+              <p className="text-sm text-muted-foreground">On the test days. Jams are rarer, so they are harder to learn.</p>
+            </div>
+            <ConfusionTable matrix={data.confusion_matrix} />
+          </section>
+        )}
+      </div>
+    </div>
+  )
+}
