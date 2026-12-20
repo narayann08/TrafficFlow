@@ -1,6 +1,23 @@
 date,name,type,note
-2027-01-14,Uttarayan,festival,Kite festival - roads quiet daytime; date confirmed 14 Jan
-2027-01-15,Vasi Uttarayan,festival,Second day of kite festival; VERIFY DATE
-YYYY-MM-DD,Rath Yatra,procession,Old-city route closures - fill real date
-YYYY-MM-DD,Navratri night 1,festival,Evening/late-night traffic near garba venues - one row per night
-YYYY-MM-DD,Stadium match (Narendra Modi Stadium),match,Heavy traffic around Motera / Chandkheda - fill real date
+2026-12-31,New Year's Eve,other,Late-evening crowds (SG Highway / CG Road / Sindhu Bhavan Road); checked 20 Dec 2026
+2027-01-14,Uttarayan,festival,Kite festival - roads quiet daytime; Makar Sankranti public holiday per Gujarat GAD list 2027
+2027-01-15,Vasi Uttarayan,festival,Second kite day - roads quiet daytime; optional holiday per Gujarat GAD list 2027
+2027-02-27,India vs Australia 5th Test day 1 (Narendra Modi Stadium),match,Motera / Chandkheda; BCCI schedule 27 Feb-3 Mar 2027 (9:30 start)
+2027-02-28,India vs Australia 5th Test day 2 (Narendra Modi Stadium),match,Motera / Chandkheda
+2027-03-01,India vs Australia 5th Test day 3 (Narendra Modi Stadium),match,Motera / Chandkheda
+2027-03-02,India vs Australia 5th Test day 4 (Narendra Modi Stadium),match,Motera / Chandkheda
+2027-03-03,India vs Australia 5th Test day 5 (Narendra Modi Stadium),match,Motera / Chandkheda
+2027-03-22,Holi (Holika Dahan),festival,Evening bonfires; Dhuleti on 23 Mar is the public holiday
+2027-07-05,Rath Yatra,procession,150th Jagannath Rath Yatra from Jamalpur; old-city route closures; Ashadhi Bij per Gujarat GAD list 2027
+2027-09-30,Navratri night 1,festival,Evening/late-night traffic near garba venues; Navratri 30 Sep-8 Oct 2027 per panchang
+2027-10-01,Navratri night 2,festival,Evening/late-night traffic near garba venues
+2027-10-02,Navratri night 3,festival,Also Gandhi Jayanti (public holiday)
+2027-10-03,Navratri night 4,festival,Evening/late-night traffic near garba venues
+2027-10-04,Navratri night 5,festival,Evening/late-night traffic near garba venues
+2027-10-05,Navratri night 6,festival,Evening/late-night traffic near garba venues
+2027-10-06,Navratri night 7,festival,Evening/late-night traffic near garba venues
+2027-10-07,Navratri night 8,festival,Evening/late-night traffic near garba venues
+2027-10-08,Navratri night 9,festival,Maha Navami; Dussehra (holiday) on 9 Oct
+2027-10-27,Dhanteras,festival,Diwali shopping rush in markets; Diwali on 29 Oct
+2027-10-28,Kali Chaudas,festival,Diwali shopping rush in markets
+YYYY-MM-DD,Stadium match (Narendra Modi Stadium),match,Template: IPL 2027 home matches - add when the schedule is out

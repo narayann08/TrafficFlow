@@ -23,3 +23,28 @@ def test_ordinary_day_is_not_special() -> None:
 def test_uttarayan_comes_from_our_csv() -> None:
     assert days.special_day_type(date(2027, 1, 14)) == "festival"
     assert days.special_day_name(date(2027, 1, 14)) == "Uttarayan"
+
+
+def test_gujarat_official_dates_beat_the_library() -> None:
+    # the library guessed these lunar dates differently from Gujarat's 2027 list
+    assert days.is_public_holiday(date(2027, 1, 14))  # Uttarayan
+    assert not days.is_public_holiday(date(2027, 1, 15))  # Vasi Uttarayan: optional
+    assert days.special_day_type(date(2027, 1, 15)) == "festival"
+    assert days.is_public_holiday(date(2027, 3, 23))  # Dhuleti
+    assert not days.is_public_holiday(date(2027, 3, 22))
+    assert days.special_day_name(date(2027, 3, 22)) == "Holi (Holika Dahan)"
+    assert days.is_public_holiday(date(2027, 4, 19))  # Mahavir Janma Kalyanak
+    assert not days.is_public_holiday(date(2027, 4, 18))
+
+
+def test_every_special_day_row_is_valid() -> None:
+    import csv
+
+    with open(days.SPECIAL_DAYS_FILE, encoding="utf-8") as file:
+        rows = list(csv.DictReader(file))
+    real = [row for row in rows if not row["date"].startswith("YYYY")]
+    assert len({row["date"] for row in real}) == len(real)  # one row per day
+    for row in real:
+        date.fromisoformat(row["date"])
+        assert row["type"] in {"festival", "match", "procession", "other"}
+    assert days.special_day_type(date(2027, 7, 5)) == "procession"  # Rath Yatra

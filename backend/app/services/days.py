@@ -16,9 +16,30 @@ SPECIAL_DAYS_FILE = Path(__file__).resolve().parents[2] / "data" / "special_days
 HOLIDAY_YEARS = range(2026, 2031)
 
 
+# The holidays library calculates lunar dates itself and sometimes picks another day
+# than the Gujarat government. The state's own list wins (2027: GAD notification of
+# 4 Nov 2026, checked 20 Dec 2026). None = not a public holiday in Gujarat.
+HOLIDAY_FIXES: dict[date, str | None] = {
+    date(2027, 1, 15): None,  # Vasi Uttarayan, only optional: data/special_days.csv
+    date(2027, 1, 14): "Uttarayan",
+    date(2027, 3, 22): None,  # Holi (Holika Dahan) evening, only optional
+    date(2027, 3, 23): "Dhuleti",  # the colours day is the public holiday
+    date(2027, 4, 18): None,
+    date(2027, 4, 19): "Mahavir Janma Kalyanak",
+    date(2027, 5, 8): None,  # Parshuram Jayanti: not notified (a Saturday)
+    date(2027, 5, 20): None,  # Buddha Purnima: only optional in Gujarat
+}
+
+
 @lru_cache
 def _public_holidays() -> holidays.HolidayBase:
-    return holidays.country_holidays("IN", subdiv="GJ", years=HOLIDAY_YEARS)
+    public = holidays.country_holidays("IN", subdiv="GJ", years=HOLIDAY_YEARS)
+    for day, name in HOLIDAY_FIXES.items():
+        if day in public:
+            public.pop(day)
+        if name:
+            public[day] = name
+    return public
 
 
 @lru_cache
