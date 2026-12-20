@@ -51,7 +51,7 @@ function WindowPassed({ now, to, onTomorrow }: { now: string; to: string; onTomo
 }
 
 const HOW_IT_WORKS = [
-  { title: "Add the junctions you pass", text: "Up to three, in the order you pass them, or pick the areas you go from and to and they are filled in. Each is measured on the main roads within 250 m of it." },
+  { title: "Add the junctions you pass", text: "Up to three, in the order you pass them, or pick the areas you go from and to and they are filled in. Each is measured on the main roads within 250\u00a0m of it." },
   { title: "Choose a day and when you could leave", text: "Any day from today to six days ahead, and the earliest and latest you could set off." },
   {
     title: "Every half hour is compared",

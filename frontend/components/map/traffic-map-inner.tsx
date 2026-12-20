@@ -53,7 +53,7 @@ function MapKey() {
       {isOpen && (
         <p id="map-key" className="rounded-[8px] border border-border bg-card/95 px-3 py-2 text-[12px] leading-5 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm">
           <span className="font-medium text-foreground">Roads:</span> live, faint when free flowing.{" "}
-          <span className="font-medium text-foreground">Markers:</span> our readings, every 30 min. Slow ones show their %.
+          <span className="font-medium text-foreground">Markers:</span> our readings, every 30&nbsp;min. Slow ones show their %.
         </p>
       )}
       <button

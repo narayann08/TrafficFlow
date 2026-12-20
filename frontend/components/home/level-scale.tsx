@@ -23,8 +23,8 @@ const EXAMPLE_TRIP_MIN = 10
  */
 function tripText(minRatio: number, maxRatio: number): string {
   const fastest = Math.round(EXAMPLE_TRIP_MIN / maxRatio)
-  if (minRatio === 0) return `over ${fastest} min`
-  return `${fastest}–${Math.round(EXAMPLE_TRIP_MIN / minRatio)} min`
+  if (minRatio === 0) return `over ${fastest}\u00a0min`
+  return `${fastest}–${Math.round(EXAMPLE_TRIP_MIN / minRatio)}\u00a0min`
 }
 
 /** Where a ratio sits on the scale (0 = left, 1 = right): each level takes a quarter. */

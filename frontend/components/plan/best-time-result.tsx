@@ -48,7 +48,7 @@ function OptionTooltip({ active, payload }: { active?: boolean; payload?: { payl
   if (!active || !option) return null
   return (
     <ChartTooltip title={`Leave at ${clock(option.local_time)}`}>
-      <TooltipRow label={`${EXAMPLE_TRIP_MIN} min drive takes`} value={`${tripMinutes(option.average_ratio, EXAMPLE_TRIP_MIN)} min`} />
+      <TooltipRow label={`${EXAMPLE_TRIP_MIN} min drive takes`} value={`${tripMinutes(option.average_ratio, EXAMPLE_TRIP_MIN)}\u00a0min`} />
       <TooltipRow label="Speed vs empty road" value={formatPercent(option.average_ratio)} />
       <LevelTag level={option.level} className="pt-0.5 text-[12px]" />
     </ChartTooltip>
@@ -66,7 +66,7 @@ function Row({ label, option, isBest, time }: { label: string; option: BestTimeO
         <LevelTag level={option.level} />
       </td>
       <td className="readout py-3 pr-4 text-right text-soft">{formatPercent(option.average_ratio)}</td>
-      <td className="readout py-3 text-right font-semibold">{tripMinutes(option.average_ratio, EXAMPLE_TRIP_MIN)} min</td>
+      <td className="readout py-3 text-right font-semibold">{tripMinutes(option.average_ratio, EXAMPLE_TRIP_MIN)}&nbsp;min</td>
     </tr>
   )
 }
@@ -220,7 +220,7 @@ export function BestTimeResult({
           {nowCost > 0 ? (
             <>
               Leaving now instead, a {EXAMPLE_TRIP_MIN}-minute drive takes about{" "}
-              <span className="font-semibold text-foreground">{nowCost} min longer</span>, going by the latest reading.
+              <span className="font-semibold text-foreground">{nowCost}&nbsp;min longer</span>, going by the latest reading.
             </>
           ) : (
             <>The latest reading is already as good as the best time, so leaving now is fine.</>
@@ -239,7 +239,7 @@ export function BestTimeResult({
           How long a {EXAMPLE_TRIP_MIN}-minute empty-road drive takes
           {saved > 0 && (
             <>
-              : <span className="font-semibold text-foreground">{saved} min less</span> at the best time than the busiest
+              : <span className="font-semibold text-foreground">{saved}&nbsp;min less</span> at the best time than the busiest
             </>
           )}
         </caption>

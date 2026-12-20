@@ -23,10 +23,10 @@ export function AboutFacts() {
   const days = model.data?.days_collected
 
   return (
-    <p className="max-w-2xl text-[17px] leading-8 text-soft text-pretty">
+    <p className="max-w-2xl text-[17px] leading-8 text-soft">
       So far TrafficFlow reads <Figure>{live.data?.hotspots.length}</Figure> junctions every 30&nbsp;minutes and has collected{" "}
       <Figure>{days === undefined ? undefined : `${days} ${days === 1 ? "day" : "days"}`}</Figure> of readings. The latest is from{" "}
-      <Figure>{updated ? formatIstTime(updated).replace(" ", "\u00a0") : undefined}</Figure>
+      <Figure>{updated ? formatIstTime(updated) : undefined}</Figure>
       {updated ? `, ${formatIstDay(updated)}` : ""}.
     </p>
   )

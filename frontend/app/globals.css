@@ -58,10 +58,11 @@
   --muted: #222225;
   --secondary: #222225;
   --secondary-hover: #2b2b2f;
-  --primary: #8fabff;
-  --primary-hover: #a6bcff;
-  --primary-foreground: #0d0f16;
-  --accent: #8fabff;
+  /* the light theme's road-sign blue, brightened: a pale blue button read as lavender */
+  --primary: #3366ee; /* white text 4.9:1 */
+  --primary-hover: #2d5ce6;
+  --primary-foreground: #ffffff;
+  --accent: #6f9bff; /* links and highlights: 6.6:1 on cards, still clearly blue */
   --destructive: #f16d6d;
   --warning: #f2b705;
   --border: rgb(237 237 238 / 0.08);
@@ -146,6 +147,18 @@
   summary {
     cursor: pointer;
   }
+  /* no single word left alone on the last line of a paragraph or a heading */
+  p,
+  li,
+  dd,
+  caption {
+    text-wrap: pretty;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
   ::selection {
     background: color-mix(in srgb, var(--accent) 22%, transparent);
   }
@@ -180,9 +193,9 @@
   .readout {
     font-variant-numeric: tabular-nums;
   }
-  /* Large headlines: bold like a road sign. */
+  /* Large headlines: semibold, calmer than bold at this size (the UI spec allows 400-600). */
   .display {
-    font-weight: 700;
+    font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1.05;
   }

@@ -22,13 +22,17 @@ const IST_DAY = new Intl.DateTimeFormat("en-IN", {
 /**
  * "18:30" -> "6:30 pm", "18:00" -> "6 pm", "00:00" -> "12 am", "24:00" -> "midnight".
  * Every time on screen goes through here, so the site reads times the way people say them.
+ * The space before am/pm is a non-breaking one, so a line never ends with "8" and starts "pm".
  */
+/** Keeps a number and its unit on one line: "8 pm", "12 min", "250 m". */
+export const NBSP = "\u00a0"
+
 export function clock(hhmm: string): string {
   if (hhmm === "24:00") return "midnight"
   const [hours, minutes] = hhmm.split(":").map(Number)
   const suffix = hours < 12 ? "am" : "pm"
   const hour12 = hours % 12 === 0 ? 12 : hours % 12
-  return minutes === 0 ? `${hour12} ${suffix}` : `${hour12}:${String(minutes).padStart(2, "0")} ${suffix}`
+  return minutes === 0 ? `${hour12}${NBSP}${suffix}` : `${hour12}:${String(minutes).padStart(2, "0")}${NBSP}${suffix}`
 }
 
 /** 18 -> "6 pm" (an hour of the day). */
@@ -45,8 +49,8 @@ export function clockHourRange(hour: number): string {
 export function clockRange(from: string, to: string): string {
   const start = clock(from)
   const end = clock(to)
-  const [startTime, startSuffix] = start.split(" ")
-  return end.endsWith(` ${startSuffix}`) ? `${startTime}–${end}` : `${start}–${end}`
+  const [startTime, startSuffix] = start.split(NBSP)
+  return end.endsWith(`${NBSP}${startSuffix}`) ? `${startTime}–${end}` : `${start}–${end}`
 }
 
 /** "2027-01-20T12:30:00Z" -> "6 pm" (Indian time). */

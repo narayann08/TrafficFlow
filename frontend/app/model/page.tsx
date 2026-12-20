@@ -61,7 +61,7 @@ export default function ModelPage() {
               {index + 1}
             </span>
             <h2 className="font-semibold leading-8 lg:leading-normal">{step.title}</h2>
-            <p className="mt-1 text-sm leading-6 text-soft text-pretty">{step.text}</p>
+            <p className="mt-1 text-sm leading-6 text-soft">{step.text}</p>
           </li>
         ))}
       </ol>

@@ -33,7 +33,7 @@ const SOURCES = [
 ]
 
 const LIMITATIONS = [
-  "A junction is scored on all its main roads within 250 m together, so one jammed approach can be worse than the score suggests. Its page also shows the slowest quarter of those roads.",
+  "A junction is scored on all its main roads within 250\u00a0m together, so one jammed approach can be worse than the score suggests. Its page also shows the slowest quarter of those roads.",
   "Percentages compare travel time with an empty road; they are not a speed in km/h.",
   "Speeds are TomTom's view of traffic. At night there is little live data, so values lean on TomTom's history.",
 ]
@@ -63,7 +63,7 @@ export default function AboutPage() {
       <Section title="How a reading is made">
         <div className="space-y-4 text-[15px] leading-7 text-soft">
           <p>
-            For each junction, TrafficFlow takes TomTom&apos;s live traffic map and measures every main road within 250 m of it. The
+            For each junction, TrafficFlow takes TomTom&apos;s live traffic map and measures every main road within 250&nbsp;m of it. The
             percentage is how long those roads take to drive when they are empty, divided by how long they take now. 100% is free-flowing
             traffic; 50% means the same drive takes twice as long.
           </p>
@@ -82,7 +82,7 @@ export default function AboutPage() {
 
       <Section title="How often it updates" id="updates">
         <p className="text-[15px] leading-7 text-soft">
-          Every 30 minutes, TrafficFlow reads how traffic is moving around each junction from TomTom and saves the weather at the same
+          Every 30&nbsp;minutes, TrafficFlow reads how traffic is moving around each junction from TomTom and saves the weather at the same
           time. The site checks for new readings every minute. The header on every page shows the time of the latest reading, and says Delayed if a
           reading is late. All times on the site are Indian time.
         </p>

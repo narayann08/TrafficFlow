@@ -27,7 +27,7 @@ export function SiteFooter() {
       <div className="shell grid gap-8 py-12 text-[13px] leading-5 text-muted-foreground md:grid-cols-[1fr_auto_minmax(0,380px)] md:gap-16">
         <div className="space-y-3">
           <Logo />
-          <p className="max-w-xs">Live congestion at 40 Ahmedabad junctions, read every 30 minutes. All times are Indian time.</p>
+          <p className="max-w-xs">Live congestion at 40 Ahmedabad junctions, read every 30&nbsp;minutes. All times are Indian time.</p>
         </div>
         <nav aria-label="Footer">
           <ul className="grid gap-2">
