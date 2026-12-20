@@ -95,7 +95,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
           <Tooltip content={<RowTooltip usualLabel={usualLabel} />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
           {nowMinute != null && <ReferenceLine x={nowMinute} stroke="var(--border-strong)" strokeDasharray="2 3" />}
           <Line
-            type="monotone"
+            type="linear"
             dataKey="usual"
             stroke="var(--muted-foreground)"
             strokeOpacity={day.usual_days < FIRM_USUAL_DAYS ? 0.45 : 1}
@@ -107,7 +107,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
             isAnimationActive={false}
           />
           <Line
-            type="monotone"
+            type="linear"
             dataKey="today"
             stroke="url(#city-day-signal)"
             strokeWidth={2.5}

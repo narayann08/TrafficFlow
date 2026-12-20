@@ -1,20 +1,20 @@
 "use client"
 
 /**
- * history-chart.tsx: the congestion ratio over time (0-100 % of free-flow speed)
- * as a line in the colour of the level it is in, over a faint area; grid lines
- * mark where levels start. Missing collection slots are drawn as gaps, never filled in.
+ * history-chart.tsx: the congestion ratio over time (% of free-flow speed; the axis
+ * starts just under the lowest reading) as straight segments between readings, in the
+ * colour of the level they are in, over a faint area; grid lines mark where levels
+ * start. Missing collection slots are drawn as gaps, never filled in.
  */
 
 import { useState } from "react"
 import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
-import { aloneDot, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
+import { aloneDot, axisFloor, axisTicks, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
 import { clock, formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
 import type { HistoryPoint } from "@/lib/types"
 
-const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
 const TOP_PX = 8
 const AXIS_PX = 28 // height of the time axis under the plot
 const START_HEIGHT_PX = 340
@@ -51,19 +51,20 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
 
   const chartPoints = toChartPoints(points)
   const times = chartPoints.map((point) => point.time)
+  const floor = axisFloor(points.map((point) => point.congestion_ratio))
   const ticks = times.length > 1 ? roundTicks(Math.min(...times), Math.max(...times), hours <= 24 ? 3 * HOUR_MS : 24 * HOUR_MS) : undefined
 
   return (
     <div className="h-64 w-full lg:h-[340px]">
       <ResponsiveContainer width="100%" height="100%" onResize={(_, newHeight) => setHeight(newHeight)}>
         <AreaChart data={chartPoints} margin={{ top: TOP_PX, right: 4, bottom: 0, left: -8 }}>
-          {signalGradient("history-signal", TOP_PX, height - AXIS_PX)}
+          {signalGradient("history-signal", TOP_PX, height - AXIS_PX, floor)}
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis height={AXIS_PX} dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={ticks} tickFormatter={formatTick} minTickGap={36} {...AXIS_PROPS} />
-          <YAxis domain={[0, 1]} ticks={Y_TICKS} tickFormatter={formatPercent} width={44} {...AXIS_PROPS} />
+          <YAxis domain={[floor, 1]} ticks={axisTicks(floor)} interval={0} allowDataOverflow tickFormatter={formatPercent} width={44} {...AXIS_PROPS} />
           <Tooltip content={<PointTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
           <Area
-            type="monotone"
+            type="linear"
             dataKey="ratio"
             stroke="url(#history-signal)"
             strokeWidth={2}

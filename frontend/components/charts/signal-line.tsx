@@ -31,6 +31,21 @@ export function toChartPoints(points: HistoryPoint[]): ChartPoint[] {
   return chartPoints
 }
 
+/**
+ * The bottom of the percentage axis: the lowest value, rounded down to a 10%
+ * step, so the lines use the plot's height instead of floating over an empty third.
+ */
+export function axisFloor(values: number[]): number {
+  if (values.length === 0) return 0
+  return Math.max(0, Math.floor((Math.min(...values) - 0.02) * 10) / 10)
+}
+
+/** Axis ticks from the floor up: the floor itself, then each level's start above it, then 100%. */
+export function axisTicks(floor: number): number[] {
+  const starts = LEVEL_ORDER.map((level) => LEVELS[level].minRatio).filter((ratio) => ratio > floor + 0.05)
+  return [floor, ...starts.sort((a, b) => a - b), 1]
+}
+
 /** Position of a ratio in the plot, as an SVG gradient offset (0 = top, 1 = bottom). */
 function offsetOf(ratio: number, minRatio: number): number {
   return Math.min(1, Math.max(0, (1 - ratio) / (1 - minRatio)))
