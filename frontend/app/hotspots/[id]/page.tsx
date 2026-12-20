@@ -82,16 +82,17 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
       <div className="animate-rise grid grid-cols-[minmax(0,1fr)] gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1fr)_420px] lg:items-end">
         <div className="space-y-5">
           <Breadcrumb name={hotspot.name} />
-          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-            <div>
-              <h1 className="display text-[36px] text-balance sm:text-[48px]">{hotspot.name}</h1>
-              <p className="mt-3 text-[15px] text-soft">
-                {hotspot.area}
-                <SeparatorDot />
-                <span className="text-muted-foreground">main roads within 250&nbsp;m</span>
-              </p>
+          <div>
+            <div className="flex items-start gap-2 sm:gap-3">
+              <h1 className="display min-w-0 text-[36px] text-balance sm:text-[48px]">{hotspot.name}</h1>
+              {/* the star sits on the title's first line: 40 px button against a ~40/50 px line */}
+              <StarButton id={hotspot.id} name={hotspot.name} className="mt-0.5 sm:mt-1.5" />
             </div>
-            <StarButton id={hotspot.id} name={hotspot.name} withLabel />
+            <p className="mt-3 text-[15px] text-soft">
+              {hotspot.area}
+              <SeparatorDot />
+              <span className="text-muted-foreground">main roads within 250&nbsp;m</span>
+            </p>
           </div>
         </div>
         <JunctionMap lat={hotspot.lat} lon={hotspot.lon} level={latest && !latest.is_stale ? latest.level : null} name={hotspot.name} />
