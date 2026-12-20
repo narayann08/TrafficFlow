@@ -10,6 +10,7 @@
 
 import { ChevronDown } from "lucide-react"
 import { JunctionPicker } from "@/components/plan/junction-picker"
+import { TripEnds } from "@/components/plan/trip-ends"
 import { Segmented } from "@/components/ui/segmented"
 import { MAX_ROUTE_JUNCTIONS, type PlanChoice } from "@/hooks/use-plan-choice"
 import { addDays, dayChipLabel, FORECAST_DAYS } from "@/lib/dates"
@@ -69,7 +70,7 @@ export function PlanForm({
   startsLater,
   hasPassed,
 }: {
-  junctions: Pick<LiveHotspot, "id" | "name" | "area">[]
+  junctions: Pick<LiveHotspot, "id" | "name" | "area" | "lat" | "lon">[]
   choice: PlanChoice
   onChange: (choice: PlanChoice) => void
   today: string
@@ -97,6 +98,7 @@ export function PlanForm({
         hint={`Search by name or area. Add up to ${MAX_ROUTE_JUNCTIONS}, in the order you pass them: each is counted when you would reach it.`}
         id="plan-route"
       >
+        <TripEnds junctions={junctions} max={MAX_ROUTE_JUNCTIONS} onFill={(ids) => onChange({ ...choice, ids })} />
         <JunctionPicker
           junctions={junctions}
           chosen={chosen}
