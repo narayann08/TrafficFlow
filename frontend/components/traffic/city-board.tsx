@@ -45,14 +45,14 @@ function Stats({ live }: { live: LiveResponse }) {
       <Stat label="Slow or jammed" value={`${slow} of ${hotspots.length}`} note="junctions under 60%" />
       <Stat
         label="Weather"
-        value={weather ? `${formatNumber(weather.temperature_c)}°` : "n/a"}
+        value={weather ? `${Math.round(weather.temperature_c)}°` : "n/a"}
         note={weather ? `${describeWeather(weather.weather_code)}, ${weather.rain_mm > 0 ? `${formatNumber(weather.rain_mm)} mm rain` : "dry"}` : "not available"}
       />
     </dl>
   )
 }
 
-function Legend({ weekday, usualDays, specialDay }: { weekday: string; usualDays: number; specialDay: string | null }) {
+function Legend({ weekday, usualDays }: { weekday: string; usualDays: number }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted-foreground">
       <span className="inline-flex items-center gap-2">
@@ -63,17 +63,27 @@ function Legend({ weekday, usualDays, specialDay }: { weekday: string; usualDays
         </span>
         Today
       </span>
-      {usualDays > 0 ? (
+      {usualDays > 0 && (
         <span className="inline-flex items-center gap-2">
           <span className="w-4 border-t-[1.5px] border-dashed border-muted-foreground" aria-hidden />
-          {usualDays < FIRM_USUAL_DAYS ? `${weekday} before, only ${usualBasis(usualDays, weekday)} so far` : `Usual ${weekday}, from ${usualBasis(usualDays, weekday)}`}
+          {usualDays < FIRM_USUAL_DAYS ? `Last ${weekday}` : `Usual ${weekday}`}
         </span>
-      ) : (
-        <span>The usual {weekday} line appears after a week of readings</span>
       )}
-      {specialDay && <span>Today is {specialDay}, so it may differ from the usual</span>}
     </div>
   )
+}
+
+/** What the dashed line rests on, under the chart where it has room: "Only 1 earlier Sunday so far." */
+function Caveat({ weekday, usualDays, specialDay }: { weekday: string; usualDays: number; specialDay: string | null }) {
+  const notes = [
+    usualDays === 0
+      ? `The usual ${weekday} line appears after a week of readings.`
+      : usualDays < FIRM_USUAL_DAYS
+        ? `The dashed line is only ${usualBasis(usualDays, weekday)} so far.`
+        : `The dashed line averages ${usualBasis(usualDays, weekday)}.`,
+    specialDay ? `Today is ${specialDay}, so it may differ from the usual.` : "",
+  ].filter(Boolean)
+  return <p className="text-[12px] leading-5 text-muted-foreground">{notes.join(" ")}</p>
 }
 
 function CityToday() {
@@ -86,7 +96,7 @@ function CityToday() {
     <div className="space-y-3">
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">Today across the city</h3>
-        {data && <Legend weekday={weekday} usualDays={data.usual_days} specialDay={data.special_day} />}
+        {data && <Legend weekday={weekday} usualDays={data.usual_days} />}
       </div>
       {error && !data ? (
         <div className="flex h-[176px] flex-col items-center justify-center gap-3 rounded-[8px] bg-muted px-6 text-center text-[13px] text-muted-foreground">
@@ -102,6 +112,7 @@ function CityToday() {
       ) : (
         <CityDayChart day={data} weekday={weekday} nowMinute={nowMinute} />
       )}
+      {data && <Caveat weekday={weekday} usualDays={data.usual_days} specialDay={data.special_day} />}
     </div>
   )
 }
