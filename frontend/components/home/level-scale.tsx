@@ -2,17 +2,18 @@
  * level-scale.tsx: explains the percentages and the four levels with live data.
  * Every junction is a dot on one scale from standstill (left) to free flow
  * (right), above the level it falls in, and each level says what it means for a
- * 10-minute drive. Data: GET /api/traffic/live.
+ * 10-minute drive. Each level gets the same width (Jammed covers 0-40% but is rarely
+ * reached), so the junctions spread out instead of crowding the right half. Data: GET /api/traffic/live.
  */
 
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
 import { formatPercent } from "@/lib/format"
-import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
+import { LEVEL_ORDER, LEVELS, levelMaxRatio, levelOf } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
 const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
-const COLUMN_WIDTH = 0.025 // dots closer than this share a column and stack up
+const COLUMN_WIDTH = 0.02 // dots closer than this (share of the scale) share a column and stack up
 
 const EXAMPLE_TRIP_MIN = 10
 
@@ -26,12 +27,20 @@ function tripText(minRatio: number, maxRatio: number): string {
   return `${fastest}–${Math.round(EXAMPLE_TRIP_MIN / minRatio)} min`
 }
 
-/** Group junctions into narrow columns so dots at nearly the same ratio don't overlap. */
+/** Where a ratio sits on the scale (0 = left, 1 = right): each level takes a quarter. */
+function scalePosition(ratio: number): number {
+  const clamped = Math.min(0.999, Math.max(0, ratio))
+  const level = levelOf(clamped)
+  const { minRatio } = LEVELS[level]
+  const within = (clamped - minRatio) / (levelMaxRatio(level) - minRatio)
+  return (JAMMED_TO_FREE.indexOf(level) + within) / JAMMED_TO_FREE.length
+}
+
+/** Group junctions into narrow columns so dots at nearly the same place don't overlap. */
 function toColumns(hotspots: LiveHotspot[]): { position: number; members: LiveHotspot[] }[] {
   const columns = new Map<number, LiveHotspot[]>()
   for (const hotspot of hotspots) {
-    const ratio = Math.min(0.999, Math.max(0, hotspot.congestion_ratio))
-    const column = Math.floor(ratio / COLUMN_WIDTH + 1e-9)
+    const column = Math.floor(scalePosition(hotspot.congestion_ratio) / COLUMN_WIDTH + 1e-9)
     columns.set(column, [...(columns.get(column) ?? []), hotspot])
   }
   return [...columns].map(([column, members]) => ({ position: (column + 0.5) * COLUMN_WIDTH, members }))
@@ -60,7 +69,7 @@ function Dots({ hotspots }: { hotspots: LiveHotspot[] }) {
 
 export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
   return (
-    <section className="shell py-16 lg:py-24">
+    <section className="shell">
       <div className="grid gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
         <h2 className="display text-[28px] sm:text-[36px]">What the percentages mean</h2>
         <p className="max-w-xl text-[15px] leading-6 text-soft">
@@ -77,7 +86,7 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
             const maxRatio = levelMaxRatio(level)
             const count = hotspots.filter((hotspot) => hotspot.level === level).length
             return (
-              <li key={level} className="min-w-0" style={{ flexGrow: maxRatio - minRatio, flexBasis: 0 }}>
+              <li key={level} className="min-w-0" style={{ flexGrow: 1, flexBasis: 0 }}>
                 <span className="block h-1.5 rounded-full" style={{ backgroundColor: fill }} aria-hidden />
                 <div className="mt-4 flex items-baseline justify-between gap-2 pr-2">
                   <p className="text-sm font-medium" style={{ color: LEVELS[level].color }}>
