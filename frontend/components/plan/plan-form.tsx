@@ -1,8 +1,11 @@
 "use client"
 
 /**
- * plan-form.tsx: the trip planner's choices: up to 3 junctions on the route,
- * the day (today + 6), and the window to leave in (IST, 30-minute steps).
+ * plan-form.tsx: the trip planner's three questions, asked in plain words:
+ * which junctions the trip passes (up to 3), which day (today + 6), and when the
+ * visitor could leave. The window has presets for the usual trips (morning,
+ * midday, evening, whole day) and two selects for anything else, all in
+ * 30-minute steps, Indian time.
  */
 
 import { ChevronDown } from "lucide-react"
@@ -10,18 +13,29 @@ import { JunctionPicker } from "@/components/plan/junction-picker"
 import { Segmented } from "@/components/ui/segmented"
 import { MAX_ROUTE_JUNCTIONS, type PlanChoice } from "@/hooks/use-plan-choice"
 import { addDays, dayChipLabel, FORECAST_DAYS } from "@/lib/dates"
+import { clock, clockRange } from "@/lib/format"
 import type { LiveHotspot } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 const SLOT_TIMES = Array.from({ length: 48 }, (_, slot) => `${String(Math.floor(slot / 2)).padStart(2, "0")}:${slot % 2 ? "30" : "00"}`)
 const END_TIMES = [...SLOT_TIMES.slice(1), "24:00"]
 
-function Step({ number, title, id, children }: { number: number; title: string; id: string; children: React.ReactNode }) {
+const PRESETS = [
+  { name: "Morning", from: "07:00", to: "11:00" },
+  { name: "Midday", from: "11:00", to: "16:00" },
+  { name: "Evening", from: "16:00", to: "21:00" },
+  { name: "Whole day", from: "06:00", to: "22:00" },
+]
+
+function Question({ title, hint, id, children }: { title: string; hint?: string; id: string; children: React.ReactNode }) {
   return (
     <div className="space-y-3 border-t border-border pt-5 first:border-t-0 first:pt-0">
-      <p id={id} className="flex items-baseline gap-3 text-sm font-medium">
-        <span className="readout text-[12px] text-muted-foreground">{String(number).padStart(2, "0")}</span>
-        {title}
-      </p>
+      <div>
+        <p id={id} className="font-semibold">
+          {title}
+        </p>
+        {hint && <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{hint}</p>}
+      </div>
       {children}
     </div>
   )
@@ -36,7 +50,7 @@ function TimeSelect({ id, label, value, times, onChange }: { id: string; label: 
       <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="field readout appearance-none pr-9">
         {times.map((time) => (
           <option key={time} value={time}>
-            {time}
+            {clock(time)}
           </option>
         ))}
       </select>
@@ -78,7 +92,11 @@ export function PlanForm({
 
   return (
     <section className="panel space-y-5 p-5 sm:p-6" aria-label="Your trip">
-      <Step number={1} title={`Junctions on your route, up to ${MAX_ROUTE_JUNCTIONS}`} id="plan-route">
+      <Question
+        title="Which junctions will you pass?"
+        hint={`Search by name or area. Add up to ${MAX_ROUTE_JUNCTIONS}, in any order: the answer averages them.`}
+        id="plan-route"
+      >
         <JunctionPicker
           junctions={junctions}
           chosen={chosen}
@@ -86,16 +104,36 @@ export function PlanForm({
           onChange={(ids) => onChange({ ...choice, ids })}
           labelId="plan-route"
         />
-      </Step>
+      </Question>
 
-      <Step number={2} title="Day" id="plan-day">
+      <Question title="Which day?" id="plan-day">
         <Segmented label="Day" options={days} value={dayOffset} onChange={onDayChange} size="sm" />
-      </Step>
+      </Question>
 
-      <Step number={3} title="Leave between, IST" id="plan-window">
+      <Question title="When could you leave?" hint="Pick a common window, or set the earliest and latest you could set off." id="plan-window">
+        <div className="grid grid-cols-2 gap-2" role="group" aria-label="Common windows">
+          {PRESETS.map((preset) => {
+            const isOn = preset.from === choice.from && preset.to === choice.to
+            return (
+              <button
+                key={preset.name}
+                type="button"
+                aria-pressed={isOn}
+                onClick={() => onChange({ ...choice, from: preset.from, to: preset.to })}
+                className={cn(
+                  "flex flex-col items-start rounded-[8px] border px-3 py-2 text-left transition-colors duration-150 active:scale-[0.98]",
+                  isOn ? "border-accent bg-[color-mix(in_srgb,var(--accent)_8%,var(--card))]" : "border-border-strong bg-card hover:bg-muted",
+                )}
+              >
+                <span className="text-sm font-semibold">{preset.name}</span>
+                <span className="readout text-[12px] text-muted-foreground">{clockRange(preset.from, preset.to)}</span>
+              </button>
+            )
+          })}
+        </div>
         <div className="flex items-center gap-3" role="group" aria-labelledby="plan-window">
           <TimeSelect id="plan-from" label="Earliest" value={choice.from} times={SLOT_TIMES} onChange={setFrom} />
-          <span className="text-[13px] text-muted-foreground">and</span>
+          <span className="text-[13px] text-muted-foreground">to</span>
           <TimeSelect
             id="plan-to"
             label="Latest"
@@ -107,10 +145,10 @@ export function PlanForm({
         {hasPassed && <p className="text-[13px] text-warning">This window has passed for today. Choose later times or another day.</p>}
         {startsLater && (
           <p className="text-[13px] text-muted-foreground">
-            Earlier times today have passed, so this starts at <span className="readout text-foreground">{startsLater}</span>
+            Earlier times today have passed, so this starts at <span className="font-semibold text-foreground">{clock(startsLater)}</span>
           </p>
         )}
-      </Step>
+      </Question>
     </section>
   )
 }

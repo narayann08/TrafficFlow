@@ -2,12 +2,14 @@
 
 /**
  * plan/page.tsx: the trip planner. Pick up to 3 junctions on your route, a day and
- * a window; it shows the best and the busiest time to leave from the forecasts.
+ * a window; it answers "leave at 7 am" from the forecasts, with the busiest time to
+ * avoid. Before anything is chosen, it explains itself and offers a one-click start
+ * (your starred junctions, or the slowest ones right now).
  * The route and window are remembered on this device. For today, half hours that
  * have already passed are skipped: the window starts at the next half hour.
  */
 
-import { Clock, Route } from "lucide-react"
+import { Clock } from "lucide-react"
 import { useState } from "react"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { BestTimeResult } from "@/components/plan/best-time-result"
@@ -18,10 +20,15 @@ import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { useBestTime, useLive } from "@/hooks/use-api"
 import { useNowIst } from "@/hooks/use-now-ist"
+import { MAX_ROUTE_JUNCTIONS } from "@/hooks/use-plan-choice"
 import { usePlanChoice } from "@/hooks/use-plan-choice"
+import { useStarred } from "@/hooks/use-starred"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { ApiError } from "@/lib/api"
 import { addDays, nextSlotTime } from "@/lib/dates"
+import { clock } from "@/lib/format"
+import type { LiveHotspot } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 function WindowPassed({ now, to, onTomorrow }: { now: string; to: string; onTomorrow: () => void }) {
   return (
@@ -29,7 +36,7 @@ function WindowPassed({ now, to, onTomorrow }: { now: string; to: string; onTomo
       icon={Clock}
       className="min-h-[320px] justify-center"
       title="This window has passed for today"
-      message={`It's ${now} IST, and your window ends at ${to}. Choose a later window, or plan for tomorrow.`}
+      message={`It's ${clock(now)}, and your window ends at ${clock(to)}. Choose a later window, or plan for tomorrow.`}
     >
       <button type="button" className="btn btn-secondary mt-5" onClick={onTomorrow}>
         Plan for tomorrow
@@ -38,22 +45,63 @@ function WindowPassed({ now, to, onTomorrow }: { now: string; to: string; onTomo
   )
 }
 
-function Result({ ids, date, from, to }: { ids: string[]; date: string; from: string; to: string }) {
+const HOW_IT_WORKS = [
+  { title: "Add the junctions you pass", text: "Up to three on your route, like the signals you always get stuck at." },
+  { title: "Say when you could leave", text: "Pick a day this week and a window, such as 7 to 11 in the morning." },
+  { title: "Get one time to leave", text: "TrafficFlow checks every half hour in that window against the forecast and picks the freest." },
+]
+
+/** Shown before any junction is chosen: what the planner does, and a one-click start. */
+function GettingStarted({ junctions, onStart }: { junctions: LiveHotspot[]; onStart: (ids: string[]) => void }) {
+  const { starredIds } = useStarred()
+  const known = new Set(junctions.map((junction) => junction.id))
+  const starred = starredIds.filter((id) => known.has(id)).slice(0, MAX_ROUTE_JUNCTIONS)
+  const slowest = [...junctions].sort((a, b) => a.congestion_ratio - b.congestion_ratio).slice(0, 2)
+
+  return (
+    <section className="panel p-5 sm:p-6" aria-labelledby="plan-how">
+      <h2 id="plan-how" className="font-semibold">
+        How it works
+      </h2>
+      <ol className="mt-4 space-y-4">
+        {HOW_IT_WORKS.map((step, index) => (
+          <li key={step.title} className="grid grid-cols-[24px_minmax(0,1fr)] gap-3">
+            <span className="grid size-6 place-items-center rounded-full bg-muted text-[12px] font-semibold text-soft" aria-hidden>
+              {index + 1}
+            </span>
+            <div>
+              <p className="text-sm font-semibold">{step.title}</p>
+              <p className="mt-0.5 text-[13px] leading-5 text-soft">{step.text}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+      <div className="mt-6 border-t border-border pt-5">
+        <p className="text-[13px] text-soft">Not sure where to start?</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          {starred.length > 0 && (
+            <button type="button" className="btn btn-secondary" onClick={() => onStart(starred)}>
+              Use your {starred.length === 1 ? "starred junction" : `${starred.length} starred junctions`}
+            </button>
+          )}
+          {slowest.length > 0 && (
+            <button type="button" className={cn("btn h-auto min-h-10 py-2 text-left whitespace-normal", starred.length > 0 ? "btn-ghost" : "btn-secondary")} onClick={() => onStart(slowest.map((junction) => junction.id))}>
+              Try {slowest.map((junction) => junction.name).join(" and ")}
+            </button>
+          )}
+        </div>
+        {slowest.length > 0 && <p className="mt-2 text-[12px] text-muted-foreground">The {slowest.length === 1 ? "slowest junction" : "two slowest junctions"} at the last reading</p>}
+      </div>
+    </section>
+  )
+}
+
+function Result({ ids, date, from, to, isToday }: { ids: string[]; date: string; from: string; to: string; isToday: boolean }) {
   const { data, error, isLoading, mutate } = useBestTime(ids, date, from, to)
-  if (ids.length === 0) {
-    return (
-      <EmptyCard
-        icon={Route}
-        className="min-h-[320px] justify-center"
-        title="Add the junctions you pass"
-        message="Pick one to three junctions on your route, and the best half hour to leave appears here, with the busiest one to avoid."
-      />
-    )
-  }
   if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
   if (isLoading) return <LoadingCard lines={8} />
   if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
-  return <BestTimeResult data={data} junctionCount={ids.length} />
+  return <BestTimeResult data={data} junctionCount={ids.length} isToday={isToday} />
 }
 
 export default function PlanPage() {
@@ -73,8 +121,8 @@ export default function PlanPage() {
   return (
     <PageContainer className="space-y-10">
       <PageHeader
-        title="Plan a trip"
-        lead="Choose the junctions on your route and when you could leave. TrafficFlow finds the half hour when they are expected to be freest."
+        title="When should I leave?"
+        lead="Tell us which junctions your trip passes and when you could set off. You get the half hour when they should be freest, and the one to avoid."
       />
       {live.error ? (
         <ErrorCard error={live.error} onRetry={() => live.mutate()} />
@@ -95,10 +143,12 @@ export default function PlanPage() {
             startsLater={from !== choice.from && !hasPassed ? from : null}
             hasPassed={hasPassed}
           />
-          {hasPassed && now && ids.length > 0 ? (
+          {ids.length === 0 ? (
+            <GettingStarted junctions={junctions} onStart={(startIds) => setChoice({ ...choice, ids: startIds })} />
+          ) : hasPassed && now ? (
             <WindowPassed now={now} to={choice.to} onTomorrow={() => setDayOffset(1)} />
           ) : (
-            <Result ids={ids} date={addDays(today, dayOffset)} from={from} to={choice.to} />
+            <Result ids={ids} date={addDays(today, dayOffset)} from={from} to={choice.to} isToday={dayOffset === 0} />
           )}
         </div>
       )}

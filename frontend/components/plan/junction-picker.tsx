@@ -64,11 +64,10 @@ export function JunctionPicker({
   return (
     <div className="space-y-3">
       {chosen.length > 0 && (
-        <ol className="space-y-2">
-          {chosen.map((id, index) => (
+        <ul className="space-y-2">
+          {chosen.map((id) => (
             <li key={id} className="flex h-10 items-center gap-3 rounded-[8px] bg-muted pr-1 pl-3 text-sm">
-              <span className="readout text-[12px] text-muted-foreground">{index + 1}</span>
-              <span className="min-w-0 truncate font-medium">{byId.get(id)?.name}</span>
+              <span className="min-w-0 truncate font-semibold">{byId.get(id)?.name}</span>
               <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground sm:block">{byId.get(id)?.area}</span>
               <button
                 type="button"
@@ -80,7 +79,7 @@ export function JunctionPicker({
               </button>
             </li>
           ))}
-        </ol>
+        </ul>
       )}
 
       <div className="relative">
