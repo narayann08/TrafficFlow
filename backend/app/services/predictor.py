@@ -17,6 +17,7 @@ A new champion is picked up within 10 minutes, without restarting the server.
 import logging
 import threading
 from datetime import UTC, date, datetime, timedelta
+from itertools import pairwise
 
 import numpy as np
 import pandas as pd
@@ -24,6 +25,7 @@ import pandas as pd
 from app.config import settings
 from app.db import get_db
 from app.errors import ApiError
+from app.hotspots import get_hotspot
 from app.levels import ratio_to_level
 from app.ml import model_store
 from app.ml.baseline import (
@@ -387,14 +389,66 @@ def make_hints(
     return notes[: MAX_HINTS - 1] + [busiest_hint(slots)]
 
 
+# Reaching the later junctions of a route takes time: they are counted when you get there.
+ROAD_DETOUR = 1.3  # roads are about this much longer than the straight line
+CITY_SPEED_KMH = 20  # a typical Ahmedabad driving speed, to turn distance into minutes
+EARTH_RADIUS_KM = 6371
+
+
+def straight_km(a: dict, b: dict) -> float:
+    """Straight-line distance between two junctions (haversine)."""
+    lat1, lon1, lat2, lon2 = map(np.radians, (a["lat"], a["lon"], b["lat"], b["lon"]))
+    h = (
+        np.sin((lat2 - lat1) / 2) ** 2
+        + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
+    )
+    return float(2 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(h)))
+
+
+def arrival_minutes(hotspot_ids: list[str]) -> list[int]:
+    """Minutes after leaving the first junction that you reach each one, in route order.
+
+    A rough estimate: the straight line, made longer for the roads' detours, at a
+    typical city speed. A junction without coordinates adds no time.
+    """
+    junctions = [get_hotspot(hotspot_id) for hotspot_id in hotspot_ids]
+    minutes, total = [0], 0.0
+    for before, after in pairwise(junctions):
+        if before and after:
+            total += straight_km(before, after) * ROAD_DETOUR / CITY_SPEED_KMH * 60
+        minutes.append(round(total))
+    return minutes
+
+
+def ratio_after(slots: list[dict], index: int, minutes: int) -> float:
+    """The forecast `minutes` after slot `index`, between the two slots around it.
+
+    Past the last slot of the day it keeps the last value."""
+    position = index + minutes / settings.collect_interval_min
+    low = min(int(position), len(slots) - 1)
+    high = min(low + 1, len(slots) - 1)
+    share = position - int(position) if low < len(slots) - 1 else 0.0
+    return (1 - share) * slots[low]["predicted_ratio"] + share * slots[high][
+        "predicted_ratio"
+    ]
+
+
 def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) -> dict:
-    """Average the forecasts of the junctions on a route per slot, inside a time window."""
+    """The freest and busiest time to leave on a route of 1-3 junctions, in a window.
+
+    For each half hour you could leave in, each junction's forecast is read at the
+    time you would reach it (see arrival_minutes), and the route is their average.
+    """
     per_hotspot = [forecast_day(h, local_date)["slots"] for h in hotspot_ids]
+    arrivals = arrival_minutes(hotspot_ids)
     options = []
-    for same_time in zip(*per_hotspot, strict=True):
-        local_time = same_time[0]["local_time"]
+    for index, slot in enumerate(per_hotspot[0]):
+        local_time = slot["local_time"]
         if start <= local_time < end:  # "HH:MM" strings compare correctly
-            average = sum(s["predicted_ratio"] for s in same_time) / len(same_time)
+            average = sum(
+                ratio_after(slots, index, minutes)
+                for slots, minutes in zip(per_hotspot, arrivals, strict=True)
+            ) / len(per_hotspot)
             options.append(
                 {
                     "local_time": local_time,
@@ -407,6 +461,7 @@ def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) ->
     return {
         "date": local_date.isoformat(),
         "hotspots": hotspot_ids,
+        "arrival_minutes": arrivals,
         **status(),
         "options": ranked,
         "best": ranked[0],

@@ -172,7 +172,8 @@ class BestTimeOption(BaseModel):
 
 class BestTimeResponse(ModelStatus):
     date: str
-    hotspots: list[str]
+    hotspots: list[str]  # in route order
+    arrival_minutes: list[int]  # when each junction is reached, after the first
     options: list[BestTimeOption]  # best (freest) first
     best: BestTimeOption
     worst: BestTimeOption
