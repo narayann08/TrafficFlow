@@ -10,15 +10,16 @@
 
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
-import { Info } from "lucide-react"
+import { Info, LocateFixed } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
+import { useRef, useState, type MutableRefObject } from "react"
 import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMapEvents } from "react-leaflet"
 import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
+import { Lamp, LevelTag } from "@/components/ui/lamp"
 import { formatPercent } from "@/lib/format"
-import { LEVELS } from "@/lib/levels"
+import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
 const AHMEDABAD_CENTRE: [number, number] = [23.0225, 72.5714]
@@ -45,16 +46,42 @@ function markerIcon(hotspot: LiveHotspot, isFocused: boolean, isLabelled: boolea
   })
 }
 
-/** What the roads and markers mean: a "Key" chip that opens, closed on phones so it doesn't hide the map. */
-function MapKey() {
+/** Visual key with real swatches: closed on phones so it doesn't hide the map. */
+function MapKey({ hasRoads }: { hasRoads: boolean }) {
   const [isOpen, setIsOpen] = useState(() => window.matchMedia("(min-width: 1024px)").matches)
   return (
     <div className="absolute bottom-8 left-3 z-[1000] flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
       {isOpen && (
-        <p id="map-key" className="rounded-[8px] border border-border bg-card/95 px-3 py-2 text-[12px] leading-5 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm">
-          <span className="font-medium text-foreground">Roads:</span> live, faint when free flowing.{" "}
-          <span className="font-medium text-foreground">Markers:</span> our readings, every 30&nbsp;min. Slow ones show their %.
-        </p>
+        <div
+          id="map-key"
+          className="animate-pop space-y-2 rounded-[10px] border border-border bg-card/95 px-3 py-2.5 text-[12px] leading-4 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm"
+        >
+          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            {LEVEL_ORDER.map((level) => (
+              <li key={level} className="inline-flex items-center gap-1.5 text-foreground">
+                <Lamp level={level} />
+                <span>{LEVELS[level].label}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex h-4 items-center gap-1 rounded-full border border-border-strong bg-card px-1.5 text-[10px] font-medium text-foreground">
+                <span className="size-1.5 rounded-full" style={{ backgroundColor: LEVELS.high.fill }} />
+                52%
+              </span>
+              Slow junction
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className="inline-block size-2.5 rounded-full border-2 border-card shadow-[0_0_0_1px_var(--border-strong)]"
+                style={{ backgroundColor: LEVELS.low.fill }}
+              />
+              Moving freely
+            </span>
+            {hasRoads && <span>Roads: live traffic</span>}
+          </div>
+        </div>
       )}
       <button
         type="button"
@@ -70,14 +97,38 @@ function MapKey() {
   )
 }
 
-function ZoomWatcher({ onZoom }: { onZoom: (zoom: number) => void }) {
-  const map = useMapEvents({ zoomend: () => onZoom(map.getZoom()) })
+function MapWatcher({
+  programmaticRef,
+  onZoom,
+  onUserMove,
+  onAutoFit,
+}: {
+  programmaticRef: MutableRefObject<boolean>
+  onZoom: (zoom: number) => void
+  onUserMove: () => void
+  onAutoFit: () => void
+}) {
+  const map = useMapEvents({
+    zoomend: () => onZoom(map.getZoom()),
+    moveend: () => {
+      if (programmaticRef.current) {
+        programmaticRef.current = false
+        onAutoFit()
+      } else {
+        onUserMove()
+      }
+    },
+  })
   return null
 }
 
 export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: TrafficMapProps) {
   const [hasRoads, setHasRoads] = useState(false)
   const [zoom, setZoom] = useState(CITY_ZOOM)
+  const [isMoved, setIsMoved] = useState(false)
+  const [resetToken, setResetToken] = useState(0)
+  const programmaticRef = useRef(false)
+
   return (
     <>
       <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom={false} className="h-full w-full">
@@ -87,43 +138,60 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
           attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors, traffic data &copy; TomTom'
         />
         {ROADS_KEY && <TrafficRoads apiKey={ROADS_KEY} onStatusChange={setHasRoads} />}
-        <FitToHotspots hotspots={hotspots} />
+        <FitToHotspots hotspots={hotspots} resetToken={resetToken} programmaticRef={programmaticRef} />
         <WheelZoomAfterClick />
-        <ZoomWatcher onZoom={setZoom} />
+        <MapWatcher
+          programmaticRef={programmaticRef}
+          onZoom={setZoom}
+          onUserMove={() => setIsMoved(true)}
+          onAutoFit={() => setIsMoved(false)}
+        />
         {hotspots.map((hotspot) => {
           const isFocused = focusedId === hotspot.id
           const isLabelled = isFocused || zoom >= LABEL_ALL_ZOOM || (LEVELS[hotspot.level].pulse && !hotspot.is_stale)
           return (
-          <Marker
-            key={hotspot.id}
-            position={[hotspot.lat, hotspot.lon]}
-            icon={markerIcon(hotspot, isFocused, isLabelled)}
-            // focused on top, then labels, slowest first
-            zIndexOffset={(isFocused ? 2000 : isLabelled ? 1000 : 0) + Math.round((1 - hotspot.congestion_ratio) * 100)}
-            eventHandlers={{ mouseover: () => onFocusChange(hotspot.id), mouseout: () => onFocusChange(null) }}
-          >
-            <Tooltip direction="top" offset={[0, isLabelled ? -14 : -8]} className="tf-tooltip">
-              {hotspot.name}
-            </Tooltip>
-            <Popup>
-              <p className="!m-0 text-sm font-medium">{hotspot.name}</p>
-              <p className="!m-0 mt-1 flex items-center gap-2 text-[12px]">
-                <span className="font-medium" style={{ color: LEVELS[hotspot.level].color }}>
-                  {LEVELS[hotspot.level].label}
-                </span>
-                <span className="readout text-muted-foreground">
-                  {formatPercent(hotspot.congestion_ratio)} of free flow{hotspot.is_stale && ", delayed"}
-                </span>
-              </p>
-              <Link href={`/hotspots/${hotspot.id}`} className="btn btn-secondary mt-3 h-8 w-full text-[13px] !text-foreground">
-                Open junction
-              </Link>
-            </Popup>
-          </Marker>
+            <Marker
+              key={hotspot.id}
+              position={[hotspot.lat, hotspot.lon]}
+              icon={markerIcon(hotspot, isFocused, isLabelled)}
+              // focused on top, then labels, slowest first
+              zIndexOffset={(isFocused ? 2000 : isLabelled ? 1000 : 0) + Math.round((1 - hotspot.congestion_ratio) * 100)}
+              eventHandlers={{ mouseover: () => onFocusChange(hotspot.id), mouseout: () => onFocusChange(null) }}
+            >
+              <Tooltip direction="top" offset={[0, isLabelled ? -14 : -8]} className="tf-tooltip">
+                {hotspot.name}
+              </Tooltip>
+              <Popup>
+                <p className="!m-0 pr-6 text-sm font-semibold">{hotspot.name}</p>
+                <p className="!mx-0 !mt-1.5 !mb-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
+                  <LevelTag level={hotspot.level} className="text-[12px]" />
+                  <span className="readout text-muted-foreground">
+                    {formatPercent(hotspot.congestion_ratio)} of free flow{hotspot.is_stale && ", delayed"}
+                  </span>
+                </p>
+                <Link href={`/hotspots/${hotspot.id}`} className="btn btn-secondary mt-3 h-8 w-full text-[13px] !text-foreground">
+                  Open junction
+                </Link>
+              </Popup>
+            </Marker>
           )
         })}
       </MapContainer>
-      {hasRoads && <MapKey />}
+      <MapKey hasRoads={hasRoads} />
+      {isMoved && hotspots.length > 0 && (
+        <button
+          type="button"
+          onClick={() => {
+            setResetToken((token) => token + 1)
+            setIsMoved(false)
+          }}
+          className="animate-pop absolute right-3 bottom-8 z-[1000] inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-card/95 px-3 text-[12px] font-medium shadow-[var(--shadow-sm)] backdrop-blur-sm transition-colors hover:bg-muted"
+          aria-label="Reset map view to show all junctions"
+        >
+          <LocateFixed className="size-3.5" strokeWidth={1.75} aria-hidden />
+          Reset view
+        </button>
+      )}
     </>
   )
 }

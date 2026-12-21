@@ -41,7 +41,7 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
         if (isSearching) onOpenFirst()
       }}
     >
-      <p role="status" className="readout order-last text-[13px] text-muted-foreground sm:order-first">
+      <p role="status" className={isSearching ? "readout order-last text-[13px] text-muted-foreground sm:order-first" : "sr-only"}>
         {isSearching ? `${matchCount} of ${totalCount} junctions` : ""}
       </p>
       <div className="relative w-full sm:w-80">
@@ -56,9 +56,9 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
           placeholder="Search junction or area"
           autoComplete="off"
           enterKeyHint="go"
-          className="field pr-12 pl-9"
+          className="field pr-11 pl-9"
         />
-        {query !== "" && (
+        {query !== "" ? (
           <button
             type="button"
             onClick={() => onQueryChange("")}
@@ -67,6 +67,13 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
           >
             <X className="size-4" strokeWidth={1.75} aria-hidden />
           </button>
+        ) : (
+          <kbd
+            aria-hidden
+            className="pointer-events-none absolute top-1/2 right-2.5 hidden size-5 -translate-y-1/2 place-items-center rounded-[4px] border border-border-strong bg-muted text-[11px] font-medium text-muted-foreground sm:grid"
+          >
+            /
+          </kbd>
         )}
       </div>
     </form>

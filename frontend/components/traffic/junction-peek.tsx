@@ -22,7 +22,8 @@ const GAP_PX = 12
 const RECENT_READINGS = 8
 
 function RecentBars({ id }: { id: string }) {
-  const { data } = useHistory(id, 24)
+  const { data, error } = useHistory(id, 24)
+  if (error && !data) return <p className="text-[12px] text-muted-foreground">Recent readings unavailable</p>
   if (!data) return <Skeleton className="h-10 w-full" />
   const recent = data.points.slice(-RECENT_READINGS)
   if (recent.length === 0) return <p className="text-[12px] text-muted-foreground">No readings in the last 24 hours</p>
@@ -46,7 +47,8 @@ function RecentBars({ id }: { id: string }) {
 }
 
 function UsualLine({ hotspot }: { hotspot: LiveHotspot }) {
-  const { data } = usePattern(hotspot.id)
+  const { data, error } = usePattern(hotspot.id)
+  if (error && !data) return <p className="text-[12px] text-muted-foreground">Usual pattern unavailable</p>
   if (!data) return <Skeleton className="h-4 w-2/3" />
   const cell = usualCell(data.cells, new Date(hotspot.slot_time))
   if (!cell) return <p className="text-[13px] text-muted-foreground">No usual yet for this hour</p>

@@ -8,7 +8,6 @@
  * pointer on a row opens a hover card comparing now with usual; clicking opens the junction.
  */
 
-import { Star } from "lucide-react"
 import Link from "next/link"
 import { useEffect, useRef, useState } from "react"
 import { JunctionPeek } from "@/components/traffic/junction-peek"
@@ -35,16 +34,16 @@ interface RowProps {
   rank: number | null // null in A to Z order, where a slowness rank would read as a list number
   className?: string
   isFocused: boolean
-  isStarred: boolean
   onEnter: (hotspot: LiveHotspot, row: HTMLElement, byPointer: boolean) => void
   onLeave: () => void
 }
 
-function HotspotRow({ hotspot, rank, className, isFocused, isStarred, onEnter, onLeave }: RowProps) {
+function HotspotRow({ hotspot, rank, className, isFocused, onEnter, onLeave }: RowProps) {
   const rowRef = useRef<HTMLLIElement>(null)
   return (
     <li
       ref={rowRef}
+      data-hotspot-id={hotspot.id}
       className={cn("group flex items-center pr-2 transition-colors duration-150", isFocused ? "bg-muted" : "hover:bg-muted/70", className)}
     >
       <Link
@@ -53,11 +52,12 @@ function HotspotRow({ hotspot, rank, className, isFocused, isStarred, onEnter, o
         onMouseLeave={onLeave}
         onFocus={() => rowRef.current && onEnter(hotspot, rowRef.current, false)}
         onBlur={onLeave}
-        className="grid min-w-0 flex-1 grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-2 py-2.5 pl-4 outline-offset-[-2px]"
+        className={cn(
+          "grid min-w-0 flex-1 items-center gap-x-2 py-2.5 pl-4 outline-offset-[-2px]",
+          rank !== null ? "grid-cols-[1.75rem_minmax(0,1fr)_auto]" : "grid-cols-[minmax(0,1fr)_auto]",
+        )}
       >
-        <span className="readout text-[13px] text-muted-foreground">
-          {isStarred ? <Star className="size-3.5 fill-current text-accent" strokeWidth={1.75} aria-label="Starred" /> : rank}
-        </span>
+        {rank !== null && <span className="readout text-[13px] text-muted-foreground">{rank}</span>}
         <span className="min-w-0">
           <span className="flex items-center gap-2">
             <span className="truncate text-sm font-medium">{hotspot.name}</span>
@@ -72,7 +72,7 @@ function HotspotRow({ hotspot, rank, className, isFocused, isStarred, onEnter, o
           <LevelTag level={hotspot.level} className="text-[12px]" />
         </span>
       </Link>
-      <StarButton id={hotspot.id} name={hotspot.name} className="ml-1 opacity-60 group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100" />
+      <StarButton id={hotspot.id} name={hotspot.name} className="ml-1 lg:opacity-60 lg:group-hover:opacity-100 focus-visible:opacity-100 aria-pressed:opacity-100" />
     </li>
   )
 }
@@ -100,8 +100,23 @@ export function HotspotList({
   const [peek, setPeek] = useState<{ hotspot: LiveHotspot; anchor: DOMRect } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   const listRef = useRef<HTMLOListElement>(null)
+  const hoveringListRef = useRef(false)
 
   useEffect(() => () => clearTimeout(timer.current), [])
+
+  // When a marker is hovered on the map (desktop), gently bring its row into view inside the list.
+  useEffect(() => {
+    if (!focusedId || hoveringListRef.current || !window.matchMedia("(min-width: 1024px)").matches) return
+    const list = listRef.current
+    const row = list?.querySelector<HTMLElement>(`[data-hotspot-id="${CSS.escape(focusedId)}"]`)
+    if (!list || !row) return
+    const listRect = list.getBoundingClientRect()
+    const rowRect = row.getBoundingClientRect()
+    if (rowRect.top < listRect.top || rowRect.bottom > listRect.bottom) {
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      row.scrollIntoView({ block: "nearest", behavior: smooth ? "smooth" : "auto" })
+    }
+  }, [focusedId])
 
   // a scrolling list moves the rows away from the card: close it
   useEffect(() => {
@@ -116,6 +131,7 @@ export function HotspotList({
   }, [])
 
   function enter(hotspot: LiveHotspot, row: HTMLElement, byPointer: boolean) {
+    hoveringListRef.current = true
     onFocusChange(hotspot.id)
     clearTimeout(timer.current)
     if (!byPointer || !window.matchMedia("(hover: hover) and (min-width: 1024px)").matches) return
@@ -123,6 +139,7 @@ export function HotspotList({
   }
 
   function leave() {
+    hoveringListRef.current = false
     onFocusChange(null)
     clearTimeout(timer.current)
     setPeek(null)
@@ -149,15 +166,18 @@ export function HotspotList({
             rank={order === "slowest" ? hotspots.indexOf(hotspot) + 1 : null}
             className={isCut && index >= PHONE_ROWS ? "max-lg:hidden" : undefined}
             isFocused={focusedId === hotspot.id}
-            isStarred={starredIds.includes(hotspot.id)}
             onEnter={enter}
             onLeave={leave}
           />
         ))}
       </ol>
-      {isCut && (
-        <button type="button" className="btn btn-ghost h-12 w-full rounded-none border-t border-border lg:hidden" onClick={() => setShowAll(true)}>
-          Show all {matches.length} junctions
+      {!isSearching && matches.length > PHONE_ROWS && (
+        <button
+          type="button"
+          className="btn btn-ghost h-12 w-full rounded-none border-t border-border lg:hidden"
+          onClick={() => setShowAll((was) => !was)}
+        >
+          {showAll ? `Show top ${PHONE_ROWS}` : `Show all ${matches.length} junctions`}
         </button>
       )}
       {peek && <JunctionPeek hotspot={peek.hotspot} anchor={peek.anchor} />}
