@@ -18,7 +18,8 @@ import type { LiveHotspot } from "@/lib/types"
 import { compareWithUsual, usualCell } from "@/lib/usual"
 
 function UsualLine({ hotspot }: { hotspot: LiveHotspot }) {
-  const { data } = usePattern(hotspot.id)
+  const { data, error } = usePattern(hotspot.id)
+  if (error && !data) return <p className="text-[13px] text-muted-foreground">Usual pattern unavailable</p>
   if (!data) return <Skeleton className="h-4 w-40" />
   const cell = usualCell(data.cells, new Date(hotspot.slot_time))
   if (!cell) return <p className="text-[13px] text-muted-foreground">No usual for this hour yet</p>
@@ -36,10 +37,10 @@ function UsualLine({ hotspot }: { hotspot: LiveHotspot }) {
 
 function JunctionCard({ hotspot }: { hotspot: LiveHotspot }) {
   return (
-    <li className="panel group relative flex flex-col gap-4 p-5 transition-colors duration-150 hover:border-border-strong">
+    <li className="panel group relative flex flex-col gap-4 p-5 transition-colors duration-150 hover:border-border-strong has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-accent has-[a:focus-visible]:ring-offset-2 has-[a:focus-visible]:ring-offset-background">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <Link href={`/hotspots/${hotspot.id}`} className="block truncate font-semibold after:absolute after:inset-0 after:content-['']">
+          <Link href={`/hotspots/${hotspot.id}`} className="block truncate font-semibold outline-none after:absolute after:inset-0 after:content-['']">
             {hotspot.name}
           </Link>
           <p className="truncate text-[13px] text-muted-foreground">{hotspot.is_stale ? "Reading delayed" : hotspot.area}</p>

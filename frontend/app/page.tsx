@@ -10,7 +10,10 @@
 import { Radio } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useEffect, useMemo, useRef, useState } from "react"
+import { ClosingCta } from "@/components/home/closing-cta"
+import { HomeFaq } from "@/components/home/home-faq"
 import { LevelScale } from "@/components/home/level-scale"
+import { WhatTrafficFlowDoes } from "@/components/home/what-it-does"
 import { YourJunctions } from "@/components/home/your-junctions"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { EmptyCard } from "@/components/states/empty-card"
@@ -100,14 +103,21 @@ function useNewReadingToast(updatedAt: string | null | undefined) {
 
 function LoadingLive() {
   return (
-    <div className="shell grid items-center gap-10 pt-10 pb-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:pt-20" aria-busy="true" aria-label="Loading">
-      <div className="space-y-5">
-        <Skeleton className="h-14 w-full max-w-md" />
-        <Skeleton className="h-14 w-3/4 max-w-sm" />
-        <Skeleton className="h-4 w-full max-w-lg" />
-        <Skeleton className="h-4 w-2/3 max-w-md" />
+    <div className="hero-stage border-b border-border" aria-busy="true" aria-label="Loading">
+      <div className="shell grid items-center gap-10 py-10 sm:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,560px)] lg:gap-16 lg:py-16">
+        <div className="space-y-5">
+          <Skeleton className="h-8 w-56 rounded-full" />
+          <Skeleton className="h-14 w-full max-w-md" />
+          <Skeleton className="h-14 w-3/4 max-w-sm" />
+          <Skeleton className="h-4 w-full max-w-lg" />
+          <Skeleton className="h-4 w-2/3 max-w-md" />
+          <div className="flex gap-3 pt-2">
+            <Skeleton className="h-11 w-40 rounded-[8px]" />
+            <Skeleton className="h-11 w-44 rounded-[8px]" />
+          </div>
+        </div>
+        <Skeleton className="h-[520px] w-full rounded-[16px]" />
       </div>
-      <Skeleton className="h-[520px] w-full rounded-[16px]" />
     </div>
   )
 }
@@ -138,7 +148,10 @@ export default function LivePage() {
       <LiveHero live={data} />
       <YourJunctions hotspots={data.hotspots} />
       <LiveBoard live={data} />
+      <WhatTrafficFlowDoes live={data} />
       <LevelScale hotspots={data.hotspots} />
+      <HomeFaq />
+      <ClosingCta />
     </div>
   )
 }

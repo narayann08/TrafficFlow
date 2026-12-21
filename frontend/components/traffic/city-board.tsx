@@ -16,7 +16,7 @@ import { useCityDay } from "@/hooks/use-api"
 import { useCountUp } from "@/hooks/use-count-up"
 import { useNowIst } from "@/hooks/use-now-ist"
 import { FIRM_USUAL_DAYS, usualBasis } from "@/lib/city-day"
-import { formatNumber, formatPercent } from "@/lib/format"
+import { formatIstTime, formatNumber, formatPercent } from "@/lib/format"
 import type { LiveResponse } from "@/lib/types"
 import { weekdayName } from "@/lib/usual"
 import { describeWeather } from "@/lib/weather"
@@ -25,9 +25,9 @@ const TOP_COUNT = 3
 
 function Stat({ label, value, note }: { label: string; value: React.ReactNode; note: string }) {
   return (
-    <div className="min-w-0 px-4 first:pl-0 last:pr-0 sm:px-6">
+    <div className="min-w-0 px-2.5 first:pl-0 last:pr-0 sm:px-5">
       <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="figure readout mt-2 text-[26px] whitespace-nowrap sm:text-[30px]">{value}</dd>
+      <dd className="figure readout mt-2 text-[22px] whitespace-nowrap sm:text-[30px]">{value}</dd>
       <dd className="mt-1.5 text-[12px] leading-4 text-muted-foreground">{note}</dd>
     </div>
   )
@@ -48,7 +48,7 @@ function Stats({ live }: { live: LiveResponse }) {
           <>
             {slow}
             {/* the total small and unbroken, so a phone never wraps "5 of / 40" */}
-            <span className="text-[15px] font-normal tracking-normal text-muted-foreground">&nbsp;of&nbsp;{hotspots.length}</span>
+            <span className="text-[13px] font-normal tracking-normal text-muted-foreground sm:text-[15px]">&nbsp;of&nbsp;{hotspots.length}</span>
           </>
         }
         note="junctions under 60%"
@@ -56,7 +56,7 @@ function Stats({ live }: { live: LiveResponse }) {
       <Stat
         label="Weather"
         value={weather ? `${Math.round(weather.temperature_c)}°` : "n/a"}
-        note={weather ? `${describeWeather(weather.weather_code)}, ${weather.rain_mm > 0 ? `${formatNumber(weather.rain_mm)} mm rain` : "dry"}` : "not available"}
+        note={weather ? `${describeWeather(weather.weather_code)}, ${weather.rain_mm > 0 ? `${formatNumber(weather.rain_mm)}\u00a0mm rain` : "dry"}` : "not available"}
       />
     </dl>
   )
@@ -132,8 +132,11 @@ export function CityBoard({ live }: { live: LiveResponse }) {
   return (
     <section className="panel overflow-hidden shadow-[var(--shadow-float)]" aria-label="City summary">
       <div className="flex h-12 items-center justify-between gap-3 border-b border-border px-5 sm:px-6">
-        <h2 className="text-sm font-semibold">{city.name} right now</h2>
-        {city.level && <LevelTag level={city.level} />}
+        <div className="flex items-baseline gap-2.5 min-w-0">
+          <h2 className="truncate text-sm font-semibold">{city.name} right now</h2>
+          {live.updated_at && <span className="readout shrink-0 text-[12px] text-muted-foreground">{formatIstTime(live.updated_at)}</span>}
+        </div>
+        {city.level && <LevelTag level={city.level} className="shrink-0" />}
       </div>
       <div className="space-y-6 p-5 sm:p-6">
         <Stats live={live} />

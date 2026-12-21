@@ -1,19 +1,26 @@
+"use client"
+
 /**
  * level-scale.tsx: explains the percentages and the four levels with live data.
  * Every junction is a dot on one scale from standstill (left) to free flow
- * (right), above the level it falls in, and each level says what it means for a
- * 10-minute drive. Each level gets the same width (Jammed covers 0-40% but is rarely
- * reached), so the junctions spread out instead of crowding the right half. Data: GET /api/traffic/live.
+ * (right), directly above one continuous four-band track (so dots stay aligned
+ * on phones as well as desktop). Each level gets the same width (Jammed covers
+ * 0-40% but is rarely reached), so junctions spread out instead of crowding.
+ * Data: GET /api/traffic/live.
  */
 
 import Link from "next/link"
 import { ArrowRight } from "lucide-react"
+import { useMemo, useState } from "react"
+import { LevelTag } from "@/components/ui/lamp"
 import { formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio, levelOf } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
 const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
 const COLUMN_WIDTH = 0.02 // dots closer than this (share of the scale) share a column and stack up
+const DOT_STEP_PX = 16
+const MIN_PLOT_PX = 76
 
 const EXAMPLE_TRIP_MIN = 10
 
@@ -46,18 +53,23 @@ function toColumns(hotspots: LiveHotspot[]): { position: number; members: LiveHo
   return [...columns].map(([column, members]) => ({ position: (column + 0.5) * COLUMN_WIDTH, members }))
 }
 
-function Dots({ hotspots }: { hotspots: LiveHotspot[] }) {
+function Dots({ hotspots, onHover }: { hotspots: LiveHotspot[]; onHover: (hotspot: LiveHotspot | null) => void }) {
+  const columns = useMemo(() => toColumns(hotspots), [hotspots])
+  const tallest = columns.reduce((max, column) => Math.max(max, column.members.length), 1)
+  const plotHeight = Math.max(MIN_PLOT_PX, tallest * DOT_STEP_PX + 16)
+
   return (
-    <div className="relative h-28" aria-hidden>
-      {toColumns(hotspots).map(({ position, members }) => (
+    <div className="relative" style={{ height: plotHeight }} aria-hidden onMouseLeave={() => onHover(null)}>
+      {columns.map(({ position, members }) => (
         <div key={position} className="absolute bottom-3 flex -translate-x-1/2 flex-col-reverse gap-1" style={{ left: `${position * 100}%` }}>
           {members.map((hotspot) => (
             <Link
               key={hotspot.id}
               href={`/hotspots/${hotspot.id}`}
               tabIndex={-1}
+              onMouseEnter={() => onHover(hotspot)}
               title={`${hotspot.name}, ${formatPercent(hotspot.congestion_ratio)}`}
-              className="block size-2.5 rounded-full ring-2 ring-card transition-transform duration-150 hover:scale-150 sm:size-3"
+              className="block size-2.5 rounded-full ring-2 ring-card transition-transform duration-150 hover:z-10 hover:scale-150 sm:size-3"
               style={{ backgroundColor: LEVELS[hotspot.level].fill, opacity: hotspot.is_stale ? 0.4 : 1 }}
             />
           ))}
@@ -68,6 +80,8 @@ function Dots({ hotspots }: { hotspots: LiveHotspot[] }) {
 }
 
 export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
+  const [hovered, setHovered] = useState<LiveHotspot | null>(null)
+
   return (
     <section id="levels" className="shell scroll-mt-20">
       <div className="grid gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
@@ -78,26 +92,43 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
         </p>
       </div>
 
-      <div className="panel mt-10 p-5 sm:p-8">
-        <Dots hotspots={hotspots} />
-        <ul className="grid grid-cols-2 gap-x-4 gap-y-6 sm:flex sm:gap-1">
+      <div className="panel mt-8 p-5 sm:p-8">
+        <div className="flex min-h-5 items-center justify-between gap-3 text-[13px] text-muted-foreground" aria-hidden>
+          {hovered ? (
+            <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-foreground">
+              <span className="font-semibold">{hovered.name}</span>
+              <span className="readout text-soft">{formatPercent(hovered.congestion_ratio)}</span>
+              <LevelTag level={hovered.level} className="text-[12px]" />
+            </p>
+          ) : (
+            <p className="hidden sm:block">Point at any dot to see which junction it is</p>
+          )}
+        </div>
+
+        <Dots hotspots={hotspots} onHover={setHovered} />
+
+        {/* One continuous 4-band track directly under the dots at every screen width */}
+        <div className="flex gap-1" aria-hidden>
+          {JAMMED_TO_FREE.map((level) => (
+            <span key={level} className="h-2 flex-1 rounded-full" style={{ backgroundColor: LEVELS[level].fill }} />
+          ))}
+        </div>
+
+        <ul className="mt-5 grid grid-cols-2 gap-x-5 gap-y-6 sm:grid-cols-4 sm:gap-4">
           {JAMMED_TO_FREE.map((level) => {
-            const { label, fill, minRatio } = LEVELS[level]
+            const { minRatio } = LEVELS[level]
             const maxRatio = levelMaxRatio(level)
             const count = hotspots.filter((hotspot) => hotspot.level === level).length
             return (
-              <li key={level} className="min-w-0" style={{ flexGrow: 1, flexBasis: 0 }}>
-                <span className="block h-1.5 rounded-full" style={{ backgroundColor: fill }} aria-hidden />
-                <div className="mt-4 flex items-baseline justify-between gap-2 pr-2">
-                  <p className="text-sm font-medium" style={{ color: LEVELS[level].color }}>
-                    {label}
-                  </p>
+              <li key={level} className="min-w-0">
+                <div className="flex items-baseline justify-between gap-2">
+                  <LevelTag level={level} className="text-sm" />
                   <p className="readout text-[13px] text-muted-foreground">{count} now</p>
                 </div>
-                <p className="readout text-[13px] text-soft">
+                <p className="readout mt-1 text-[13px] text-soft">
                   {minRatio === 0 ? `Under ${formatPercent(maxRatio)}` : `${Math.round(minRatio * 100)}–${formatPercent(maxRatio)}`}
                 </p>
-                <p className="mt-2 text-[13px] leading-5 text-muted-foreground">
+                <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">
                   A {EXAMPLE_TRIP_MIN}-minute drive takes <span className="readout font-semibold text-foreground">{tripText(minRatio, maxRatio)}</span>
                 </p>
               </li>
@@ -106,7 +137,7 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
         </ul>
       </div>
 
-      <Link href="/about" className="btn btn-ghost mt-6 -ml-4">
+      <Link href="/about" className="link mt-6 inline-flex items-center gap-1.5 text-sm">
         Where the data comes from
         <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
       </Link>
