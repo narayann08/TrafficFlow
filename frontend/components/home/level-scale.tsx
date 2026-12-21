@@ -10,12 +10,12 @@
  */
 
 import Link from "next/link"
-import { ArrowRight } from "lucide-react"
 import { useMemo, useState } from "react"
+import { RoadStrip } from "@/components/home/city-scene"
 import { LevelTag } from "@/components/ui/lamp"
 import { formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio, levelOf } from "@/lib/levels"
-import type { LiveHotspot } from "@/lib/types"
+import type { Level, LiveHotspot } from "@/lib/types"
 
 const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
 const COLUMN_WIDTH = 0.02 // dots closer than this (share of the scale) share a column and stack up
@@ -23,6 +23,9 @@ const DOT_STEP_PX = 16
 const MIN_PLOT_PX = 76
 
 const EXAMPLE_TRIP_MIN = 10
+
+/** How many vehicles each level's road strip carries: a couple at free flow, nose to tail when jammed. */
+const STRIP_VEHICLES: Record<Level, number> = { low: 2, normal: 3, high: 5, heavy: 8 }
 
 /**
  * What a level means for a 10-minute drive. The ratio is empty-road travel time
@@ -121,6 +124,7 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
             const count = hotspots.filter((hotspot) => hotspot.level === level).length
             return (
               <li key={level} className="min-w-0">
+                <RoadStrip count={STRIP_VEHICLES[level]} seed={JAMMED_TO_FREE.indexOf(level) + 3} className="mb-3 block h-auto w-full" />
                 <div className="flex items-baseline justify-between gap-2">
                   <LevelTag level={level} className="text-sm" />
                   <p className="readout text-[13px] text-muted-foreground">{count} now</p>
@@ -137,9 +141,8 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
         </ul>
       </div>
 
-      <Link href="/about" className="link mt-6 inline-flex items-center gap-1.5 text-sm">
+      <Link href="/about" className="link mt-6 inline-block text-sm">
         Where the data comes from
-        <ArrowRight className="size-4" strokeWidth={1.75} aria-hidden />
       </Link>
     </section>
   )
