@@ -10,7 +10,8 @@ import { toast } from "@/components/ui/toaster"
 import { useStarred } from "@/hooks/use-starred"
 import { cn } from "@/lib/utils"
 
-export function StarButton({ id, name, className }: { id: string; name: string; className?: string }) {
+/** `onSign`: white, for the blue guide sign at the top of the junction page. */
+export function StarButton({ id, name, onSign = false, className }: { id: string; name: string; onSign?: boolean; className?: string }) {
   const { starredIds, toggleStar } = useStarred()
   const isStarred = starredIds.includes(id)
 
@@ -35,8 +36,10 @@ export function StarButton({ id, name, className }: { id: string; name: string; 
       aria-label={`Star ${name}`}
       title={isStarred ? "Unstar this junction" : "Keep at the top of the list"}
       className={cn(
-        "grid size-10 shrink-0 place-items-center rounded-[8px] transition-colors duration-150 hover:bg-muted",
-        isStarred ? "text-accent" : "text-muted-foreground hover:text-foreground",
+        "grid size-10 shrink-0 place-items-center rounded-[8px] transition-colors duration-150",
+        onSign
+          ? cn("hover:bg-white/10 focus-visible:outline-white", isStarred ? "text-white" : "text-white/75 hover:text-white")
+          : cn("hover:bg-muted", isStarred ? "text-accent" : "text-muted-foreground hover:text-foreground"),
         className,
       )}
     >

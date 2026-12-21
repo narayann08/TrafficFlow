@@ -16,9 +16,9 @@ const JunctionMapInner = dynamic(() => import("./junction-map-inner"), {
 
 export function JunctionMap({ className, ...props }: JunctionMapProps & { className?: string }) {
   return (
-    <figure className={cn("panel overflow-hidden p-0", className)}>
-      {/* `relative z-0` keeps Leaflet's high z-index panes below the header. */}
-      <div className="relative z-0 h-48 w-full sm:h-52" role="img" aria-label={`Map of ${props.name} with the 250 metre area its readings cover`}>
+    <figure className={cn("panel flex flex-col overflow-hidden p-0", className)}>
+      {/* `relative z-0` keeps Leaflet's high z-index panes below the header. Beside a taller panel it fills the height. */}
+      <div className="relative z-0 min-h-64 w-full flex-1" role="img" aria-label={`Map of ${props.name} with the 250 metre area its readings cover`}>
         <JunctionMapInner key={`${props.lat},${props.lon}`} {...props} />
       </div>
       <figcaption className="border-t border-border px-4 py-2.5 text-[12px] leading-5 text-muted-foreground">

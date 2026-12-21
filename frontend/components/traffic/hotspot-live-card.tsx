@@ -1,21 +1,20 @@
 "use client"
 
 /**
- * hotspot-live-card.tsx: the "right now" panel on the junction page. The reading
- * as a large figure with its level, then a scale from jammed to free flow that
- * marks where now and the usual for this weekday and hour fall (the usual comes
- * from the typical-week pattern), and the freshness of the newest reading.
+ * hotspot-live-card.tsx: the "right now" panel on the junction page. The level and
+ * the figure stand on the sign at the top of the page (junction-scene.tsx), so this
+ * panel leads with how now compares with the usual for this weekday and hour (from
+ * the typical-week pattern), then a scale from jammed to free flow marking both,
+ * what that means for a short drive, and how the reading is made.
  */
 
 import { Radio, TriangleAlert } from "lucide-react"
 import { EmptyCard } from "@/components/states/empty-card"
-import { LevelTag } from "@/components/ui/lamp"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePattern } from "@/hooks/use-api"
-import { useCountUp } from "@/hooks/use-count-up"
 import { clock, formatPercent, tripMinutes } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
-import type { LatestReading } from "@/lib/types"
+import type { LatestReading, PatternCell } from "@/lib/types"
 import { compareWithUsual, slotLabel, usualCell } from "@/lib/usual"
 import { cn } from "@/lib/utils"
 
@@ -24,6 +23,12 @@ const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
 const MARKER = {
   now: "z-10 bg-foreground ring-2 ring-card",
   usual: "z-0 border-2 border-foreground bg-card",
+}
+
+const TONE = {
+  slower: "text-[var(--level-high)]",
+  freer: "text-[var(--level-low)]",
+  usual: "text-foreground",
 }
 
 /** A dot on the scale: Now solid, Usual hollow. Inset by half its width so 0% and 100% never overhang the track. */
@@ -47,14 +52,15 @@ function KeyItem({ ratio, kind, label }: { ratio: number; kind: keyof typeof MAR
   )
 }
 
-function NowVsUsual({ id, latest }: { id: string; latest: LatestReading }) {
-  const { data, error } = usePattern(id)
-  const cell = data ? usualCell(data.cells, new Date(latest.slot_time)) : undefined
-  const comparison = cell ? compareWithUsual(latest.congestion_ratio, cell.average_ratio) : null
-
+/** The scale from jammed to free flow, the current level's band in full colour. */
+function Scale({ latest, cell }: { latest: LatestReading; cell?: PatternCell }) {
   return (
-    <div className="space-y-3">
-      <div className="relative h-6" role="img" aria-label={cell ? `Now ${formatPercent(latest.congestion_ratio)}, usual ${formatPercent(cell.average_ratio)}` : `Now ${formatPercent(latest.congestion_ratio)}`}>
+    <div className="space-y-2">
+      <div
+        className="relative h-6"
+        role="img"
+        aria-label={cell ? `Now ${formatPercent(latest.congestion_ratio)}, usual ${formatPercent(cell.average_ratio)}` : `Now ${formatPercent(latest.congestion_ratio)}`}
+      >
         <div className="absolute inset-x-0 top-1/2 flex h-2.5 -translate-y-1/2 gap-[3px]">
           {JAMMED_TO_FREE.map((level) => (
             <span
@@ -80,27 +86,42 @@ function NowVsUsual({ id, latest }: { id: string; latest: LatestReading }) {
         <KeyItem ratio={latest.congestion_ratio} kind="now" label="Now" />
         {cell && <KeyItem ratio={cell.average_ratio} kind="usual" label="Usual" />}
       </div>
-      {error && !data ? (
-        <p className="text-sm text-muted-foreground">Usual pattern couldn&apos;t load right now.</p>
-      ) : !data ? (
-        <Skeleton className="h-4 w-2/3" />
-      ) : comparison && cell ? (
-        <p className="text-sm text-soft">
-          <span
-            className={cn(
-              "font-medium",
-              comparison.tone === "slower" ? "text-[var(--level-high)]" : comparison.tone === "freer" ? "text-[var(--level-low)]" : "text-foreground",
-            )}
-          >
-            {comparison.text}
-          </span>
-          . Usually <span className="readout">{formatPercent(cell.average_ratio)}</span> on {slotLabel(cell)}, from {cell.samples}{" "}
-          {cell.samples === 1 ? "reading" : "readings"}.
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">No usual for this hour yet: it appears once this weekday and hour have readings.</p>
-      )}
     </div>
+  )
+}
+
+/** Now against the usual: the answer in one line, the usual it comes from under it, then the scale. */
+function NowVsUsual({ id, latest }: { id: string; latest: LatestReading }) {
+  const { data, error } = usePattern(id)
+  const cell = data ? usualCell(data.cells, new Date(latest.slot_time)) : undefined
+  const comparison = cell ? compareWithUsual(latest.congestion_ratio, cell.average_ratio) : null
+
+  return (
+    <>
+      <div className="min-h-[60px]">
+        {error && !data ? (
+          <p className="text-sm text-muted-foreground">The usual for this hour couldn&apos;t load right now.</p>
+        ) : !data ? (
+          <div className="space-y-2.5 pt-1">
+            <Skeleton className="h-6 w-3/4" />
+            <Skeleton className="h-4 w-1/2" />
+          </div>
+        ) : comparison && cell ? (
+          <>
+            <p className={cn("text-[22px] leading-7 font-semibold tracking-[-0.01em]", TONE[comparison.tone])}>{comparison.text}</p>
+            <p className="mt-1.5 text-sm text-soft">
+              Usually <span className="readout">{formatPercent(cell.average_ratio)}</span> on {slotLabel(cell)}, from {cell.samples}{" "}
+              {cell.samples === 1 ? "reading" : "readings"}
+            </p>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">No usual for this hour yet: it appears once this weekday and hour have readings.</p>
+        )}
+      </div>
+      <div className="mt-6">
+        <Scale latest={latest} cell={cell} />
+      </div>
+    </>
   )
 }
 
@@ -114,7 +135,6 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestReading | null }) {
-  const shown = useCountUp((latest?.congestion_ratio ?? 0) * 1000) / 1000
   if (!latest) {
     return (
       <EmptyCard
@@ -128,24 +148,14 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
   return (
     <section className="panel flex flex-col p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="font-semibold">Right now</h2>
-        <p className={latest.is_stale ? "text-[13px] font-medium text-warning" : "text-[13px] text-muted-foreground"}>
-          {latest.is_stale ? "Delayed, " : ""}
-          {clock(latest.local_time)} reading
-        </p>
+        <h2 className="font-semibold">{latest.is_stale ? "Newest reading" : "Right now"}</h2>
+        {latest.is_stale && <p className="text-[13px] font-medium text-warning">Delayed, {clock(latest.local_time)} reading</p>}
       </div>
-      <div className="mt-6 flex items-baseline justify-between gap-4">
-        <div>
-          <p className="figure text-[64px]">{formatPercent(shown)}</p>
-          <p className="mt-2 text-[13px] text-muted-foreground">of free-flow speed</p>
-        </div>
-        <LevelTag level={latest.level} className="text-sm" />
-      </div>
-      <div className="mt-6">
+      <div className="mt-5">
         <NowVsUsual id={id} latest={latest} />
       </div>
       <dl className="mt-6 grid grid-cols-2 divide-x divide-border border-t border-border pt-5">
-        <Fact label="10 min on empty roads now takes" value={`${tripMinutes(latest.congestion_ratio)}\u00a0min`} />
+        <Fact label="10 min on empty roads takes" value={`${tripMinutes(latest.congestion_ratio)}\u00a0min`} />
         <Fact label="Its slowest roads" value={formatPercent(latest.slowest_ratio)} />
       </dl>
       {latest.road_closure && (
@@ -154,9 +164,9 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
           Part of a road here is reported closed
         </p>
       )}
-      <p className="mt-4 text-[12px] leading-5 text-muted-foreground">
-        Measured by travel time on the main roads within 250&nbsp;m. Its slowest roads are the worst quarter of them, so
-        one jammed approach doesn&apos;t hide in the average.
+      <p className="mt-auto pt-4 text-[12px] leading-5 text-muted-foreground">
+        Measured by travel time on the main roads within 250&nbsp;m. Its slowest roads are the worst quarter of them, so one jammed
+        approach doesn&apos;t hide in the average.
       </p>
     </section>
   )

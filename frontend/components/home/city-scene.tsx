@@ -221,6 +221,15 @@ const STARS = (() => {
   return Array.from({ length: 46 }, () => ({ left: random() * 100, top: random() * 62, size: random() < 0.2 ? 3 : 2, dim: random() < 0.5 }))
 })()
 
+function Star({ star }: { star: (typeof STARS)[number] }) {
+  return (
+    <span
+      className="absolute rounded-full bg-white"
+      style={{ left: `${star.left}%`, top: `${star.top}%`, width: star.size, height: star.size, opacity: star.dim ? 0.45 : 0.85 }}
+    />
+  )
+}
+
 // Where the sun sits: low in the east at dawn, high by day, low in the west in the evening.
 // On phones the headline fills the width, so it waits in the top corner above it.
 const SUN_PHONE = "max-sm:top-4 max-sm:right-5 max-sm:left-auto max-sm:size-10"
@@ -234,21 +243,34 @@ const SUN_CARD: Record<Phase, string> = { dawn: "bottom-16 left-8 size-12", day:
 
 /**
  * What hangs in the sky. `size="hero"` places things in the margins around the
- * centred headline; `size="card"` is the sparser version for small scenes.
+ * centred headline; `size="banner"` keeps the top-left corner clear for a breadcrumb
+ * and the middle for a sign; `size="card"` is the sparser version for small scenes.
  */
-export function SkyDecor({ phase, size = "hero" }: { phase: Phase; size?: "hero" | "card" }) {
-  const hero = size === "hero"
+export function SkyDecor({ phase, size = "hero" }: { phase: Phase; size?: "hero" | "banner" | "card" }) {
+  const hero = size !== "card" // the hero's sun, moon and stars
   const night = phase === "night"
+  if (size === "banner") {
+    return (
+      <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
+        {night && STARS.map((star, index) => <Star key={index} star={star} />)}
+        {night ? (
+          <Moon className="absolute top-4 right-5 size-9 sm:top-[7%] sm:right-[8%] sm:size-14" />
+        ) : (
+          <>
+            <span className={cn("absolute rounded-full bg-[var(--scene-sun)]", SUN_HERO[phase])} />
+            {/* only beside the sign, where there is sky to spare */}
+            <Cloud className="absolute top-[22%] left-[3%] w-28 opacity-90 max-lg:hidden" />
+            <Cloud className="absolute top-[36%] right-[2%] w-24 opacity-70 max-lg:hidden" />
+            <Kite colours={["#e0457b", "#f6f1e7"]} className="absolute top-[42%] left-[11%] w-9 -rotate-12 max-lg:hidden" />
+          </>
+        )}
+      </div>
+    )
+  }
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
       {night &&
-        STARS.slice(0, hero ? STARS.length : 14).map((star, index) => (
-          <span
-            key={index}
-            className="absolute rounded-full bg-white"
-            style={{ left: `${star.left}%`, top: `${star.top}%`, width: star.size, height: star.size, opacity: star.dim ? 0.45 : 0.85 }}
-          />
-        ))}
+        STARS.slice(0, hero ? STARS.length : 14).map((star, index) => <Star key={index} star={star} />)}
 
       {night ? (
         <Moon className={hero ? "absolute top-4 right-5 size-9 sm:top-[7%] sm:right-[8%] sm:size-14" : "absolute top-5 right-6 size-8"} />

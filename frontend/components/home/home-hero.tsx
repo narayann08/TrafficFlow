@@ -11,12 +11,13 @@
  */
 
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useRef } from "react"
 import { phaseAt, Road, sceneStyle, SkyDecor, Skyline } from "@/components/home/city-scene"
 import { LiveWindow } from "@/components/home/live-window"
 import { RoadSigns } from "@/components/home/road-signs"
 import { SignalHead } from "@/components/home/signal-head"
 import { useNowIst } from "@/hooks/use-now-ist"
+import { useOnScreen } from "@/hooks/use-on-screen"
 import { LEVELS } from "@/lib/levels"
 import type { LiveResponse } from "@/lib/types"
 
@@ -34,19 +35,6 @@ function Headline({ live }: { live: LiveResponse }) {
       {name} is <SignalHead level={level} /> {LEVELS[level].cityPhrase}
     </>
   )
-}
-
-/** Whether the element is on screen, so the road's traffic stops while nobody can see it. */
-function useOnScreen(ref: React.RefObject<HTMLElement | null>): boolean {
-  const [onScreen, setOnScreen] = useState(true)
-  useEffect(() => {
-    const element = ref.current
-    if (!element) return
-    const observer = new IntersectionObserver(([entry]) => setOnScreen(entry.isIntersecting))
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [ref])
-  return onScreen
 }
 
 export function HomeHero({ live }: { live: LiveResponse }) {
