@@ -97,7 +97,6 @@ export function WhatItIs({ hotspots }: { hotspots: LiveHotspot[] }) {
         <span className="statement-chip">
           <MiniClock />
         </span>
-        .
       </p>
       <div className="mt-8 grid max-w-[1040px] gap-x-12 gap-y-5 text-[16px] leading-7 text-soft sm:mt-10 md:grid-cols-2">
         <p>
