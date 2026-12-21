@@ -47,6 +47,9 @@
   --lamp-heavy: #dc2626;
 
   --map-tiles: grayscale(1) contrast(0.9) brightness(1.05);
+
+  /* Guide-sign blue for the home page's sign panels: the same road-sign blue as --primary. */
+  --sign: #1f4ac9;
 }
 
 .dark {
@@ -82,6 +85,9 @@
   --lamp-heavy: #ef4444;
 
   --map-tiles: grayscale(1) invert(1) brightness(0.78) contrast(0.9);
+
+  /* deeper at night, so the panel doesn't glare next to the dark page */
+  --sign: #1b3d9e;
 }
 
 @theme inline {
@@ -189,14 +195,84 @@
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-sm);
   }
-  /* Quiet drafting-grid backdrop for the hero stage: neutral 1 px lines only, no colour gradients or glows. */
-  .hero-stage {
-    background-color: color-mix(in srgb, var(--card) 55%, var(--background));
-    background-image:
-      linear-gradient(to right, color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px),
-      linear-gradient(to bottom, color-mix(in srgb, var(--foreground) 4%, transparent) 1px, transparent 1px);
-    background-size: 48px 48px;
-    background-position: top center;
+  /* The home page's sign panels: wider than the page column, like a gantry sign over the road. */
+  .stage-width {
+    width: 100%;
+    max-width: 1400px;
+    margin-inline: auto;
+    padding-inline: 8px;
+  }
+  @media (min-width: 640px) {
+    .stage-width {
+      padding-inline: 16px;
+    }
+  }
+  @media (min-width: 1024px) {
+    .stage-width {
+      padding-inline: 24px;
+    }
+  }
+  /* An Indian guide sign: flat road-sign blue, white lettering, a white border set in from the edge. */
+  .sign {
+    position: relative;
+    isolation: isolate;
+    background: var(--sign);
+    color: #ffffff;
+    border-radius: 22px;
+  }
+  .sign::before {
+    content: "";
+    position: absolute;
+    inset: 6px;
+    z-index: -1;
+    border: 2px solid rgb(255 255 255 / 0.9);
+    border-radius: 16px;
+    pointer-events: none;
+  }
+  @media (min-width: 640px) {
+    .sign {
+      border-radius: 32px;
+    }
+    .sign::before {
+      inset: 11px;
+      border-width: 3px;
+      border-radius: 21px;
+    }
+  }
+  /* The live map window that sits on the sign. */
+  .live-window {
+    box-shadow:
+      0 1px 2px rgb(8 20 64 / 0.16),
+      0 24px 48px -20px rgb(8 20 64 / 0.55);
+  }
+  /* The home headline: big, tight, set as one unit with the signal inside it. */
+  .hero-title {
+    font-size: clamp(42px, 8vw, 100px);
+    font-weight: 600;
+    letter-spacing: -0.04em;
+    line-height: 0.98;
+    text-wrap: balance;
+  }
+  /* The plain-words statement under the live map. */
+  .statement {
+    font-size: clamp(28px, 4.1vw, 50px);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.14;
+    text-wrap: pretty;
+  }
+  /* A small picture set into the statement's line, one em high. */
+  .statement-chip {
+    display: inline-flex;
+    align-items: center;
+    height: 0.86em;
+    padding: 0 0.16em;
+    margin-inline: 0.06em;
+    vertical-align: -0.1em;
+    border: 1px solid var(--border-strong);
+    border-radius: 0.2em;
+    background: var(--card);
+    box-shadow: var(--shadow-sm);
   }
   /* Figures that change: tabular digits, so numbers don't jitter as they update. */
   .readout {
@@ -519,10 +595,46 @@
   animation: pop-in 180ms var(--ease-out) both;
 }
 
+/* The home sign draws itself once on arrival: the stem rises, the crossbar runs out
+   to both sides, then the arrowheads and destinations appear. The page's one entrance. */
+@keyframes sign-grow-x {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes sign-grow-y {
+  from {
+    transform: scaleY(0); /* the stem is centred with `translate`, which this leaves alone */
+  }
+}
+@keyframes sign-fade {
+  from {
+    opacity: 0;
+  }
+}
+.sign-draw-stem {
+  transform-origin: bottom;
+  animation: sign-grow-y 320ms var(--ease-out) 120ms both;
+}
+.sign-draw-bar {
+  transform-origin: center;
+  animation: sign-grow-x 420ms var(--ease-out) 380ms both;
+}
+.sign-draw-fade {
+  animation: sign-fade 200ms linear 760ms both;
+}
+.sign-label {
+  animation: sign-fade 300ms linear 820ms both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-bar-grow,
   .animate-rise,
-  .animate-pop {
+  .animate-pop,
+  .sign-draw-stem,
+  .sign-draw-bar,
+  .sign-draw-fade,
+  .sign-label {
     animation: none;
   }
 }
