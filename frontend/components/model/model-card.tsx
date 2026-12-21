@@ -13,7 +13,7 @@ import { LevelBadge } from "@/components/traffic/level-badge"
 import { DayProgress } from "@/components/ui/day-progress"
 import { useModel } from "@/hooks/use-api"
 import { formatIstDay } from "@/lib/format"
-import { LEVEL_ORDER } from "@/lib/levels"
+import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import type { FeatureImportance, ModelResponse, ModelScore } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -34,16 +34,22 @@ const FEATURE_NAMES: Record<string, string> = {
 }
 
 const MAX_FEATURES = 8
+const SHORT_DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })
+
+function formatIsoDate(isoDate: string): string {
+  const date = new Date(`${isoDate}T00:00:00Z`)
+  return Number.isNaN(date.getTime()) ? isoDate : SHORT_DATE.format(date)
+}
 
 /** 0.074 -> "7.4 pts": the error in percentage points of free-flow speed. */
 export function formatPoints(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)} pts`
+  return `${(ratio * 100).toFixed(1)}\u00a0pts`
 }
 
 /** 0.074 and 0.006 -> "7.4 ± 0.6 pts" (no spread with a single test window). */
 function formatError(score: ModelScore): string {
   if (!score.mae_ratio_std) return formatPoints(score.mae_ratio)
-  return `${(score.mae_ratio * 100).toFixed(1)} ± ${(score.mae_ratio_std * 100).toFixed(1)} pts`
+  return `${(score.mae_ratio * 100).toFixed(1)}\u00a0±\u00a0${(score.mae_ratio_std * 100).toFixed(1)}\u00a0pts`
 }
 
 export function formatShare(share: number): string {
@@ -55,7 +61,7 @@ function Progress({ data }: { data: ModelResponse }) {
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-normal">The ML model</h2>
+        <h2 className="font-semibold">The ML model</h2>
         <DayProgress.Count days={days} needed={needed} />
       </div>
       <DayProgress days={days} needed={needed} />
@@ -68,42 +74,55 @@ function Progress({ data }: { data: ModelResponse }) {
   )
 }
 
+function formatVsBaseline(pct: number): string {
+  const rounded = Math.round(Math.abs(pct))
+  if (rounded === 0) return "0%"
+  return `${pct > 0 ? "-" : "+"}${rounded}%`
+}
+
 function ComparisonTable({ data }: { data: ModelResponse }) {
   const championName = data.champion?.name
   const windows = data.champion?.training_data.test_windows ?? 1
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[620px] text-left text-sm">
+    <div className="-mx-2 overflow-x-auto px-2">
+      <table className="w-full min-w-[600px] text-left text-sm">
         <thead className="text-[12px] text-muted-foreground">
           <tr className="border-b border-border">
-            <th className="py-2 pr-3 font-normal">Model</th>
+            <th className="px-3 py-2 font-normal">Model</th>
             <th className="px-3 py-2 text-right font-normal">Average error</th>
             <th className="px-3 py-2 text-right font-normal">Level right</th>
             <th className="px-3 py-2 text-right font-normal">Macro-F1</th>
             <th className="px-3 py-2 text-right font-normal">Error vs baseline</th>
-            {windows > 1 && <th className="py-2 pl-3 text-right font-normal">Better than baseline</th>}
+            {windows > 1 && <th className="px-3 py-2 text-right font-normal">Better than baseline</th>}
           </tr>
         </thead>
         <tbody className="readout">
-          {data.comparison.map((score) => (
-            <tr key={score.name} className={cn("border-b border-border last:border-0", score.name === championName && "bg-muted/60")}>
-              <td className="py-2.5 pr-3 font-sans">
-                {score.label}
-                {score.name === championName && <span className="ml-2 rounded-[4px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-1.5 py-0.5 font-sans text-[11px] font-medium text-accent">In use</span>}
-              </td>
-              <td className="px-3 py-2.5 text-right">{formatError(score)}</td>
-              <td className="px-3 py-2.5 text-right">{formatShare(score.level_accuracy)}</td>
-              <td className="px-3 py-2.5 text-right">{score.macro_f1.toFixed(2)}</td>
-              <td className="px-3 py-2.5 text-right">
-                {score.name === "baseline" ? "-" : `${score.vs_baseline_pct > 0 ? "-" : "+"}${Math.abs(score.vs_baseline_pct).toFixed(0)}%`}
-              </td>
-              {windows > 1 && (
-                <td className="py-2.5 pl-3 text-right">
-                  {score.windows_beaten == null ? "-" : `${score.windows_beaten} of ${windows}`}
+          {data.comparison.map((score) => {
+            const isChampion = score.name === championName
+            return (
+              <tr key={score.name} className={cn("border-b border-border last:border-0", isChampion && "bg-muted/70")}>
+                <td className={cn("px-3 py-2.5 font-sans", isChampion && "rounded-l-[8px] font-medium")}>
+                  {score.label}
+                  {isChampion && (
+                    <span className="ml-2 rounded-[4px] bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] px-1.5 py-0.5 font-sans text-[11px] font-medium text-accent">
+                      In use
+                    </span>
+                  )}
                 </td>
-              )}
-            </tr>
-          ))}
+                <td className="px-3 py-2.5 text-right">{formatError(score)}</td>
+                <td className="px-3 py-2.5 text-right">{formatShare(score.level_accuracy)}</td>
+                <td className="px-3 py-2.5 text-right">{score.macro_f1.toFixed(2)}</td>
+                <td className={cn("px-3 py-2.5 text-right", windows <= 1 && isChampion && "rounded-r-[8px]")}>
+                  {score.name === "baseline" ? "–" : formatVsBaseline(score.vs_baseline_pct)}
+                </td>
+                {windows > 1 && (
+                  <td className={cn("px-3 py-2.5 text-right", isChampion && "rounded-r-[8px]")}>
+                    {score.windows_beaten == null ? "–" : `${score.windows_beaten} of ${windows}`}
+                  </td>
+                )}
+              </tr>
+            )
+          })}
         </tbody>
       </table>
     </div>
@@ -129,14 +148,20 @@ function Importance({ items }: { items: FeatureImportance[] }) {
   if (largest <= 0) return null
   return (
     <ul className="space-y-2.5">
-      {inputs.map((input) => (
-        <li key={input.name} className="grid grid-cols-[minmax(0,170px)_1fr] items-center gap-3 text-[13px]">
-          <span className="truncate text-soft">{input.name}</span>
-          <span className="h-1.5 rounded-full bg-muted" aria-hidden>
-            <span className="animate-bar-grow block h-full rounded-full bg-accent" style={{ width: `${(100 * input.importance) / largest}%` }} />
-          </span>
-        </li>
-      ))}
+      {inputs.map((input) => {
+        const relative = Math.round((100 * input.importance) / largest)
+        return (
+          <li key={input.name} className="grid grid-cols-[minmax(0,170px)_1fr] items-center gap-3 text-[13px]">
+            <span className="truncate text-soft">
+              {input.name}
+              <span className="sr-only"> ({relative}% of top input)</span>
+            </span>
+            <span className="h-1.5 rounded-full bg-muted" aria-hidden>
+              <span className="animate-bar-grow block h-full rounded-full bg-accent" style={{ width: `${(100 * input.importance) / largest}%` }} />
+            </span>
+          </li>
+        )
+      })}
     </ul>
   )
 }
@@ -144,7 +169,7 @@ function Importance({ items }: { items: FeatureImportance[] }) {
 function ConfusionTable({ matrix }: { matrix: number[][] }) {
   return (
     <div className="overflow-x-auto">
-      <table className="w-full min-w-[420px] text-sm">
+      <table className="w-full text-sm">
         <thead className="text-[12px] text-muted-foreground">
           <tr>
             <th className="py-2 pr-3 text-left font-normal">Real level</th>
@@ -156,13 +181,26 @@ function ConfusionTable({ matrix }: { matrix: number[][] }) {
           {LEVEL_ORDER.map((level, row) => {
             const total = matrix[row]?.reduce((sum, count) => sum + count, 0) ?? 0
             const right = matrix[row]?.[row] ?? 0
+            const share = total ? right / total : null
             return (
               <tr key={level} className="border-t border-border">
-                <td className="py-2 pr-3">
+                <td className="py-2.5 pr-3">
                   <LevelBadge level={level} />
                 </td>
-                <td className="px-2 py-2 text-right">{total ? formatShare(right / total) : "-"}</td>
-                <td className="py-2 pl-2 text-right text-muted-foreground">{total.toLocaleString("en-IN")}</td>
+                <td className="px-2 py-2.5">
+                  <div className="flex items-center justify-end gap-3">
+                    {share !== null && (
+                      <span className="hidden h-1.5 w-24 overflow-hidden rounded-full bg-muted sm:block" aria-hidden>
+                        <span
+                          className="animate-bar-grow block h-full rounded-full"
+                          style={{ width: `${Math.round(share * 100)}%`, backgroundColor: LEVELS[level].fill }}
+                        />
+                      </span>
+                    )}
+                    <span className="w-10 text-right">{share !== null ? formatShare(share) : "–"}</span>
+                  </div>
+                </td>
+                <td className="py-2.5 pl-2 text-right text-muted-foreground">{total.toLocaleString("en-IN")}</td>
               </tr>
             )
           })}
@@ -188,7 +226,7 @@ export function ModelCard() {
           <p className="mt-1 text-[13px] text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
         </div>
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Trained on {training.days} days of readings ({training.from} to {training.to}, {training.rows.toLocaleString("en-IN")} half
+          Trained on {training.days} days of readings ({formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.rows.toLocaleString("en-IN")} half
           hours at {training.hotspots} junctions).{" "}
           {training.test_windows > 1
             ? `All four models were tested on the newest ${training.test_days} days, in ${training.test_windows} windows one after another; for each window they learned only from the days before it. The winner must beat the baseline by at least 5% on average and in most windows.`

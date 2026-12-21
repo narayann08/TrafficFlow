@@ -8,7 +8,7 @@
  */
 
 import { Search, X } from "lucide-react"
-import { useId, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
 import { matchesSearch } from "@/lib/search"
 import type { LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
@@ -30,6 +30,7 @@ export function JunctionPicker({
 }) {
   const listId = useId()
   const inputRef = useRef<HTMLInputElement>(null)
+  const listRef = useRef<HTMLUListElement>(null)
   const [query, setQuery] = useState("")
   const [isOpen, setIsOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -38,6 +39,12 @@ export function JunctionPicker({
   const canAdd = chosen.length < max
   const options = junctions.filter((junction) => !chosen.includes(junction.id) && matchesSearch(junction, query))
   const activeIndex = Math.min(active, Math.max(0, options.length - 1))
+
+  useEffect(() => {
+    if (!isOpen) return
+    const item = listRef.current?.children[activeIndex] as HTMLElement | undefined
+    item?.scrollIntoView({ block: "nearest" })
+  }, [activeIndex, isOpen])
 
   function add(id: string) {
     onChange([...chosen, id])
@@ -71,12 +78,12 @@ export function JunctionPicker({
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-card text-[11px] font-semibold text-soft" aria-hidden>
                 {index + 1}
               </span>
-              <span className="min-w-0 truncate font-semibold">{byId.get(id)?.name}</span>
+              <span className="min-w-0 flex-1 truncate font-semibold sm:flex-none">{byId.get(id)?.name}</span>
               <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground sm:block">{byId.get(id)?.area}</span>
               <button
                 type="button"
                 onClick={() => onChange(chosen.filter((other) => other !== id))}
-                className="grid size-8 shrink-0 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                className="ml-auto grid size-8 shrink-0 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
                 aria-label={`Remove ${byId.get(id)?.name}`}
               >
                 <X className="size-4" strokeWidth={1.75} aria-hidden />
@@ -113,6 +120,7 @@ export function JunctionPicker({
           />
           {isOpen && (
             <ul
+              ref={listRef}
               id={listId}
               role="listbox"
               className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[12px] border border-border bg-card p-1 shadow-[var(--shadow-float)]"

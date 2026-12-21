@@ -12,7 +12,7 @@
 
 import { Check, Link2, TriangleAlert } from "lucide-react"
 import { useState } from "react"
-import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { LevelTag } from "@/components/ui/lamp"
 import { formatLongDate } from "@/lib/dates"
@@ -43,6 +43,33 @@ function slotEnd(time: string): string {
   return `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`
 }
 
+interface BarShapeProps {
+  x?: number
+  y?: number
+  width?: number
+  height?: number
+  payload?: BestTimeOption & { minutes: number }
+  bestTime: string
+  worstTime: string
+}
+
+/** A neutral/accent drive-time bar anchored with a 3 px signal-level strip at its base. */
+function DriveTimeBar({ x = 0, y = 0, width = 0, height = 0, payload, bestTime, worstTime }: BarShapeProps) {
+  if (!payload || width <= 0 || height <= 0) return null
+  const fill = payload.local_time === bestTime ? "var(--accent)" : payload.local_time === worstTime ? BUSIEST_BAR : NEUTRAL_BAR
+  const radius = Math.min(3, width / 2, height)
+  const stripHeight = Math.min(3, height)
+  return (
+    <g>
+      <path
+        d={`M${x},${y + height} V${y + radius} Q${x},${y} ${x + radius},${y} H${x + width - radius} Q${x + width},${y} ${x + width},${y + radius} V${y + height} Z`}
+        fill={fill}
+      />
+      <rect x={x} y={y + height - stripHeight} width={width} height={stripHeight} fill={LEVELS[payload.level].fill} />
+    </g>
+  )
+}
+
 function OptionTooltip({ active, payload }: { active?: boolean; payload?: { payload?: BestTimeOption }[] }) {
   const option = payload?.[0]?.payload
   if (!active || !option) return null
@@ -58,14 +85,17 @@ function OptionTooltip({ active, payload }: { active?: boolean; payload?: { payl
 function Row({ label, option, isBest, time }: { label: string; option: BestTimeOption; isBest?: boolean; time?: string }) {
   return (
     <tr className="border-t border-border">
-      <th scope="row" className="py-3 pr-4 text-left text-[13px] font-normal text-muted-foreground">
+      <th scope="row" className="py-3 pr-3 text-left text-[13px] font-normal text-muted-foreground sm:pr-4">
         {label}
       </th>
-      <td className={cn("readout py-3 pr-4 font-semibold", isBest && "text-accent")}>{time ?? clock(option.local_time)}</td>
+      <td className="py-3 pr-3 sm:pr-4">
+        <span className={cn("readout block font-semibold", isBest && "text-accent")}>{time ?? clock(option.local_time)}</span>
+        <LevelTag level={option.level} className="mt-0.5 text-[12px] sm:hidden" />
+      </td>
       <td className="hidden py-3 pr-4 sm:table-cell">
         <LevelTag level={option.level} />
       </td>
-      <td className="readout py-3 pr-4 text-right text-soft">{formatPercent(option.average_ratio)}</td>
+      <td className="readout py-3 pr-3 text-right text-soft sm:pr-4">{formatPercent(option.average_ratio)}</td>
       <td className="readout py-3 text-right font-semibold">{tripMinutes(option.average_ratio, EXAMPLE_TRIP_MIN)}&nbsp;min</td>
     </tr>
   )
@@ -119,7 +149,7 @@ function RouteTimeline({ names, minutes }: { names: string[]; minutes: number[] 
       <p className="text-[13px] text-soft">Each junction is counted when you&apos;d reach it</p>
       <ol className="flex flex-wrap items-start gap-y-3 text-[13px]">
         {names.map((name, index) => (
-          <li key={name} className="flex items-start">
+          <li key={`${name}-${index}`} className="flex items-start">
             {index > 0 && <span className="mx-3 mt-[7px] h-px w-6 bg-border-strong sm:w-10" aria-hidden />}
             <span className="flex flex-col">
               <span className="font-medium text-foreground">{name}</span>
@@ -150,6 +180,7 @@ export function BestTimeResult({
   names: string[]
 }) {
   const inTimeOrder = [...data.options].sort((a, b) => a.local_time.localeCompare(b.local_time))
+  if (inTimeOrder.length === 0) return null
   const windowText = clockRange(inTimeOrder[0].local_time, slotEnd(inTimeOrder[inTimeOrder.length - 1].local_time))
   // A later time is only worth waiting for when it saves real minutes on the example drive.
   const isFlat = driveMinutes(data.worst.average_ratio) - driveMinutes(data.best.average_ratio) < MIN_WORTH_WAITING
@@ -165,6 +196,7 @@ export function BestTimeResult({
   // "leave now?": the live reading against the best time, in minutes of a 10-minute drive
   // bars are drive minutes on an axis from the empty-road time, so 80% against 84% is visible
   const bars = inTimeOrder.map((option) => ({ ...option, minutes: Math.round(driveMinutes(option.average_ratio) * 10) / 10 }))
+  const bestMinutes = Math.round(driveMinutes(data.best.average_ratio) * 10) / 10
   const topMinutes = Math.max(EXAMPLE_TRIP_MIN + 1, Math.ceil(Math.max(...bars.map((bar) => bar.minutes))))
   const tickStep = Math.ceil((topMinutes - EXAMPLE_TRIP_MIN) / 5) // at most about 6 ticks
   const minuteTicks = Array.from({ length: Math.floor((topMinutes - EXAMPLE_TRIP_MIN) / tickStep) + 1 }, (_, index) => EXAMPLE_TRIP_MIN + index * tickStep)
@@ -293,21 +325,20 @@ export function BestTimeResult({
                   {...AXIS_PROPS}
                 />
                 <Tooltip content={<OptionTooltip />} cursor={{ fill: "var(--muted)" }} isAnimationActive={false} />
+                <ReferenceLine y={bestMinutes} stroke="var(--accent)" strokeDasharray="4 4" strokeOpacity={0.55} />
                 {/* minPointSize: an empty-road half hour (exactly 10 min) still shows as a short bar */}
-                <Bar dataKey="minutes" radius={[3, 3, 0, 0]} minPointSize={3} isAnimationActive={false}>
-                  {bars.map((option) => (
-                    <Cell
-                      key={option.local_time}
-                      fill={
-                        option.local_time === data.best.local_time
-                          ? "var(--accent)"
-                          : option.local_time === data.worst.local_time
-                            ? BUSIEST_BAR
-                            : NEUTRAL_BAR
-                      }
+                <Bar
+                  dataKey="minutes"
+                  minPointSize={4}
+                  isAnimationActive={false}
+                  shape={(props: unknown) => (
+                    <DriveTimeBar
+                      {...(props as Omit<BarShapeProps, "bestTime" | "worstTime">)}
+                      bestTime={data.best.local_time}
+                      worstTime={data.worst.local_time}
                     />
-                  ))}
-                </Bar>
+                  )}
+                />
               </BarChart>
             </ResponsiveContainer>
           </div>

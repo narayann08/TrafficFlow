@@ -37,10 +37,10 @@ function DayTooltip({ active, payload }: { active?: boolean; payload?: { payload
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
-    <div className="px-5 first:pl-0">
+    <div className="py-3 first:pt-0 last:pb-0 sm:px-5 sm:py-0 sm:first:pl-0 sm:last:pr-0">
       <p className="text-[12px] text-muted-foreground">{label}</p>
-      <p className="figure readout mt-2 text-[30px]">{value}</p>
-      {sub && <p className="mt-1.5 text-[12px] text-muted-foreground">{sub}</p>}
+      <p className="figure readout mt-1.5 text-[26px] sm:mt-2 sm:text-[30px]">{value}</p>
+      {sub && <p className="mt-1 text-[12px] text-muted-foreground sm:mt-1.5">{sub}</p>}
     </div>
   )
 }
@@ -81,18 +81,24 @@ export function AccuracyPanel() {
   else {
     const { summary } = data
     const byModel = data.days.some((day) => day.method === "model")
+    const scores = data.days.flatMap((day) => (byModel ? [day.level_accuracy, day.baseline_level_accuracy] : [day.level_accuracy]))
+    const minScore = scores.length > 0 ? Math.min(...scores) : 0
+    // Zoom the Y-axis to the nearest 25% step below the data so daily accuracy shifts stay legible.
+    const yFloor = Math.max(0, Math.min(0.5, Math.floor((minScore - 0.05) * 4) / 4))
+    const yTicks = Array.from({ length: Math.round((1 - yFloor) / 0.25) + 1 }, (_, index) => yFloor + index * 0.25)
+
     body = (
       <div className="space-y-5">
-        <div className="grid grid-cols-3 divide-x divide-border">
+        <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
           <Stat label="Days checked" value={String(summary.days_scored)} sub={`${(summary.slots_checked ?? 0).toLocaleString("en-IN")} half hours`} />
           <Stat
             label="Level right"
-            value={summary.avg_level_accuracy == null ? "-" : formatShare(summary.avg_level_accuracy)}
+            value={summary.avg_level_accuracy == null ? "–" : formatShare(summary.avg_level_accuracy)}
             sub={byModel && summary.avg_baseline_level_accuracy != null ? `Baseline: ${formatShare(summary.avg_baseline_level_accuracy)}` : undefined}
           />
           <Stat
             label="Average error"
-            value={summary.avg_mae_ratio == null ? "-" : formatPoints(summary.avg_mae_ratio)}
+            value={summary.avg_mae_ratio == null ? "–" : formatPoints(summary.avg_mae_ratio)}
             sub={byModel && summary.avg_baseline_mae_ratio != null ? `Baseline: ${formatPoints(summary.avg_baseline_mae_ratio)}` : undefined}
           />
         </div>
@@ -106,7 +112,7 @@ export function AccuracyPanel() {
               <LineChart data={data.days} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
                 <CartesianGrid stroke="var(--border)" vertical={false} />
                 <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={20} {...AXIS_PROPS} />
-                <YAxis domain={[0, 1]} ticks={[0, 0.25, 0.5, 0.75, 1]} tickFormatter={formatShare} width={44} {...AXIS_PROPS} />
+                <YAxis domain={[yFloor, 1]} ticks={yTicks} tickFormatter={formatShare} width={44} {...AXIS_PROPS} />
                 <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
                 {byModel && (
                   <Line

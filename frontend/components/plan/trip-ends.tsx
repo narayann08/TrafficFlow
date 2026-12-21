@@ -10,6 +10,7 @@ import { ChevronDown } from "lucide-react"
 import { useState } from "react"
 import { areaCentres, junctionsOnTheWay } from "@/lib/route-guess"
 import type { LiveHotspot } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 type Junction = Pick<LiveHotspot, "id" | "name" | "area" | "lat" | "lon">
 
@@ -19,7 +20,12 @@ function AreaSelect({ id, label, value, areas, onChange }: { id: string; label: 
       <label htmlFor={id} className="sr-only">
         {label}
       </label>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className="field appearance-none pr-9">
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={cn("field appearance-none pr-9", value === "" && "text-muted-foreground")}
+      >
         <option value="">{label}</option>
         {areas.map((area) => (
           <option key={area} value={area}>
