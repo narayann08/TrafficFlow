@@ -213,7 +213,7 @@ function ConfusionTable({ matrix }: { matrix: number[][] }) {
 export function ModelCard() {
   const { data, error, isLoading, mutate } = useModel()
   if (isLoading) return <LoadingCard lines={6} />
-  if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
+  if (!data) return <ErrorCard error={error} onRetry={() => mutate()} />
   if (data.status === "collecting_data" || !data.champion) return <Progress data={data} />
 
   const { champion } = data

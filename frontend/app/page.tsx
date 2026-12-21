@@ -58,7 +58,8 @@ export default function LivePage() {
   useNewReadingToast(data?.updated_at)
 
   if (isLoading) return <LoadingLive />
-  if (error || !data) {
+  // a failed refresh keeps the last reading on screen (the header chip says Offline)
+  if (!data) {
     return (
       <div className="shell max-w-xl pt-16">
         <ErrorCard error={error} onRetry={() => mutate()} />

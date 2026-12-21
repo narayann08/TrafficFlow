@@ -14,7 +14,7 @@ import { DayProgress } from "@/components/ui/day-progress"
 export function CollectingDataCard() {
   const { data, error, isLoading, mutate } = useHealth()
   if (isLoading) return <LoadingCard lines={2} />
-  if (error || !data?.data) return <ErrorCard error={error} onRetry={() => mutate()} />
+  if (!data?.data) return <ErrorCard error={error} onRetry={() => mutate()} />
 
   const { days_collected: daysCollected, min_training_days: minTrainingDays } = data.data
   const isReady = daysCollected >= minTrainingDays

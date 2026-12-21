@@ -44,7 +44,7 @@ export function PatternPanel({ id }: { id: string }) {
       {data && data.cells.length > 0 && <p className="-mt-2 text-[13px] text-soft">{busiestSummary(data.cells)}</p>}
       {isLoading ? (
         <LoadingCard bare lines={5} />
-      ) : error || !data ? (
+      ) : !data ? (
         <ErrorCard error={error} onRetry={() => mutate()} />
       ) : data.cells.length === 0 ? (
         <EmptyCard title="No pattern yet" message="A typical week appears once a few days of readings have passed. Today and holidays aren't counted." />

@@ -63,7 +63,7 @@ export function AccuracyPanel() {
 
   let body: React.ReactNode
   if (isLoading) body = <LoadingCard bare lines={4} />
-  else if (error || !data) body = <ErrorCard error={error} onRetry={() => mutate()} />
+  else if (!data) body = <ErrorCard error={error} onRetry={() => mutate()} />
   else if (data.days.length === 0)
     body = (
       <EmptyCard

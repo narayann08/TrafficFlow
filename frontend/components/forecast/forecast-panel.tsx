@@ -62,7 +62,7 @@ function ForecastTable({ data }: { data: ForecastResponse }) {
 function ForecastBody({ id, date }: { id: string; date: string }) {
   const { data, error, isLoading, mutate } = useForecast(id, date)
   if (isLoading) return <LoadingCard bare lines={6} className="py-4" />
-  if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
+  if (!data) return <ErrorCard error={error} onRetry={() => mutate()} />
   const hasMeasured = data.slots.some((slot) => slot.actual_ratio !== null)
   const rough = roughNote(data)
   return (

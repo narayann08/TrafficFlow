@@ -168,7 +168,8 @@ function Result({
 
   if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
   if (isLoading || (stale && !error)) return <LoadingCard lines={8} />
-  if (error || !data) return <ErrorCard error={error} onRetry={() => mutate()} />
+  // an error only replaces the answer when there is none for this plan; a failed refresh keeps it
+  if (!data || stale) return <ErrorCard error={error} onRetry={() => mutate()} />
   return (
     <div ref={anchor} className="scroll-mt-20">
       <BestTimeResult
@@ -215,7 +216,7 @@ export default function PlanPage() {
         title="When should I leave?"
         lead="Tell us which junctions your trip passes and when you could set off. You get the half hour when they should be freest, and the one to avoid."
       />
-      {live.error ? (
+      {!live.data && live.error ? (
         <ErrorCard error={live.error} onRetry={() => live.mutate()} />
       ) : !live.data || !today ? (
         <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-[400px_minmax(0,1fr)]">
