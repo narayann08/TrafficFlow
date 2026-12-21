@@ -6,16 +6,7 @@
  */
 
 import Link from "next/link"
-import { Road, sceneStyle, SkyDecor, Skyline } from "@/components/home/city-scene"
-
-/** A guide-sign arrow: a thick shaft and a broad head, pointing straight ahead. */
-function AheadArrow({ className }: { className?: string }) {
-  return (
-    <svg viewBox="0 0 80 120" className={className} aria-hidden>
-      <path d="M40 0 80 46H54v74H26V46H0z" fill="currentColor" />
-    </svg>
-  )
-}
+import { AheadArrow, Road, sceneStyle, SkyDecor, Skyline } from "@/components/home/city-scene"
 
 export function ClosingCta() {
   return (

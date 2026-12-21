@@ -680,6 +680,15 @@ export function RoadStrip({ count, seed, className }: { count: number; seed: num
   )
 }
 
+/** A guide-sign arrow: a thick shaft and a broad head, pointing straight ahead. */
+export function AheadArrow({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 80 120" className={className} aria-hidden>
+      <path d="M40 0 80 46H54v74H26V46H0z" fill="currentColor" />
+    </svg>
+  )
+}
+
 /**
  * A small scene for a card: the sky for one hour with the skyline at its foot.
  * Children sit on top, inset from the top and left, so the scene frames them.

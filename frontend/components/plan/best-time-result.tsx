@@ -2,8 +2,9 @@
 
 /**
  * best-time-result.tsx: the trip planner's answer (GET /api/forecast/best-time).
- * First the answer as a sentence ("Leave at 7 am"; a later time is only suggested
- * when it saves at least a minute of a 10-minute drive), then what the choice means in
+ * First the answer on a guide sign ("Leave at 7 am"; a later time is only suggested
+ * when it saves at least a minute of a 10-minute drive), standing in the sky of that
+ * hour over a road at its forecast speed. Then what the choice means in
  * minutes: a 10-minute empty-road drive at the best time, the soonest time (today
  * only) and the busiest time. Then, for windows longer than 2 hours, every half
  * hour as a bar of drive minutes (shorter is better), the best one in the accent
@@ -11,10 +12,12 @@
  */
 
 import { Check, Link2, TriangleAlert } from "lucide-react"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
+import { AheadArrow, phaseAt, Road, sceneStyle, SkyDecor, Skyline } from "@/components/home/city-scene"
 import { LevelTag } from "@/components/ui/lamp"
+import { useOnScreen } from "@/hooks/use-on-screen"
 import { formatLongDate } from "@/lib/dates"
 import { methodNote, roughNote } from "@/lib/forecast-method"
 import { clock, clockRange, formatPercent, tripMinutes } from "@/lib/format"
@@ -162,6 +165,43 @@ function RouteTimeline({ names, minutes }: { names: string[]; minutes: number[] 
   )
 }
 
+/**
+ * The answer on a guide sign, under the sky of the hour it names (a 9:30 pm answer
+ * stands in the night), over a road moving at that half hour's forecast speed.
+ */
+function AnswerSign({ when, title, detail, option }: { when: string; title: string; detail: string; option: BestTimeOption }) {
+  const phase = phaseAt(option.local_time)
+  const roadRef = useRef<HTMLDivElement>(null)
+  const roadOnScreen = useOnScreen(roadRef)
+  return (
+    <div className="scene rounded-none" data-phase={phase} style={sceneStyle(phase)}>
+      <div className="scene-sky relative">
+        <SkyDecor phase={phase} size="card" />
+        <Skyline night={phase === "night"} signal={false} className="absolute inset-x-0 bottom-0 h-[72px] w-full sm:h-[96px]" />
+        <div className="relative z-10 px-3 pt-5 sm:px-8 sm:pt-7">
+          {/* on phones the arrow stands above the words, so they keep the sign's width */}
+          <div className="sign mx-auto flex max-w-[620px] flex-col gap-4 px-6 py-6 sm:flex-row sm:items-center sm:gap-7 sm:px-10 sm:py-8">
+            <AheadArrow className="h-10 w-auto shrink-0 self-start sm:h-[72px] sm:self-auto" />
+            <div className="min-w-0">
+              <p className="text-[13px] text-white/75">{when}</p>
+              <h2 className="display mt-1 text-[28px] text-white sm:text-[40px]">{title}</h2>
+              <p className="mt-2 text-[15px] leading-6 text-pretty text-white/85">{detail}</p>
+            </div>
+          </div>
+          {/* the sign's two posts, down to the road */}
+          <div className="mx-auto flex h-8 w-2/5 max-w-[260px] justify-between sm:h-12" aria-hidden>
+            <span className="w-2 bg-[var(--scene-post)]" />
+            <span className="w-2 bg-[var(--scene-post)]" />
+          </div>
+        </div>
+      </div>
+      <div ref={roadRef} data-paused={!roadOnScreen}>
+        <Road ratio={option.average_ratio} />
+      </div>
+    </div>
+  )
+}
+
 export function BestTimeResult({
   data,
   junctionCount,
@@ -191,7 +231,8 @@ export function BestTimeResult({
     !isFlat &&
     soonest.local_time !== data.best.local_time &&
     driveMinutes(soonest.average_ratio) - driveMinutes(data.best.average_ratio) < MIN_WORTH_WAITING
-  const showSoonest = isToday && soonest.local_time !== data.best.local_time && soonest.local_time !== data.worst.local_time
+  // the soonest row: today, or whenever the sign tells you to leave then, so its time is in the table
+  const showSoonest = (isToday || goNow) && soonest.local_time !== data.best.local_time && soonest.local_time !== data.worst.local_time
   const saved = tripMinutes(data.worst.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN)
   // "leave now?": the live reading against the best time, in minutes of a 10-minute drive
   // bars are drive minutes on an axis from the empty-road time, so 80% against 84% is visible
@@ -202,151 +243,127 @@ export function BestTimeResult({
   const minuteTicks = Array.from({ length: Math.floor((topMinutes - EXAMPLE_TRIP_MIN) / tickStep) + 1 }, (_, index) => EXAMPLE_TRIP_MIN + index * tickStep)
   const nowCost = liveNow ? tripMinutes(liveNow.average_ratio, EXAMPLE_TRIP_MIN) - tripMinutes(data.best.average_ratio, EXAMPLE_TRIP_MIN) : null
 
+  // The answer in words: the sign says when to leave and when not to; the table below has the figures.
+  const avoid = `Avoid ${clock(data.worst.local_time)}, the busiest half hour.`
+  const answer: { title: string; detail: string; option: BestTimeOption } = isFlat
+    ? {
+        title: "Any time works",
+        detail: `Traffic at ${subject} should stay about the same all through this window. Waiting saves less than a minute.`,
+        option: soonest,
+      }
+    : goNow
+      ? {
+          title: isToday ? "Leave when you're ready" : `Leave at ${clock(soonest.local_time)}`,
+          detail: `${isToday ? `Leaving at ${clock(soonest.local_time)}` : "That"} is within a minute of the freest time, so there's no need to wait. ${avoid}`,
+          option: soonest,
+        }
+      : { title: `Leave at ${clock(data.best.local_time)}`, detail: `That's when ${subject} should be freest. ${avoid}`, option: data.best }
+
   return (
-    <section className="panel space-y-6 p-5 sm:p-6" aria-live="polite">
-      <div>
-        <p className="text-[13px] text-muted-foreground">
-          {formatLongDate(data.date)}, {windowText}
-        </p>
-        {isFlat ? (
-          <>
-            <h2 className="display mt-2 text-[32px] sm:text-[40px]">Any time works, leave when you&apos;re ready</h2>
-            <p className="mt-3 max-w-xl text-[15px] leading-6 text-soft">
-              Traffic at {subject} is expected to stay about the same all through this window, around{" "}
-              <span className="font-semibold text-foreground">{formatPercent(data.best.average_ratio)}</span> of free-flow speed (
-              {LEVELS[data.best.level].label.toLowerCase()}). Waiting for a better time saves less than a minute.
-            </p>
-          </>
-        ) : goNow ? (
-          <>
-            <h2 className="display mt-2 text-[32px] sm:text-[40px]">
-              {isToday ? "Leave when you're ready" : <>Leave at <span className="text-accent">{clock(soonest.local_time)}</span></>}
-            </h2>
-            <p className="mt-3 max-w-xl text-[15px] leading-6 text-soft">
-              {isToday ? `Leaving at ${clock(soonest.local_time)}` : "That"} is within a minute of the freest time, at{" "}
-              <span className="font-semibold text-foreground">{formatPercent(soonest.average_ratio)}</span> of free-flow speed (
-              {LEVELS[soonest.level].label.toLowerCase()}), so there&apos;s no need to wait. Avoid {clock(data.worst.local_time)}, when it
-              drops to <span className="font-semibold text-foreground">{formatPercent(data.worst.average_ratio)}</span> (
-              {LEVELS[data.worst.level].label.toLowerCase()}).
-            </p>
-          </>
-        ) : (
-          <>
-            <h2 className="display mt-2 text-[32px] sm:text-[40px]">
-              Leave at <span className="text-accent">{clock(data.best.local_time)}</span>
-            </h2>
-            <p className="mt-3 max-w-xl text-[15px] leading-6 text-soft">
-              That&apos;s when {subject} should be freest, at{" "}
-              <span className="font-semibold text-foreground">{formatPercent(data.best.average_ratio)}</span> of free-flow speed (
-              {LEVELS[data.best.level].label.toLowerCase()}). Avoid {clock(data.worst.local_time)}, when{" "}
-              it drops to{" "}
-              <span className="font-semibold text-foreground">{formatPercent(data.worst.average_ratio)}</span> (
-              {LEVELS[data.worst.level].label.toLowerCase()}).
-            </p>
-          </>
+    <section className="panel overflow-hidden" aria-live="polite">
+      <AnswerSign when={`${formatLongDate(data.date)}, ${windowText}`} {...answer} />
+      <div className="space-y-6 p-5 sm:p-6">
+        {nowCost !== null && (
+          <p className="text-[15px] leading-6 text-soft">
+            {nowCost > 0 ? (
+              <>
+                Leaving now instead, a {EXAMPLE_TRIP_MIN}-minute drive takes about{" "}
+                <span className="font-semibold text-foreground">{nowCost}&nbsp;min longer</span>, going by the latest reading.
+              </>
+            ) : (
+              <>The latest reading is already as good as the best time, so leaving now is fine.</>
+            )}
+          </p>
         )}
+        {roughNote(data) && (
+          <p className={cn("flex items-center gap-2 text-[13px] text-warning", nowCost !== null && "-mt-3")}>
+            <TriangleAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
+            {roughNote(data)}
+          </p>
+        )}
+
+        <table className="w-full text-sm">
+          <caption className="pb-2 text-left text-[13px] leading-5 text-soft">
+            How long a {EXAMPLE_TRIP_MIN}-minute empty-road drive takes
+            {saved > 0 && (
+              <>
+                : <span className="font-semibold text-foreground">{saved}&nbsp;min less</span> at the best time than the busiest
+              </>
+            )}
+          </caption>
+          <thead className="sr-only">
+            <tr>
+              <th>When</th>
+              <th>Leave at</th>
+              <th>Level</th>
+              <th>Speed vs empty road</th>
+              <th>Drive time</th>
+            </tr>
+          </thead>
+          <tbody>
+            {liveNow && <Row label="Right now" option={liveNow} time="Now" />}
+            <Row label="Best" option={data.best} isBest />
+            {showSoonest && <Row label="Soonest" option={soonest} />}
+            {!isFlat && <Row label="Busiest" option={data.worst} />}
+          </tbody>
+        </table>
+
+        {inTimeOrder.length > MAX_OPTIONS_WITHOUT_CHART && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+              <span className="font-semibold text-foreground">The {EXAMPLE_TRIP_MIN}-minute drive, every half hour</span>
+              <span className="flex items-center gap-2">
+                <span className="size-2.5 rounded-[2px] bg-accent" aria-hidden />
+                Best
+              </span>
+              <span className="flex items-center gap-2">
+                <span className="size-2.5 rounded-[2px]" style={{ backgroundColor: BUSIEST_BAR }} aria-hidden />
+                Busiest
+              </span>
+              <span>Shorter is better</span>
+            </div>
+            <div
+              className="h-56 w-full sm:h-64"
+              role="img"
+              aria-label={`Expected traffic for each half hour, ${windowText}. Best ${clock(data.best.local_time)}, busiest ${clock(data.worst.local_time)}.`}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={bars} margin={{ top: 8, right: 4, bottom: 0, left: -8 }} barCategoryGap={2}>
+                  <CartesianGrid stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="local_time" minTickGap={24} tickFormatter={clock} {...AXIS_PROPS} />
+                  <YAxis
+                    domain={[EXAMPLE_TRIP_MIN, topMinutes]}
+                    ticks={minuteTicks}
+                    interval={0}
+                    allowDataOverflow
+                    tickFormatter={(minutes: number) => `${minutes}\u00a0min`}
+                    width={52}
+                    {...AXIS_PROPS}
+                  />
+                  <Tooltip content={<OptionTooltip />} cursor={{ fill: "var(--muted)" }} isAnimationActive={false} />
+                  <ReferenceLine y={bestMinutes} stroke="var(--accent)" strokeDasharray="4 4" strokeOpacity={0.55} />
+                  {/* minPointSize: an empty-road half hour (exactly 10 min) still shows as a short bar */}
+                  <Bar
+                    dataKey="minutes"
+                    minPointSize={4}
+                    isAnimationActive={false}
+                    shape={(props: unknown) => (
+                      <DriveTimeBar
+                        {...(props as Omit<BarShapeProps, "bestTime" | "worstTime">)}
+                        bestTime={data.best.local_time}
+                        worstTime={data.worst.local_time}
+                      />
+                    )}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </div>
+        )}
+        {junctionCount > 1 && <RouteTimeline names={names} minutes={data.arrival_minutes} />}
+        <ShareLink plan={share} />
+        <p className="text-[12px] leading-5 text-muted-foreground">{methodNote(data)}</p>
       </div>
-
-      {nowCost !== null && (
-        <p className="-mt-2 text-[15px] leading-6 text-soft">
-          {nowCost > 0 ? (
-            <>
-              Leaving now instead, a {EXAMPLE_TRIP_MIN}-minute drive takes about{" "}
-              <span className="font-semibold text-foreground">{nowCost}&nbsp;min longer</span>, going by the latest reading.
-            </>
-          ) : (
-            <>The latest reading is already as good as the best time, so leaving now is fine.</>
-          )}
-        </p>
-      )}
-      {roughNote(data) && (
-        <p className="-mt-2 flex items-center gap-2 text-[13px] text-warning">
-          <TriangleAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-          {roughNote(data)}
-        </p>
-      )}
-
-      <table className="w-full text-sm">
-        <caption className="pb-2 text-left text-[13px] leading-5 text-soft">
-          How long a {EXAMPLE_TRIP_MIN}-minute empty-road drive takes
-          {saved > 0 && (
-            <>
-              : <span className="font-semibold text-foreground">{saved}&nbsp;min less</span> at the best time than the busiest
-            </>
-          )}
-        </caption>
-        <thead className="sr-only">
-          <tr>
-            <th>When</th>
-            <th>Leave at</th>
-            <th>Level</th>
-            <th>Speed vs empty road</th>
-            <th>Drive time</th>
-          </tr>
-        </thead>
-        <tbody>
-          {liveNow && <Row label="Right now" option={liveNow} time="Now" />}
-          <Row label="Best" option={data.best} isBest />
-          {showSoonest && <Row label="Soonest" option={soonest} />}
-          {!isFlat && <Row label="Busiest" option={data.worst} />}
-        </tbody>
-      </table>
-
-      {inTimeOrder.length > MAX_OPTIONS_WITHOUT_CHART && (
-        <div className="space-y-3">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
-            <span className="font-semibold text-foreground">The {EXAMPLE_TRIP_MIN}-minute drive, every half hour</span>
-            <span className="flex items-center gap-2">
-              <span className="size-2.5 rounded-[2px] bg-accent" aria-hidden />
-              Best
-            </span>
-            <span className="flex items-center gap-2">
-              <span className="size-2.5 rounded-[2px]" style={{ backgroundColor: BUSIEST_BAR }} aria-hidden />
-              Busiest
-            </span>
-            <span>Shorter is better</span>
-          </div>
-          <div
-            className="h-56 w-full sm:h-64"
-            role="img"
-            aria-label={`Expected traffic for each half hour, ${windowText}. Best ${clock(data.best.local_time)}, busiest ${clock(data.worst.local_time)}.`}
-          >
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={bars} margin={{ top: 8, right: 4, bottom: 0, left: -8 }} barCategoryGap={2}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="local_time" minTickGap={24} tickFormatter={clock} {...AXIS_PROPS} />
-                <YAxis
-                  domain={[EXAMPLE_TRIP_MIN, topMinutes]}
-                  ticks={minuteTicks}
-                  interval={0}
-                  allowDataOverflow
-                  tickFormatter={(minutes: number) => `${minutes}\u00a0min`}
-                  width={52}
-                  {...AXIS_PROPS}
-                />
-                <Tooltip content={<OptionTooltip />} cursor={{ fill: "var(--muted)" }} isAnimationActive={false} />
-                <ReferenceLine y={bestMinutes} stroke="var(--accent)" strokeDasharray="4 4" strokeOpacity={0.55} />
-                {/* minPointSize: an empty-road half hour (exactly 10 min) still shows as a short bar */}
-                <Bar
-                  dataKey="minutes"
-                  minPointSize={4}
-                  isAnimationActive={false}
-                  shape={(props: unknown) => (
-                    <DriveTimeBar
-                      {...(props as Omit<BarShapeProps, "bestTime" | "worstTime">)}
-                      bestTime={data.best.local_time}
-                      worstTime={data.worst.local_time}
-                    />
-                  )}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-      )}
-      {junctionCount > 1 && <RouteTimeline names={names} minutes={data.arrival_minutes} />}
-      <ShareLink plan={share} />
-      <p className="text-[12px] leading-5 text-muted-foreground">{methodNote(data)}</p>
     </section>
   )
 }
