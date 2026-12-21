@@ -18,7 +18,6 @@ const NAV_LINKS = [
   { href: "/", label: "Live" },
   { href: "/plan", label: "Plan" },
   { href: "/model", label: "How it works" },
-  { href: "/about", label: "About" },
 ]
 
 /** "Live" also stays active on junction pages, which you reach from the live map. */

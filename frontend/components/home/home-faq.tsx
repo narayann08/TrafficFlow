@@ -29,7 +29,7 @@ const QUESTIONS: FaqItem[] = [
       <>
         Every figure is real. Live road travel times come from TomTom&apos;s traffic flow tiles, weather comes from Open-Meteo, and the map is
         OpenStreetMap. If a reading is late or the server is asleep, the site says so openly instead of inventing placeholder numbers.{" "}
-        <Link href="/about" className="link">
+        <Link href="/model#sources" className="link">
           Data sources and limits
         </Link>
       </>

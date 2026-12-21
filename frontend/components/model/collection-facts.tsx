@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * about-facts.tsx: one live sentence for the About page: how many junctions are
+ * collection-facts.tsx: one live sentence for How it works: how many junctions are
  * read, how many days of readings exist, and the time of the latest reading.
  * Data: GET /api/traffic/live and GET /api/model (days_collected).
  */
@@ -19,7 +19,7 @@ function Figure({ children, failed }: { children: React.ReactNode | undefined; f
   return <span className="readout font-semibold text-foreground">{children}</span>
 }
 
-export function AboutFacts() {
+export function CollectionFacts() {
   const live = useLive()
   const model = useModel()
   const updated = live.data?.updated_at

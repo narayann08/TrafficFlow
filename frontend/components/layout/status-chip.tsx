@@ -47,7 +47,7 @@ export function StatusChip({ className }: { className?: string }) {
 
   return (
     <Link
-      href="/about#updates"
+      href="/model#updates"
       title="A new reading of every junction is saved every 30 minutes"
       className={cn(
         "inline-flex h-8 items-center gap-1.5 rounded-[8px] sm:gap-2.5 px-2.5 text-[13px] text-soft transition-colors duration-150 hover:bg-muted hover:text-foreground",

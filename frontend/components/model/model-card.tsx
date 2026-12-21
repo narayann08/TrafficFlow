@@ -61,7 +61,7 @@ function Progress({ data }: { data: ModelResponse }) {
   return (
     <section className="panel space-y-5 p-5 sm:p-6">
       <div className="flex items-baseline justify-between gap-3">
-        <h2 className="font-semibold">The ML model</h2>
+        <h3 className="font-semibold">The ML model</h3>
         <DayProgress.Count days={days} needed={needed} />
       </div>
       <DayProgress days={days} needed={needed} />
@@ -222,7 +222,7 @@ export function ModelCard() {
     <div className="space-y-5">
       <section className="panel space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 className="font-semibold">In use: {champion.label}</h2>
+          <h3 className="font-semibold">In use: {champion.label}</h3>
           <p className="mt-1 text-[13px] text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
         </div>
         <p className="mt-1 text-[13px] text-muted-foreground">
@@ -242,7 +242,7 @@ export function ModelCard() {
         {data.feature_importance.length > 0 && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h2 className="font-semibold">What the model relies on most</h2>
+              <h3 className="font-semibold">What the model relies on most</h3>
               <p className="mt-1 text-[13px] text-muted-foreground">How much worse it gets when each input is scrambled.</p>
             </div>
             <Importance items={data.feature_importance} />
@@ -251,7 +251,7 @@ export function ModelCard() {
         {data.confusion_matrix.length === LEVEL_ORDER.length && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h2 className="font-semibold">Right level, by level</h2>
+              <h3 className="font-semibold">Right level, by level</h3>
               <p className="mt-1 text-[13px] text-muted-foreground">On all test days together. Jams are rarer, so they are harder to learn.</p>
             </div>
             <ConfusionTable matrix={data.confusion_matrix} />

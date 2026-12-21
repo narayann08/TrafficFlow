@@ -18,6 +18,8 @@ import { addDays, formatLongDate } from "@/lib/dates"
 import type { AccuracyDay } from "@/lib/types"
 
 const DAYS = 30
+/** One checked day is a single dot: the line needs at least two. */
+const MIN_DAYS_FOR_CHART = 2
 const SHORT_DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" })
 
 const shortDate = (isoDate: string) => SHORT_DATE.format(new Date(`${isoDate}T00:00:00Z`))
@@ -102,41 +104,47 @@ export function AccuracyPanel() {
             sub={byModel && summary.avg_baseline_mae_ratio != null ? `Baseline: ${formatPoints(summary.avg_baseline_mae_ratio)}` : undefined}
           />
         </div>
-        <div className="space-y-2">
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
-            <LegendLine color="var(--accent)" label="Forecasts in use" />
-            {byModel && <LegendLine dashed color="var(--muted-foreground)" label="Baseline (historical average)" />}
-          </div>
-          <div className="h-56 w-full sm:h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={data.days} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
-                <CartesianGrid stroke="var(--border)" vertical={false} />
-                <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={20} {...AXIS_PROPS} />
-                <YAxis domain={[yFloor, 1]} ticks={yTicks} tickFormatter={formatShare} width={44} {...AXIS_PROPS} />
-                <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
-                {byModel && (
+        {data.days.length < MIN_DAYS_FOR_CHART ? (
+          <p className="text-[13px] leading-5 text-muted-foreground">
+            A chart of the daily scores appears once {MIN_DAYS_FOR_CHART} days have been checked.
+          </p>
+        ) : (
+          <div className="space-y-2">
+            <div className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-muted-foreground">
+              <LegendLine color="var(--accent)" label="Forecasts in use" />
+              {byModel && <LegendLine dashed color="var(--muted-foreground)" label="Baseline (historical average)" />}
+            </div>
+            <div className="h-56 w-full sm:h-64">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={data.days} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
+                  <CartesianGrid stroke="var(--border)" vertical={false} />
+                  <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={20} {...AXIS_PROPS} />
+                  <YAxis domain={[yFloor, 1]} ticks={yTicks} tickFormatter={formatShare} width={44} {...AXIS_PROPS} />
+                  <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
+                  {byModel && (
+                    <Line
+                      dataKey="baseline_level_accuracy"
+                      stroke="var(--muted-foreground)"
+                      strokeWidth={2}
+                      strokeDasharray="5 4"
+                      dot={false}
+                      activeDot={false}
+                      isAnimationActive={false}
+                    />
+                  )}
                   <Line
-                    dataKey="baseline_level_accuracy"
-                    stroke="var(--muted-foreground)"
+                    dataKey="level_accuracy"
+                    stroke="var(--accent)"
                     strokeWidth={2}
-                    strokeDasharray="5 4"
-                    dot={false}
-                    activeDot={false}
+                    dot={{ r: 3, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
+                    activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
                     isAnimationActive={false}
                   />
-                )}
-                <Line
-                  dataKey="level_accuracy"
-                  stroke="var(--accent)"
-                  strokeWidth={2}
-                  dot={{ r: 3, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
-                  activeDot={{ r: 5, fill: "var(--accent)", stroke: "var(--card)", strokeWidth: 2 }}
-                  isAnimationActive={false}
-                />
-              </LineChart>
-            </ResponsiveContainer>
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
           </div>
-        </div>
+        )}
         {!byModel && (
           <p className="text-[12px] leading-5 text-muted-foreground">
             So far the forecasts in use are the baseline itself, so there is nothing to compare yet. Once the ML model is in use, the
@@ -150,7 +158,7 @@ export function AccuracyPanel() {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div>
-        <h2 className="font-semibold">Were we right? Last {DAYS} days</h2>
+        <h3 className="font-semibold">Were we right? Last {DAYS} days</h3>
         <p className="mt-1 text-[13px] text-muted-foreground">
           How often the forecast level matched what really happened, checked every day on days no model had seen.
         </p>

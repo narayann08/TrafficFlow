@@ -69,7 +69,7 @@ export function WhatTrafficFlowDoes({ live }: { live: LiveResponse }) {
           phase="dawn"
           title="Read every junction"
           description={`Every 30\u00a0minutes, TrafficFlow measures how long each main road within 250\u00a0m of a junction takes to drive, compared with an empty road, and saves the weather alongside.`}
-          href="/about"
+          href="/model#reading"
           cta="How a reading is made"
           visual={<JunctionDiagram live={live} />}
         />

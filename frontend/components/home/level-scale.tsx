@@ -141,7 +141,7 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
         </ul>
       </div>
 
-      <Link href="/about" className="link mt-6 inline-block text-sm">
+      <Link href="/model#sources" className="link mt-6 inline-block text-sm">
         Where the data comes from
       </Link>
     </section>

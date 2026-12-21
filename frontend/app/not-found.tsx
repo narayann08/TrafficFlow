@@ -9,7 +9,7 @@ import { PageContainer, PageHeader } from "@/components/layout/page-container"
 const WAYS_BACK = [
   { href: "/", label: "Live map", text: "How every junction is moving right now" },
   { href: "/plan", label: "Plan a trip", text: "When to leave for the quietest roads" },
-  { href: "/about", label: "About", text: "Where the readings come from" },
+  { href: "/model", label: "How it works", text: "Where the readings come from" },
 ]
 
 export default function NotFound() {

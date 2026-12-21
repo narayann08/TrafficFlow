@@ -18,7 +18,6 @@ const PAGES = [
   { href: "/", label: "Live" },
   { href: "/plan", label: "Plan" },
   { href: "/model", label: "How it works" },
-  { href: "/about", label: "About" },
 ]
 
 export function SiteFooter() {
