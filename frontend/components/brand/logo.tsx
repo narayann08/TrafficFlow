@@ -1,12 +1,12 @@
 /**
  * logo.tsx: the TrafficFlow mark: a small signal head (red, yellow, green
  * lamps, the same colours as the congestion levels) next to the wordmark.
- * The housing stays graphite in both themes, like a real signal head.
+ * The housing is graphite, like a real signal head.
  */
 
 import { cn } from "@/lib/utils"
 
-// The dark theme's lamp colours: they always look lit, in either theme.
+// Bright lamp colours, so the lamps look lit.
 const LAMPS = [
   { cy: 8, color: "#ef4444" },
   { cy: 16, color: "#facc15" },

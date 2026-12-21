@@ -644,7 +644,7 @@ const HEIGHT: Record<Kind, number> = { auto: 24, car: 22, scooter: 26, bus: 30 }
 /**
  * A short stretch of road with `count` vehicles evenly spread along it, for the
  * level scale: a couple of cars at free flow, nose to tail in a jam. Static, and
- * coloured like the daytime road so it reads in either theme.
+ * coloured like the daytime road.
  */
 export function RoadStrip({ count, seed, className }: { count: number; seed: number; className?: string }) {
   const vehicles = useMemo(() => {

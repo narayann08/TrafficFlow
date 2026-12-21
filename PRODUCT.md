@@ -26,7 +26,7 @@ Readings arrive every 30 minutes (GitHub Actions collector); the site refreshes 
 
 ## Brand Commitments
 - Name: TrafficFlow. Identity: "signal lights": the three signal colours are the congestion levels; traffic-light logo mark.
-- Light theme is the default; dark theme is its twin. Layout: headline beside a live city card, road-sign blue for actions, signal colours only for congestion.
+- Light theme only. Layout: headline beside a live city card, road-sign blue for actions, signal colours only for congestion.
 - Nothing from v1 may appear (look, logo, Bebas Neue, team names or credits), even where older specs say so.
 
 ## Evidence on Hand

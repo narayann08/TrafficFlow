@@ -4,8 +4,8 @@
  *
  * Why it exists: the map, list, badges and charts must all agree. The ratio
  * thresholds match backend/app/levels.py (ratio = current / free-flow speed).
- * Colours are CSS variables (app/globals.css) with a light and a dark value, each
- * readable as text on its own theme (WCAG AA).
+ * Colours are CSS variables (app/globals.css), each readable as text on the
+ * page background (WCAG AA).
  */
 
 import type { Level } from "@/lib/types"

@@ -43,7 +43,7 @@ export function SignalHead({ level, className }: { level: Level | null; classNam
       role="img"
       aria-label={level ? `Signal showing ${LEVELS[level].label}` : "Signal with no fresh reading"}
     >
-      {/* the housing stays graphite in both themes, like the logo's; the faint edge keeps it visible on the dark page */}
+      {/* the housing is graphite, like the logo's */}
       <rect x="1" y="1" width="28" height="62" rx="9" fill="#1c1c1f" stroke="rgb(255 255 255 / 0.14)" strokeWidth="1.5" />
       {[0, 1, 2].map((lamp) => {
         const on = lit === lamp

@@ -7,12 +7,10 @@
  * action, selection, the figure that matters); the four signal colours appear
  * only where they mean a congestion level.
  *
- * Every colour is a CSS variable set twice (:root = light, .dark = dark), so
- * components and lib/levels.ts never need to know which theme is on.
- * Level colours pass WCAG AA as text on their own theme's background.
+ * The site has one theme, the light one. Every colour is a CSS variable on
+ * :root, read by the components and lib/levels.ts.
+ * Level colours pass WCAG AA as text on the page background.
  */
-
-@custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --background: #f7f7f8;
@@ -52,43 +50,6 @@
   --sign: #1f4ac9;
 }
 
-.dark {
-  --background: #111113;
-  --foreground: #ededee;
-  --soft: #a6a6ac;
-  --muted-foreground: #8a8a91;
-  --card: #18181b;
-  --muted: #222225;
-  --secondary: #222225;
-  --secondary-hover: #2b2b2f;
-  /* the light theme's road-sign blue, brightened: a pale blue button read as lavender */
-  --primary: #3366ee; /* white text 4.9:1 */
-  --primary-hover: #2d5ce6;
-  --primary-foreground: #ffffff;
-  --accent: #6f9bff; /* links and highlights: 6.6:1 on cards, still clearly blue */
-  --destructive: #f16d6d;
-  --warning: #f2b705;
-  --border: rgb(237 237 238 / 0.08);
-  --border-strong: rgb(237 237 238 / 0.15);
-  --shadow-sm: 0 0 0 transparent;
-  --shadow-float: 0 16px 40px -12px rgb(0 0 0 / 0.6);
-  --inverse: #ededee;
-  --inverse-foreground: #17171a;
-
-  --level-low: #4ade80;
-  --level-normal: #facc15;
-  --level-high: #fb923c;
-  --level-heavy: #f87171;
-  --lamp-low: #4ade80;
-  --lamp-normal: #facc15;
-  --lamp-high: #fb923c;
-  --lamp-heavy: #ef4444;
-
-  --map-tiles: grayscale(1) invert(1) brightness(0.78) contrast(0.9);
-
-  /* deeper at night, so the panel doesn't glare next to the dark page */
-  --sign: #1b3d9e;
-}
 
 @theme inline {
   --font-sans: var(--font-overpass), ui-sans-serif, system-ui, sans-serif;
@@ -140,9 +101,6 @@
     html {
       scroll-behavior: smooth;
     }
-  }
-  html.dark {
-    color-scheme: dark;
   }
   :focus-visible {
     outline: 2px solid var(--accent);
@@ -256,7 +214,7 @@
   .scene-sky {
     background-image: var(--sky);
   }
-  /* The secondary button on a scene: pale in every theme, since the sky doesn't follow the theme. */
+  /* The secondary button on a scene: pale, to sit on the sky. */
   .btn-scene {
     background: rgb(255 255 255 / 0.92);
     border-color: rgb(23 23 26 / 0.12);
@@ -451,7 +409,7 @@
   }
 }
 
-/* ---- Map: OSM tiles softened to grey (inverted in dark mode) so the level colours stand out ---- */
+/* ---- Map: OSM tiles softened to grey so the level colours stand out ---- */
 .leaflet-container {
   background: var(--muted);
   font-family: var(--font-sans);
@@ -567,11 +525,6 @@
   opacity: 0.45;
 }
 
-/* Live roads under the markers: quieter in dark mode, where the lamp colours glow. */
-.dark .tf-roads {
-  opacity: 0.6;
-}
-
 /* Junction page map: the outside of the 250 m circle is dimmed, the circle drawn in the accent. */
 .leaflet-container path.tf-mask {
   fill: var(--background);
@@ -599,14 +552,6 @@
 }
 .leaflet-tooltip-top.tf-tooltip::before {
   border-top-color: var(--inverse);
-}
-
-/* Theme switch: the toggle grows the new theme over the old one as a circle
-   (see components/layout/theme-toggle.tsx), so the default cross-fade is off. */
-::view-transition-old(root),
-::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
 }
 
 /* ---- Motion: one curve, short durations, only where something changes ---- */

@@ -1,8 +1,8 @@
 "use client"
 
 /**
- * site-header.tsx: the logo on the left; the four main links, the data status
- * and the theme toggle on the right. On phones the links fold into one menu button.
+ * site-header.tsx: the logo on the left; the four main links and the data
+ * status on the right. On phones the links fold into one menu button.
  */
 
 import { Menu, X } from "lucide-react"
@@ -11,7 +11,6 @@ import { usePathname } from "next/navigation"
 import { useEffect, useState } from "react"
 import { Logo } from "@/components/brand/logo"
 import { StatusChip } from "@/components/layout/status-chip"
-import { ThemeToggle } from "@/components/layout/theme-toggle"
 import { cn } from "@/lib/utils"
 
 const NAV_LINKS = [
@@ -65,7 +64,6 @@ export function SiteHeader() {
 
         <div className="ml-auto flex items-center gap-2">
           <StatusChip />
-          <ThemeToggle />
           <button
             type="button"
             className="btn btn-ghost btn-icon h-9 w-9 md:hidden"
