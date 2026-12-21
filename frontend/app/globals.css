@@ -195,7 +195,7 @@
     border-radius: var(--radius-xl);
     box-shadow: var(--shadow-sm);
   }
-  /* The home page's sign panels: wider than the page column, like a gantry sign over the road. */
+  /* The home page's scenes: wider than the page column. */
   .stage-width {
     width: 100%;
     max-width: 1400px;
@@ -239,24 +239,73 @@
       border-radius: 21px;
     }
   }
-  /* The live map window that sits on the sign. */
+  /* A drawn Ahmedabad scene (components/home/city-scene.tsx). Its colours come from
+     the hour it shows, set as --scene-* variables on the element, not from the theme. */
+  .scene {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    border-radius: 22px;
+    background: var(--scene-ground);
+  }
+  @media (min-width: 640px) {
+    .scene {
+      border-radius: 32px;
+    }
+  }
+  .scene-sky {
+    background-image: var(--sky);
+  }
+  /* The secondary button on a scene: pale in every theme, since the sky doesn't follow the theme. */
+  .btn-scene {
+    background: rgb(255 255 255 / 0.92);
+    border-color: rgb(23 23 26 / 0.12);
+    color: #17171a;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.06);
+  }
+  .btn-scene:hover:not(:disabled) {
+    background: #ffffff;
+  }
+  /* A small guide sign standing in a scene: road-sign blue, a white border set in from the edge. */
+  .road-sign {
+    position: relative;
+    isolation: isolate;
+    background: #1f4ac9;
+    color: #ffffff;
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.18);
+  }
+  .road-sign::before {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    z-index: -1;
+    border: 1.5px solid rgb(255 255 255 / 0.9);
+    border-radius: 5px;
+    pointer-events: none;
+  }
+  .road-dashes {
+    background-image: repeating-linear-gradient(90deg, var(--scene-road-line) 0 22px, transparent 22px 44px);
+    opacity: 0.75;
+  }
+  /* The live map window that stands in the hero's scene. */
   .live-window {
     box-shadow:
-      0 1px 2px rgb(8 20 64 / 0.16),
-      0 24px 48px -20px rgb(8 20 64 / 0.55);
+      0 1px 2px rgb(0 0 0 / 0.12),
+      0 24px 48px -20px rgb(0 0 0 / 0.4);
   }
   /* The home headline: big, tight, set as one unit with the signal inside it. */
   .hero-title {
-    font-size: clamp(42px, 8vw, 100px);
-    font-weight: 600;
-    letter-spacing: -0.04em;
-    line-height: 0.98;
+    font-size: clamp(40px, 6.4vw, 80px);
+    font-weight: 500;
+    letter-spacing: -0.035em;
+    line-height: 1;
     text-wrap: balance;
   }
-  /* The plain-words statement under the live map. */
+  /* The plain-words statement under the hero. */
   .statement {
     font-size: clamp(28px, 4.1vw, 50px);
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.03em;
     line-height: 1.14;
     text-wrap: pretty;
@@ -278,9 +327,9 @@
   .readout {
     font-variant-numeric: tabular-nums;
   }
-  /* Large headlines: semibold, calmer than bold at this size (the UI spec allows 400-600). */
+  /* Large headlines: medium weight, so size and colour carry the hierarchy, not boldness. */
   .display {
-    font-weight: 600;
+    font-weight: 500;
     letter-spacing: -0.02em;
     line-height: 1.05;
   }
@@ -595,46 +644,41 @@
   animation: pop-in 180ms var(--ease-out) both;
 }
 
-/* The home sign draws itself once on arrival: the stem rises, the crossbar runs out
-   to both sides, then the arrowheads and destinations appear. The page's one entrance. */
-@keyframes sign-grow-x {
+/* The hero's road: each lane is two copies of the same traffic side by side, slid by
+   one copy's width and repeated, so it never runs out. The speed is the city's live
+   speed (components/home/city-scene.tsx); it stops while the road is off screen. */
+@keyframes drive-right {
   from {
-    transform: scaleX(0);
+    transform: translateX(-50%);
+  }
+  to {
+    transform: translateX(0);
   }
 }
-@keyframes sign-grow-y {
+@keyframes drive-left {
   from {
-    transform: scaleY(0); /* the stem is centred with `translate`, which this leaves alone */
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
   }
 }
-@keyframes sign-fade {
-  from {
-    opacity: 0;
-  }
+.lane-track[data-moving="true"] {
+  animation: drive-right var(--lane-seconds) linear infinite;
+  will-change: transform;
 }
-.sign-draw-stem {
-  transform-origin: bottom;
-  animation: sign-grow-y 320ms var(--ease-out) 120ms both;
+.lane-track[data-moving="true"][data-direction="left"] {
+  animation-name: drive-left;
 }
-.sign-draw-bar {
-  transform-origin: center;
-  animation: sign-grow-x 420ms var(--ease-out) 380ms both;
-}
-.sign-draw-fade {
-  animation: sign-fade 200ms linear 760ms both;
-}
-.sign-label {
-  animation: sign-fade 300ms linear 820ms both;
+[data-paused="true"] .lane-track {
+  animation-play-state: paused;
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-bar-grow,
   .animate-rise,
   .animate-pop,
-  .sign-draw-stem,
-  .sign-draw-bar,
-  .sign-draw-fade,
-  .sign-label {
+  .lane-track[data-moving="true"] {
     animation: none;
   }
 }
