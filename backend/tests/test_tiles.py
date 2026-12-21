@@ -111,12 +111,75 @@ def test_travel_time_ratio() -> None:
     assert flow_tiles.travel_time_ratio([]) is None
 
 
+def test_parse_tile_leaves_out_a_road_without_a_traffic_level() -> None:
+    content = mapbox_vector_tile.encode(
+        {
+            "name": "Traffic flow",
+            "features": [
+                {
+                    "geometry": "LINESTRING(0 0, 4096 2048)",
+                    "properties": {"road_type": "Major road"},
+                }
+            ],
+        },
+        default_options={"y_coord_down": True},
+    )
+    assert flow_tiles.parse_tile(content) == []
+
+
+class FakeResponse:
+    def __init__(self, status_code: int, content: bytes = b"") -> None:
+        self.status_code, self.content = status_code, content
+
+
+def answer_with(
+    monkeypatch: pytest.MonkeyPatch, *responses: FakeResponse
+) -> tuple[list, list]:
+    """requests.get gives these responses in turn; returns (calls, pauses)."""
+    calls, pauses, queue = [], [], list(responses)
+
+    def fake_get(url: str, **kwargs) -> FakeResponse:
+        calls.append(url)
+        return queue.pop(0)
+
+    monkeypatch.setattr(flow_tiles.requests, "get", fake_get)
+    monkeypatch.setattr(flow_tiles.time, "sleep", pauses.append)
+    return calls, pauses
+
+
+def test_fetch_tile_waits_and_retries_after_too_many_requests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    empty_tile = mapbox_vector_tile.encode({"name": "Traffic flow", "features": []})
+    calls, pauses = answer_with(
+        monkeypatch, FakeResponse(429), FakeResponse(200, empty_tile)
+    )
+    assert flow_tiles.fetch_tile((2874, 1778)) == []
+    assert len(calls) == 2
+    assert pauses == [flow_tiles.RETRY_WAIT_S]
+
+
+def test_fetch_tile_does_not_retry_a_bad_key(monkeypatch: pytest.MonkeyPatch) -> None:
+    calls, _ = answer_with(monkeypatch, FakeResponse(403), FakeResponse(403))
+    with pytest.raises(tomtom.TomTomError, match="HTTP 403"):
+        flow_tiles.fetch_tile((2874, 1778))
+    assert len(calls) == 1
+
+
+def test_unreadable_tile_is_a_failed_tile(monkeypatch: pytest.MonkeyPatch) -> None:
+    # the collector skips a failed tile's junctions instead of stopping the whole run
+    answer_with(monkeypatch, FakeResponse(200, b"not a tile"))
+    with pytest.raises(tomtom.TomTomError, match="2874/1778 could not be read"):
+        flow_tiles.fetch_tile((2874, 1778))
+
+
 def test_fetch_tile_error_never_shows_the_key(monkeypatch: pytest.MonkeyPatch) -> None:
     def broken_get(url: str, **kwargs) -> None:
         raise requests.ConnectionError(f"{url}?key={kwargs['params']['key']}")
 
     monkeypatch.setattr(flow_tiles.settings, "tomtom_api_key", SECRET)
     monkeypatch.setattr(flow_tiles.requests, "get", broken_get)
+    monkeypatch.setattr(flow_tiles.time, "sleep", lambda seconds: None)
     with pytest.raises(tomtom.TomTomError) as error:
         flow_tiles.fetch_tile((2874, 1778))
     assert SECRET not in str(error.value)

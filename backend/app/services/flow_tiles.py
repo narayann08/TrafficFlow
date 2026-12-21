@@ -10,6 +10,7 @@ Why it exists:   the per-point API (tomtom.py) averages a road that can be 17 km
 
 import logging
 import math
+import time
 from itertools import pairwise
 
 import mapbox_vector_tile
@@ -23,6 +24,8 @@ logger = logging.getLogger(__name__)
 TILE_URL = "https://api.tomtom.com/traffic/map/4/tile/flow/relative/{z}/{x}/{y}.pbf"
 ZOOM = 12  # 12 tiles cover the city; closer zooms gave the same scores
 ATTEMPTS = 2
+RETRY_WAIT_S = 3  # before the second attempt, so a "too many requests" can clear
+HTTP_TOO_MANY_REQUESTS = 429
 REQUEST_TIMEOUT_S = 8
 EARTH_CIRCUMFERENCE_M = 40_075_016.7
 RADIUS_M = 250  # roads further than this from the junction do not count
@@ -67,10 +70,16 @@ def tiles_around(lat: float, lon: float) -> set[Tile]:
 
 
 def fetch_tile(tile: Tile) -> list[dict]:
-    """Download one tile and return its road lines. Raises TomTomError (never with our key)."""
+    """Download one tile and return its road lines. Raises TomTomError (never with our key).
+
+    A dropped connection, 429 or 5xx is tried again after a pause; a bad key or tile
+    (other 4xx) is not, and neither is a tile that downloads but can't be read.
+    """
     url = TILE_URL.format(z=ZOOM, x=tile[0], y=tile[1])
     problem = ""
-    for _ in range(ATTEMPTS):
+    for attempt in range(ATTEMPTS):
+        if attempt:
+            time.sleep(RETRY_WAIT_S)
         try:
             response = requests.get(
                 url, params={"key": settings.tomtom_api_key}, timeout=REQUEST_TIMEOUT_S
@@ -79,14 +88,38 @@ def fetch_tile(tile: Tile) -> list[dict]:
             problem = type(error).__name__
             continue
         if response.status_code == 200:
-            return parse_tile(response.content)
+            return read_tile(response.content, tile)
         # Don't use raise_for_status(): its message contains the URL WITH our key.
         problem = f"HTTP {response.status_code}"
+        if not is_worth_retrying(response.status_code):
+            break
     raise TomTomError(f"Tile {tile[0]}/{tile[1]} failed: {problem}")
 
 
+def is_worth_retrying(status_code: int) -> bool:
+    """Too many requests and server errors pass; a bad key or tile does not."""
+    return status_code == HTTP_TOO_MANY_REQUESTS or status_code >= 500
+
+
+def read_tile(content: bytes, tile: Tile) -> list[dict]:
+    """parse_tile, with an unreadable tile reported as a failed tile (TomTomError).
+
+    The collector skips the junctions of a failed tile, so one bad tile never costs
+    the other junctions their reading.
+    """
+    try:
+        return parse_tile(content)
+    except Exception as error:  # noqa: BLE001 - any decoding problem means "no tile"
+        raise TomTomError(
+            f"Tile {tile[0]}/{tile[1]} could not be read: {type(error).__name__}"
+        ) from None
+
+
 def parse_tile(content: bytes) -> list[dict]:
-    """Decode a tile into main-road lines, with points as 0..1 positions in the tile."""
+    """Decode a tile into main-road lines, with points as 0..1 positions in the tile.
+
+    A road without a traffic level is left out (there is nothing to measure on it).
+    """
     lines = []
     layers = mapbox_vector_tile.decode(content, default_options={"y_coord_down": True})
     for layer in layers.values():
@@ -94,6 +127,8 @@ def parse_tile(content: bytes) -> list[dict]:
         for feature in layer["features"]:
             properties = feature["properties"]
             if properties.get("road_type") not in MAIN_ROADS:
+                continue
+            if not isinstance(properties.get("traffic_level"), int | float):
                 continue
             geometry = feature["geometry"]
             parts = geometry["coordinates"]
