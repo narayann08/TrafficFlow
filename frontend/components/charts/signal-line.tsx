@@ -75,3 +75,33 @@ export function aloneDot(props: { cx?: number; cy?: number; index?: number; payl
   if (!payload?.isAlone || !payload.point || cx == null || cy == null) return <g key={index} />
   return <circle key={index} cx={cx} cy={cy} r={3.5} fill={LEVELS[payload.point.level].fill} />
 }
+
+const THRESHOLD_FILL: Record<number, string> = {
+  0.8: LEVELS.low.fill,
+  0.6: LEVELS.normal.fill,
+  0.4: LEVELS.high.fill,
+}
+
+/** Y-axis tick with a quiet signal dot at each level threshold (80%, 60%, 40%). */
+export function LevelYTick(props: { x?: number; y?: number; payload?: { value?: number } }) {
+  const { x = 0, y = 0, payload } = props
+  const value = payload?.value
+  if (value == null) return null
+  const fill = THRESHOLD_FILL[Math.round(value * 100) / 100]
+  return (
+    <g transform={`translate(${x},${y})`}>
+      {fill && <circle cx={-4} cy={0} r={2.5} fill={fill} />}
+      <text
+        x={fill ? -10 : -4}
+        y={0}
+        dy={3.5}
+        textAnchor="end"
+        fill="var(--muted-foreground)"
+        fontSize={11}
+        fontFamily="var(--font-sans)"
+      >
+        {`${Math.floor(value * 100 + 1e-6)}%`}
+      </text>
+    </g>
+  )
+}

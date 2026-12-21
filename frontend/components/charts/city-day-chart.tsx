@@ -8,16 +8,16 @@
 
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
-import { signalGradient } from "@/components/charts/signal-line"
+import { axisFloor, axisTicks, LevelYTick, signalGradient } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
 import { FIRM_USUAL_DAYS } from "@/lib/city-day"
 import { clock, formatPercent } from "@/lib/format"
+import { LEVELS } from "@/lib/levels"
 import type { CityDayResponse, Level } from "@/lib/types"
 
 const HEIGHT_PX = 176
 const EDGE_PX = 8
 const FLOOR = 0.4 // the axis starts at 40% unless the city was slower than that
-const Y_TICKS = [0, 0.4, 0.6, 0.8, 1]
 const X_TICKS = [0, 360, 720, 1080, 1440] // midnight, 6 am, noon, 6 pm, midnight
 const SLOTS = 48
 const X_AXIS_PX = 22
@@ -64,9 +64,19 @@ function RowTooltip({ active, payload, usualLabel }: { active?: boolean; payload
 export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse; weekday: string; nowMinute: number | null }) {
   const rows = toRows(day)
   const values = rows.flatMap((row) => [row.today, row.usual]).filter((value): value is number => value != null)
-  const floor = Math.min(...values) < FLOOR ? 0 : FLOOR
+  const floor = values.length > 0 ? Math.min(FLOOR, axisFloor(values)) : FLOOR
   const usualLabel = day.usual_days < FIRM_USUAL_DAYS ? `${weekday} before` : `Usual ${weekday}`
   const last = day.today[day.today.length - 1]
+  const lastTime = last?.local_time
+  const nowLabelSide = nowMinute != null && nowMinute > 1150 ? "insideTopLeft" : "insideTopRight"
+
+  const latestDot = (props: { cx?: number; cy?: number; index?: number; payload?: Row }) => {
+    const { cx, cy, index, payload } = props
+    if (!lastTime || payload?.time !== lastTime || payload.today == null || !payload.level || cx == null || cy == null) {
+      return <g key={index} />
+    }
+    return <circle key={index} cx={cx} cy={cy} r={4.5} fill={LEVELS[payload.level].fill} stroke="var(--card)" strokeWidth={2} />
+  }
 
   return (
     <div
@@ -78,7 +88,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
       }
     >
       <ResponsiveContainer width="100%" height={HEIGHT_PX}>
-        <ComposedChart data={rows} margin={{ top: EDGE_PX, right: 4, bottom: 0, left: 0 }}>
+        <ComposedChart data={rows} margin={{ top: EDGE_PX, right: 6, bottom: 0, left: 0 }}>
           {signalGradient("city-day-signal", EDGE_PX, HEIGHT_PX - X_AXIS_PX, floor)}
           <CartesianGrid stroke="var(--border)" vertical={false} />
           <XAxis
@@ -87,13 +97,21 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
             domain={[0, 1440]}
             ticks={X_TICKS}
             tickFormatter={(minute: number) => (minute === 1440 ? "" : clock(toHhmm(minute)))}
+            padding={{ left: 6, right: 4 }}
             interval={0}
             height={X_AXIS_PX}
             {...AXIS_PROPS}
           />
-          <YAxis domain={[floor, 1]} ticks={Y_TICKS.filter((tick) => tick >= floor)} tickFormatter={formatPercent} interval={0} width={38} {...AXIS_PROPS} />
+          <YAxis domain={[floor, 1]} ticks={axisTicks(floor)} tick={<LevelYTick />} interval={0} width={44} {...AXIS_PROPS} />
           <Tooltip content={<RowTooltip usualLabel={usualLabel} />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
-          {nowMinute != null && <ReferenceLine x={nowMinute} stroke="var(--border-strong)" strokeDasharray="2 3" />}
+          {nowMinute != null && (
+            <ReferenceLine
+              x={nowMinute}
+              stroke="var(--border-strong)"
+              strokeDasharray="2 3"
+              label={{ value: "Now", position: nowLabelSide, fill: "var(--muted-foreground)", fontSize: 10, fontFamily: "var(--font-sans)" }}
+            />
+          )}
           <Line
             type="linear"
             dataKey="usual"
@@ -102,7 +120,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
             strokeWidth={1.5}
             strokeDasharray="4 4"
             dot={false}
-            activeDot={false}
+            activeDot={{ r: 3, fill: "var(--muted-foreground)", stroke: "var(--card)", strokeWidth: 1.5 }}
             connectNulls={false}
             isAnimationActive={false}
           />
@@ -112,7 +130,7 @@ export function CityDayChart({ day, weekday, nowMinute }: { day: CityDayResponse
             stroke="url(#city-day-signal)"
             strokeWidth={2.5}
             strokeLinecap="round"
-            dot={false}
+            dot={latestDot}
             activeDot={{ r: 4, fill: "var(--foreground)", stroke: "var(--card)", strokeWidth: 2 }}
             connectNulls={false}
             isAnimationActive={false}

@@ -33,7 +33,7 @@ function ForecastTable({ data }: { data: ForecastResponse }) {
       </summary>
       <div className="mt-3 max-h-80 overflow-y-auto rounded-[12px] border border-border">
         <table className="w-full text-left">
-          <thead className="sticky top-0 bg-muted text-[12px] text-muted-foreground">
+          <thead className="sticky top-0 border-b border-border bg-muted text-[12px] text-muted-foreground">
             <tr>
               <th className="px-4 py-2 font-normal">Time</th>
               <th className="px-4 py-2 text-right font-normal">Forecast</th>
@@ -75,7 +75,7 @@ function ForecastBody({ id, date }: { id: string; date: string }) {
       )}
       <div className="space-y-3">
         <ForecastLegend hasMeasured={hasMeasured} />
-        <ForecastChart slots={data.slots} />
+        <ForecastChart slots={data.slots} busiest={data.busiest} />
       </div>
       {data.hints.length > 0 && (
         <ul className="space-y-2 rounded-[12px] bg-muted/70 p-4 text-sm leading-6">
@@ -105,7 +105,7 @@ function BusiestTime({ id, date }: { id: string; date: string }) {
     <p className="text-[15px] text-soft">
       {data.busiest ? (
         <>
-          Busiest <span className="font-semibold text-foreground">{data.busiest.replace(/ (am|pm)$/, "\u00a0$1")}</span>
+          Busiest <span className="font-semibold text-foreground">{data.busiest.replace(/ (am|pm)\b/g, "\u00a0$1")}</span>
         </>
       ) : (
         "Free flow expected all day"

@@ -8,11 +8,12 @@
  */
 
 import { useState } from "react"
-import { Area, AreaChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
-import { aloneDot, axisFloor, axisTicks, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
+import { aloneDot, axisFloor, axisTicks, LevelYTick, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
 import { clock, formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
+import { LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
 
 const TOP_PX = 8
@@ -44,6 +45,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
 
 export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours: number }) {
   const [height, setHeight] = useState(START_HEIGHT_PX) // the gradient needs the plot height in pixels
+  if (points.length === 0) return null
   const formatTick = (time: number) => {
     const iso = new Date(time).toISOString()
     return hours <= 24 ? formatIstTime(iso) : formatIstDay(iso)
@@ -53,15 +55,23 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
   const times = chartPoints.map((point) => point.time)
   const floor = axisFloor(points.map((point) => point.congestion_ratio))
   const ticks = times.length > 1 ? roundTicks(Math.min(...times), Math.max(...times), hours <= 24 ? 3 * HOUR_MS : 24 * HOUR_MS) : undefined
+  const latest = points[points.length - 1]
+  const slowest = points.length > 2 ? points.reduce((worst, point) => (point.congestion_ratio < worst.congestion_ratio ? point : worst)) : null
 
   return (
-    <div className="h-64 w-full lg:h-[340px]">
+    <div
+      className="h-64 w-full lg:h-[340px]"
+      role="img"
+      aria-label={`Recent readings over the last ${hours <= 24 ? "24 hours" : "7 days"}. Latest reading: ${formatPercent(latest.congestion_ratio)} at ${clock(latest.local_time)}.`}
+    >
       <ResponsiveContainer width="100%" height="100%" onResize={(_, newHeight) => setHeight(newHeight)}>
-        <AreaChart data={chartPoints} margin={{ top: TOP_PX, right: 4, bottom: 0, left: -8 }}>
+        <AreaChart data={chartPoints} margin={{ top: TOP_PX, right: 6, bottom: 0, left: -4 }}>
           {signalGradient("history-signal", TOP_PX, height - AXIS_PX, floor)}
           <CartesianGrid stroke="var(--border)" vertical={false} />
+          {hours > 24 &&
+            ticks?.map((midnight) => <ReferenceLine key={midnight} x={midnight} stroke="var(--border)" strokeDasharray="3 3" />)}
           <XAxis height={AXIS_PX} dataKey="time" type="number" scale="time" domain={["dataMin", "dataMax"]} ticks={ticks} tickFormatter={formatTick} minTickGap={36} {...AXIS_PROPS} />
-          <YAxis domain={[floor, 1]} ticks={axisTicks(floor)} interval={0} allowDataOverflow tickFormatter={formatPercent} width={44} {...AXIS_PROPS} />
+          <YAxis domain={[floor, 1]} ticks={axisTicks(floor)} tick={<LevelYTick />} interval={0} allowDataOverflow width={48} {...AXIS_PROPS} />
           <Tooltip content={<PointTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
           <Area
             type="linear"
@@ -75,6 +85,17 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
             activeDot={{ r: 4, fill: "var(--foreground)", stroke: "var(--card)", strokeWidth: 2 }}
             isAnimationActive={false}
           />
+          {slowest && (
+            <ReferenceDot
+              x={Date.parse(slowest.slot_time)}
+              y={slowest.congestion_ratio}
+              r={4}
+              fill={LEVELS[slowest.level].fill}
+              stroke="var(--card)"
+              strokeWidth={2}
+              ifOverflow="extendDomain"
+            />
+          )}
         </AreaChart>
       </ResponsiveContainer>
     </div>
