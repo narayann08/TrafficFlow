@@ -34,7 +34,7 @@ const TIME = /^([01]\d|2[0-3]):(00|30)$|^24:00$/
 function parse(text: string): PlanChoice {
   try {
     const value = JSON.parse(text) as Partial<PlanChoice>
-    const ids = Array.isArray(value.ids) ? value.ids.filter((id): id is string => typeof id === "string") : []
+    const ids = Array.isArray(value.ids) ? [...new Set(value.ids.filter((id): id is string => typeof id === "string"))] : []
     const from = typeof value.from === "string" && TIME.test(value.from) && value.from !== "24:00" ? value.from : DEFAULT_PLAN.from
     const to = typeof value.to === "string" && TIME.test(value.to) && value.to > from ? value.to : DEFAULT_PLAN.to
     return { ids: ids.slice(0, MAX_ROUTE_JUNCTIONS), from, to: to > from ? to : "24:00" }

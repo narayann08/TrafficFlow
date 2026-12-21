@@ -27,7 +27,8 @@ export function planLink(origin: string, plan: SharedPlan): string {
 /** The plan in a link's query string, or null if there is none or any part is invalid. */
 export function readPlanLink(search: string): SharedPlan | null {
   const params = new URLSearchParams(search)
-  const ids = (params.get("junctions") ?? "").split(",").filter(Boolean)
+  // a junction named twice counts once, as the API counts it (else the answer never matches the route)
+  const ids = [...new Set((params.get("junctions") ?? "").split(",").filter(Boolean))]
   const from = params.get("from") ?? ""
   const to = params.get("to") ?? ""
   const date = params.get("date")
