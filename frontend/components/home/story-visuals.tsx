@@ -25,7 +25,7 @@ export function JunctionDiagram({ live }: { live: LiveResponse }) {
   const weather = live.weather
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border bg-background/70 p-4">
+    <div className="space-y-3 rounded-[12px] border border-border bg-card p-4 shadow-[0_10px_28px_-14px_rgb(0_0_0/0.35)]">
       <svg viewBox="0 0 280 120" className="h-[112px] w-full" aria-hidden>
         {/* Subtle outer street grid (dimmed outside the 250 m measurement radius) */}
         <g stroke="var(--border-strong)" strokeWidth="1" strokeOpacity="0.45">
@@ -100,7 +100,7 @@ export function RhythmStrip() {
   const label = data && data.usual.length > 0 ? "Usual slowest" : "Slowest so far today"
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border bg-background/70 p-4">
+    <div className="space-y-3 rounded-[12px] border border-border bg-card p-4 shadow-[0_10px_28px_-14px_rgb(0_0_0/0.35)]">
       <div className="flex h-[84px] items-end gap-[3px] pt-2" aria-hidden>
         {Array.from({ length: 24 }, (_, hour) => {
           const entry = byHour.get(hour)
@@ -147,7 +147,7 @@ export function RoutePreview({ live }: { live: LiveResponse }) {
   const windows = ["Morning", "Midday", "Evening"]
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border bg-background/70 p-4">
+    <div className="space-y-3 rounded-[12px] border border-border bg-card p-4 shadow-[0_10px_28px_-14px_rgb(0_0_0/0.35)]">
       <ol className="space-y-2">
         {picks.map((junction, index) => (
           <li key={junction.id} className="flex items-center gap-2.5 rounded-[8px] border border-border bg-card px-3 py-2 text-[13px]">
@@ -194,7 +194,7 @@ export function VerificationCard() {
   const steps = ["Forecast", "Real reading", "Graded"]
 
   return (
-    <div className="space-y-3 rounded-[12px] border border-border bg-background/70 p-4">
+    <div className="space-y-3 rounded-[12px] border border-border bg-card p-4 shadow-[0_10px_28px_-14px_rgb(0_0_0/0.35)]">
       <ol className="flex items-center justify-between gap-1 text-[12px]" aria-hidden>
         {steps.map((step, index) => (
           <li key={step} className="flex min-w-0 items-center gap-1.5">
