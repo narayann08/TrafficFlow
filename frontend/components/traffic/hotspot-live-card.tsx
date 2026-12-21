@@ -5,14 +5,14 @@
  * the figure stand on the sign at the top of the page (junction-scene.tsx), so this
  * panel leads with how now compares with the usual for this weekday and hour (from
  * the typical-week pattern), then a scale from jammed to free flow marking both,
- * what that means for a short drive, and how the reading is made.
+ * all its main roads beside its slowest ones, and how the reading is made.
  */
 
 import { Radio, TriangleAlert } from "lucide-react"
 import { EmptyCard } from "@/components/states/empty-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePattern } from "@/hooks/use-api"
-import { clock, formatPercent, tripMinutes } from "@/lib/format"
+import { clock, formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
 import type { LatestReading, PatternCell } from "@/lib/types"
 import { compareWithUsual, istSlot, slotLabel, usualCell, weekdayName } from "@/lib/usual"
@@ -155,7 +155,7 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
         <NowVsUsual id={id} latest={latest} />
       </div>
       <dl className="mt-6 grid grid-cols-2 divide-x divide-border border-t border-border pt-5">
-        <Fact label="10 min on empty roads takes" value={`${tripMinutes(latest.congestion_ratio)}\u00a0min`} />
+        <Fact label="All its main roads" value={formatPercent(latest.congestion_ratio)} />
         <Fact label="Its slowest roads" value={formatPercent(latest.slowest_ratio)} />
       </dl>
       {latest.road_closure && (

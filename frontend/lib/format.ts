@@ -68,15 +68,6 @@ export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
-/**
- * How long a drive that takes `emptyMinutes` on empty roads takes at this ratio.
- * The ratio is empty-road time divided by time now, so 50% -> twice as long.
- * Floored at 5% so a near-zero reading doesn't print an absurd number.
- */
-export function tripMinutes(ratio: number, emptyMinutes = 10): number {
-  return Math.round(emptyMinutes / Math.max(ratio, 0.05))
-}
-
 /** 0.429 -> "42%". Rounds down, so 0.598 never shows as "60%" next to the level below 60%. */
 export function formatPercent(ratio: number): string {
   return `${Math.floor(ratio * 100 + 1e-6)}%` // 1e-6: 0.57 * 100 is 56.99999...

@@ -22,20 +22,8 @@ const COLUMN_WIDTH = 0.02 // dots closer than this (share of the scale) share a 
 const DOT_STEP_PX = 16
 const MIN_PLOT_PX = 76
 
-const EXAMPLE_TRIP_MIN = 10
-
 /** How many vehicles each level's road strip carries: a couple at free flow, nose to tail when jammed. */
 const STRIP_VEHICLES: Record<Level, number> = { low: 2, normal: 3, high: 5, heavy: 8 }
-
-/**
- * What a level means for a 10-minute drive. The ratio is empty-road travel time
- * divided by travel time now, so a trip takes 10 / ratio minutes: 50% -> 20 min.
- */
-function tripText(minRatio: number, maxRatio: number): string {
-  const fastest = Math.round(EXAMPLE_TRIP_MIN / maxRatio)
-  if (minRatio === 0) return `over ${fastest}\u00a0min`
-  return `${fastest}–${Math.round(EXAMPLE_TRIP_MIN / minRatio)}\u00a0min`
-}
 
 /** Where a ratio sits on the scale (0 = left, 1 = right): each level takes a quarter. */
 function scalePosition(ratio: number): number {
@@ -129,12 +117,10 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
                   <LevelTag level={level} className="text-sm" />
                   <p className="readout text-[13px] text-muted-foreground">{count} now</p>
                 </div>
-                <p className="readout mt-1 text-[13px] text-soft">
+                <p className="readout mt-1 text-[13px] font-semibold text-foreground">
                   {minRatio === 0 ? `Under ${formatPercent(maxRatio)}` : `${Math.round(minRatio * 100)}–${formatPercent(maxRatio)}`}
                 </p>
-                <p className="mt-1.5 text-[13px] leading-5 text-muted-foreground">
-                  A {EXAMPLE_TRIP_MIN}-minute drive takes <span className="readout font-semibold text-foreground">{tripText(minRatio, maxRatio)}</span>
-                </p>
+                <p className="mt-1 text-[13px] leading-5 text-muted-foreground">{LEVELS[level].description}</p>
               </li>
             )
           })}
