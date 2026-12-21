@@ -1,11 +1,9 @@
 "use client"
 
 /**
- * live-stage.tsx: the live map on the home page, framed as an Indian road guide
- * sign: road-sign blue with a white inset border, and a junction diagram whose two
- * arms point to West and East Ahmedabad with their live level. Inside the sign
- * sits the working tool: search, the map, the junction list (starred first, then
- * slowest first or A to Z) and today's city curve against a usual day.
+ * live-window.tsx: the working tool on the home page, standing in the hero's scene
+ * (components/home/home-hero.tsx): search, the map, the junction list (starred
+ * first, then slowest first or A to Z) and today's city curve against a usual day.
  * Data: GET /api/traffic/live (passed in) and GET /api/traffic/city/day (useCityDay).
  */
 
@@ -15,7 +13,7 @@ import { CityDayChart } from "@/components/charts/city-day-chart"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { HotspotList, type ListOrder } from "@/components/traffic/hotspot-list"
 import { JunctionSearch } from "@/components/traffic/junction-search"
-import { Lamp, LevelTag } from "@/components/ui/lamp"
+import { LevelTag } from "@/components/ui/lamp"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCityDay } from "@/hooks/use-api"
 import { useCountUp } from "@/hooks/use-count-up"
@@ -23,95 +21,11 @@ import { useNowIst } from "@/hooks/use-now-ist"
 import { useStarred } from "@/hooks/use-starred"
 import { cityVsUsual, FIRM_USUAL_DAYS, usualBasis } from "@/lib/city-day"
 import { clock, formatIstTime, formatNumber, formatPercent } from "@/lib/format"
-import { LEVELS, levelOf } from "@/lib/levels"
 import { matchesSearch } from "@/lib/search"
-import type { CityDayResponse, Level, LiveHotspot, LiveResponse } from "@/lib/types"
+import type { CityDayResponse, LiveHotspot, LiveResponse } from "@/lib/types"
 import { weekdayName } from "@/lib/usual"
 import { cn } from "@/lib/utils"
 import { describeWeather } from "@/lib/weather"
-
-/* ---- The sign: which side of the Sabarmati each junction is on ---- */
-
-// The river, straightened: from Vasna barrage in the south to Subhash Bridge in the north.
-const RIVER_SOUTH = { lat: 22.99, lon: 72.565 }
-const RIVER_NORTH = { lat: 23.07, lon: 72.585 }
-
-function isWestOfRiver(hotspot: LiveHotspot): boolean {
-  const along = (hotspot.lat - RIVER_SOUTH.lat) / (RIVER_NORTH.lat - RIVER_SOUTH.lat)
-  return hotspot.lon < RIVER_SOUTH.lon + along * (RIVER_NORTH.lon - RIVER_SOUTH.lon)
-}
-
-interface Side {
-  name: string
-  count: number
-  ratio: number | null // mean of the fresh readings on this side
-  level: Level | null
-}
-
-function sideOf(name: string, hotspots: LiveHotspot[]): Side {
-  const fresh = hotspots.filter((hotspot) => !hotspot.is_stale)
-  const ratio = fresh.length > 0 ? fresh.reduce((sum, hotspot) => sum + hotspot.congestion_ratio, 0) / fresh.length : null
-  return { name, count: hotspots.length, ratio, level: ratio == null ? null : levelOf(ratio) }
-}
-
-function Arrowhead({ side }: { side: "left" | "right" }) {
-  return (
-    <svg viewBox="0 0 22 30" className="h-[22px] w-auto shrink-0 sm:h-[30px]" aria-hidden>
-      <path d={side === "left" ? "M0 15 22 0v30z" : "M22 15 0 0v30z"} fill="currentColor" />
-    </svg>
-  )
-}
-
-function SideLabel({ side, align }: { side: Side; align: "left" | "right" }) {
-  return (
-    <div className={cn("sign-label min-w-0", align === "right" && "text-right")}>
-      <p className="text-[17px] leading-tight font-bold tracking-[-0.01em] sm:text-[24px]">{side.name}</p>
-      <p className={cn("readout mt-1 flex items-center gap-2 text-[13px] text-white/85 sm:text-[15px]", align === "right" && "justify-end")}>
-        {side.level && side.ratio != null ? (
-          <>
-            <Lamp level={side.level} className="size-2.5" />
-            <span>
-              {LEVELS[side.level].label}, {formatPercent(side.ratio)}
-              <span className="max-sm:hidden"> across {side.count} junctions</span>
-            </span>
-          </>
-        ) : (
-          <span>No fresh readings</span>
-        )}
-      </p>
-    </div>
-  )
-}
-
-/**
- * A T-junction drawn the way guide signs draw them: a stem rising from the map
- * window into a crossbar with an arrowhead at each end, a destination under each arm.
- */
-function SignDiagram({ hotspots }: { hotspots: LiveHotspot[] }) {
-  const west = sideOf("West Ahmedabad", hotspots.filter(isWestOfRiver))
-  const east = sideOf("East Ahmedabad", hotspots.filter((hotspot) => !isWestOfRiver(hotspot)))
-  return (
-    <div className="relative px-3 pt-6 pb-5 sm:px-6 sm:pt-9 sm:pb-7 lg:px-8">
-      <div className="flex items-center text-white" aria-hidden>
-        <span className="sign-draw-fade">
-          <Arrowhead side="left" />
-        </span>
-        <span className="sign-draw-bar -mx-px h-[9px] flex-1 bg-current sm:h-3" />
-        <span className="sign-draw-fade">
-          <Arrowhead side="right" />
-        </span>
-      </div>
-      {/* the stem: from the crossbar's middle (top padding + half an arrowhead) down to the window */}
-      <span className="sign-draw-stem absolute top-[35px] bottom-0 left-1/2 w-[9px] -translate-x-1/2 bg-white sm:top-[51px] sm:w-3" aria-hidden />
-      <div className="mt-3 grid grid-cols-2 gap-8 sm:mt-4 sm:gap-24">
-        <SideLabel side={west} align="left" />
-        <SideLabel side={east} align="right" />
-      </div>
-    </div>
-  )
-}
-
-/* ---- The window: what the city is doing, and every junction ---- */
 
 /** "About the same as last Monday at 12:30 pm." / "6 points slower than a usual Monday at 12:30 pm." */
 function VersusUsual({ day }: { day: CityDayResponse | undefined }) {
@@ -232,7 +146,7 @@ function CityToday() {
   )
 }
 
-function LiveWindow({ live }: { live: LiveResponse }) {
+export function LiveWindow({ live }: { live: LiveResponse }) {
   const router = useRouter()
   const { data: day } = useCityDay()
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -297,16 +211,5 @@ function LiveWindow({ live }: { live: LiveResponse }) {
         </div>
       </div>
     </div>
-  )
-}
-
-export function LiveStage({ live }: { live: LiveResponse }) {
-  return (
-    <section id="live-map" aria-label={`Live map of ${live.city.name}'s junctions`} className="stage-width scroll-mt-16">
-      <div className="sign px-2.5 pb-2.5 sm:px-6 sm:pb-6 lg:px-10 lg:pb-10">
-        <SignDiagram hotspots={live.hotspots} />
-        <LiveWindow live={live} />
-      </div>
-    </section>
   )
 }
