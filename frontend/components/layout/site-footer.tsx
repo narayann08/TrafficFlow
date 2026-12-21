@@ -30,10 +30,10 @@ export function SiteFooter() {
           <p className="max-w-xs">Live congestion at 40 Ahmedabad junctions, read every 30&nbsp;minutes. All times are Indian time.</p>
         </div>
         <nav aria-label="Footer">
-          <ul className="grid gap-2">
+          <ul className="grid gap-1">
             {PAGES.map((page) => (
               <li key={page.href}>
-                <Link href={page.href} className="transition-colors hover:text-foreground">
+                <Link href={page.href} className="inline-block py-1 transition-colors hover:text-foreground">
                   {page.label}
                 </Link>
               </li>

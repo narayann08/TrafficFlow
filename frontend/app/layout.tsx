@@ -17,7 +17,7 @@ import "./globals.css"
 const overpass = Overpass({ subsets: ["latin"], variable: "--font-overpass" })
 
 const FAVICON_SVG =
-  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="8" y="1" width="16" height="30" rx="5" fill="%2317171a"/><circle cx="16" cy="8" r="3.5" fill="%23fb7185"/><circle cx="16" cy="16" r="3.5" fill="%23facc15"/><circle cx="16" cy="24" r="3.5" fill="%234ade80"/></svg>'
+  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="8" y="1" width="16" height="30" rx="5" fill="%2317171a"/><circle cx="16" cy="8" r="3.5" fill="%23ef4444"/><circle cx="16" cy="16" r="3.5" fill="%23facc15"/><circle cx="16" cy="24" r="3.5" fill="%234ade80"/></svg>'
 
 export const metadata: Metadata = {
   title: "TrafficFlow | Live traffic in Ahmedabad",
@@ -41,8 +41,16 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     <html lang="en" data-scroll-behavior="smooth" suppressHydrationWarning className={overpass.variable}>
       <body className="flex min-h-dvh flex-col bg-background font-sans text-[15px] text-foreground antialiased">
         <ThemeProvider attribute="class" defaultTheme="light" enableSystem disableTransitionOnChange>
+          <a
+            href="#main-content"
+            className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[1300] focus:rounded-[8px] focus:bg-card focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-foreground focus:shadow-[var(--shadow-float)]"
+          >
+            Skip to content
+          </a>
           <SiteHeader />
-          <main className="flex-1">{children}</main>
+          <main id="main-content" className="flex-1">
+            {children}
+          </main>
           <SiteFooter />
           <Toaster />
         </ThemeProvider>

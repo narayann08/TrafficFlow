@@ -67,10 +67,12 @@ export function Segmented<T extends string | number>({
     const scroller = scrollerRef.current
     if (scroller && scroller.scrollWidth > scroller.clientWidth) {
       const target = button.offsetLeft - (scroller.clientWidth - button.offsetWidth) / 2
-      scroller.scrollTo({ left: target, behavior: "smooth" })
+      const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+      scroller.scrollTo({ left: target, behavior: smooth ? "smooth" : "auto" })
     }
     const observer = new ResizeObserver(measure)
     observer.observe(list)
+    if (scroller) observer.observe(scroller)
     return () => observer.disconnect()
   }, [index, options.length])
 

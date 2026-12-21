@@ -49,7 +49,9 @@ export function ThemeToggle() {
       document.documentElement.classList.toggle("light", next === "light")
       flushSync(() => setTheme(next))
     })
-    transition.ready.then(() => spreadFrom(left + width / 2, top + height / 2))
+    transition.ready
+      .then(() => spreadFrom(left + width / 2, top + height / 2))
+      .catch(() => {})
   }
 
   return (

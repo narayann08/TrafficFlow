@@ -59,7 +59,10 @@ export function StatusChip({ className }: { className?: string }) {
           <time className="readout font-semibold text-foreground" aria-label={`It is ${clock(now)} in Ahmedabad`}>
             {clock(now)}
           </time>
-          <span className="h-3.5 w-px bg-border-strong max-sm:hidden" aria-hidden />
+          <span
+            className={cn("h-3.5 w-px bg-border-strong", tone !== "amber" && tone !== "red" && "max-sm:hidden")}
+            aria-hidden
+          />
         </>
       )}
       <span role="status" className="inline-flex items-center gap-1.5">

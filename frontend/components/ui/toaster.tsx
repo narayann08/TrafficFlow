@@ -106,7 +106,7 @@ export function Toaster() {
     <section
       aria-label="Notifications"
       aria-live="polite"
-      className="pointer-events-none fixed right-4 bottom-4 left-4 z-[1200] sm:left-auto sm:w-[360px]"
+      className="pointer-events-none fixed right-4 bottom-[max(1rem,env(safe-area-inset-bottom))] left-4 z-[1200] sm:left-auto sm:w-[360px]"
     >
       <div
         className="pointer-events-auto relative transition-[height] duration-200"
@@ -114,7 +114,9 @@ export function Toaster() {
         onMouseEnter={() => setIsFanned(true)}
         onMouseLeave={() => setIsFanned(false)}
         onFocus={() => setIsFanned(true)}
-        onBlur={() => setIsFanned(false)}
+        onBlur={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setIsFanned(false)
+        }}
       >
         {placed.map(({ item, index, y }) => (
           <div

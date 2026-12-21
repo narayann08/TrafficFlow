@@ -28,18 +28,12 @@ function isActive(pathname: string, href: string): boolean {
 
 export function SiteHeader() {
   const pathname = usePathname()
-  const [isMenuOpen, setIsMenuOpen] = useState(false)
-  const [menuPath, setMenuPath] = useState(pathname)
-
-  // close the phone menu after navigating
-  if (menuPath !== pathname) {
-    setMenuPath(pathname)
-    setIsMenuOpen(false)
-  }
+  const [openedAtPath, setOpenedAtPath] = useState<string | null>(null)
+  const isMenuOpen = openedAtPath === pathname
 
   useEffect(() => {
     if (!isMenuOpen) return
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setIsMenuOpen(false)
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpenedAtPath(null)
     window.addEventListener("keydown", onKey)
     return () => window.removeEventListener("keydown", onKey)
   }, [isMenuOpen])
@@ -79,7 +73,7 @@ export function SiteHeader() {
             aria-expanded={isMenuOpen}
             aria-controls="phone-menu"
             aria-label={isMenuOpen ? "Close menu" : "Open menu"}
-            onClick={() => setIsMenuOpen((open) => !open)}
+            onClick={() => setOpenedAtPath(isMenuOpen ? null : pathname)}
           >
             {isMenuOpen ? <X className="size-[18px]" strokeWidth={1.75} /> : <Menu className="size-[18px]" strokeWidth={1.75} />}
           </button>
@@ -87,27 +81,35 @@ export function SiteHeader() {
       </div>
 
       {isMenuOpen && (
-        <nav id="phone-menu" aria-label="Main" className="animate-pop border-t border-border bg-background md:hidden">
-          <ul className="shell grid gap-1 py-3">
-            {NAV_LINKS.map((link) => {
-              const active = isActive(pathname, link.href)
-              return (
-                <li key={link.href}>
-                  <Link
-                    href={link.href}
-                    aria-current={active ? "page" : undefined}
-                    className={cn(
-                      "flex h-11 items-center rounded-[8px] px-3 text-[15px] font-medium",
-                      active ? "bg-muted text-foreground" : "text-soft",
-                    )}
-                  >
-                    {link.label}
-                  </Link>
-                </li>
-              )
-            })}
-          </ul>
-        </nav>
+        <>
+          <div
+            className="fixed inset-x-0 top-14 bottom-0 z-[-1] bg-foreground/15 backdrop-blur-[1px] md:hidden"
+            aria-hidden
+            onClick={() => setOpenedAtPath(null)}
+          />
+          <nav id="phone-menu" aria-label="Main" className="animate-pop border-t border-border bg-background shadow-[var(--shadow-float)] md:hidden">
+            <ul className="shell grid gap-1 py-3">
+              {NAV_LINKS.map((link) => {
+                const active = isActive(pathname, link.href)
+                return (
+                  <li key={link.href}>
+                    <Link
+                      href={link.href}
+                      onClick={() => setOpenedAtPath(null)}
+                      aria-current={active ? "page" : undefined}
+                      className={cn(
+                        "flex h-11 items-center rounded-[8px] px-3 text-[15px] font-medium transition-colors hover:bg-muted/70",
+                        active ? "bg-muted text-foreground" : "text-soft",
+                      )}
+                    >
+                      {link.label}
+                    </Link>
+                  </li>
+                )
+              })}
+            </ul>
+          </nav>
+        </>
       )}
     </header>
   )
