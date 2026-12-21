@@ -65,9 +65,12 @@ function ReadingLine({ live }: { live: LiveResponse }) {
 
 /**
  * The map's key, under the map rather than on it: each level's lamp and name, and
- * how many junctions are at that level now.
+ * how many junctions are at that level now. Junctions whose reading is late are
+ * counted apart, as their faded dots are drawn, and as the headline leaves them out.
  */
 function MapKey({ hotspots, hasRoads }: { hotspots: LiveHotspot[]; hasRoads: boolean }) {
+  const fresh = hotspots.filter((hotspot) => !hotspot.is_stale)
+  const delayed = hotspots.length - fresh.length
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 text-[13px] sm:px-5">
       <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5" aria-label="Junctions at each level now">
@@ -75,9 +78,16 @@ function MapKey({ hotspots, hasRoads }: { hotspots: LiveHotspot[]; hasRoads: boo
           <li key={level} className="inline-flex items-center gap-1.5">
             <Lamp level={level} />
             <span>{LEVELS[level].label}</span>
-            <span className="readout text-muted-foreground">{hotspots.filter((hotspot) => hotspot.level === level).length}</span>
+            <span className="readout text-muted-foreground">{fresh.filter((hotspot) => hotspot.level === level).length}</span>
           </li>
         ))}
+        {delayed > 0 && (
+          <li className="inline-flex items-center gap-1.5">
+            <span className="inline-block size-2 shrink-0 rounded-full bg-muted-foreground opacity-45" aria-hidden />
+            <span>Reading delayed</span>
+            <span className="readout text-muted-foreground">{delayed}</span>
+          </li>
+        )}
       </ul>
       <p className="text-[12px] text-muted-foreground">
         {hasRoads ? "Coloured roads show live traffic. " : ""}Slow junctions show their %. Zoom in for the rest
