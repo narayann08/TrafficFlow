@@ -1,10 +1,10 @@
 "use client"
 
 /**
- * what-it-does.tsx: visual storytelling section on the Live page explaining what
- * TrafficFlow actually does behind the live map—measuring 250 m around 40
- * junctions, learning each junction's weekly rhythm, forecasting 7 days ahead for
- * trip planning, and grading every prediction publicly against real readings.
+ * what-it-does.tsx: the four steps behind the live map, in the order they happen:
+ * read every junction, compare it with its usual week, forecast the days ahead,
+ * and check every forecast against the real reading. Each step carries a small
+ * picture drawn from live data (components/home/story-visuals.tsx).
  */
 
 import { ArrowRight } from "lucide-react"
@@ -12,7 +12,8 @@ import Link from "next/link"
 import { JunctionDiagram, RhythmStrip, RoutePreview, VerificationCard } from "@/components/home/story-visuals"
 import type { LiveResponse } from "@/lib/types"
 
-interface StoryCardProps {
+interface StepProps {
+  number: number
   title: string
   description: string
   href: string
@@ -20,23 +21,26 @@ interface StoryCardProps {
   visual: React.ReactNode
 }
 
-function StoryCard({ title, description, href, cta, visual }: StoryCardProps) {
+function Step({ number, title, description, href, cta, visual }: StepProps) {
   return (
-    <article className="panel flex flex-col justify-between gap-5 p-5 sm:p-6">
-      <div className="space-y-5">
-        {visual}
-        <div>
-          <h3 className="text-[18px] font-semibold leading-6 tracking-[-0.01em]">{title}</h3>
-          <p className="mt-2 text-sm leading-6 text-soft">{description}</p>
+    <li className="panel flex flex-col gap-5 p-5 sm:p-6">
+      {visual}
+      <div className="flex flex-1 flex-col">
+        <div className="flex items-baseline gap-3">
+          <span className="figure readout text-[28px] text-accent" aria-hidden>
+            {number}
+          </span>
+          <h3 className="text-[19px] leading-6 font-semibold tracking-[-0.01em]">{title}</h3>
         </div>
+        <p className="mt-2 text-[15px] leading-6 text-soft">{description}</p>
+        <p className="mt-auto pt-4">
+          <Link href={href} className="link inline-flex items-center gap-1.5 text-sm">
+            {cta}
+            <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
+          </Link>
+        </p>
       </div>
-      <div>
-        <Link href={href} className="link inline-flex items-center gap-1.5 text-sm">
-          {cta}
-          <ArrowRight className="size-3.5" strokeWidth={1.75} aria-hidden />
-        </Link>
-      </div>
-    </article>
+    </li>
   )
 }
 
@@ -44,50 +48,51 @@ export function WhatTrafficFlowDoes({ live }: { live: LiveResponse }) {
   const slowest = live.hotspots[0]
 
   return (
-    <section id="what-it-does" className="shell scroll-mt-20" aria-labelledby="story-heading">
+    <section id="what-it-does" className="shell scroll-mt-20" aria-labelledby="steps-heading">
       <div className="grid gap-x-16 gap-y-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] lg:items-end">
-        <div>
-          <p className="text-[13px] font-medium text-accent">What TrafficFlow does</p>
-          <h2 id="story-heading" className="display mt-2 text-[28px] sm:text-[36px]">
-            Built to show the pattern, not just the jam.
-          </h2>
-        </div>
+        <h2 id="steps-heading" className="display text-[30px] sm:text-[40px]">
+          From a reading every half hour to a time to leave.
+        </h2>
         <p className="max-w-xl text-[15px] leading-6 text-soft">
-          Navigation apps tell you what&apos;s jammed right now. TrafficFlow records Ahmedabad every half hour, learns each junction&apos;s
-          weekly rhythm, forecasts the days ahead, and checks its own accuracy openly.
+          Four steps run behind the map. The first two happen every 30&nbsp;minutes, the forecast is made ahead for each day, and the check
+          runs every night.
         </p>
       </div>
 
-      <div className="mt-8 grid gap-5 md:grid-cols-2">
-        <StoryCard
-          title={"Every main road within 250\u00a0m, read every 30\u00a0minutes"}
-          description={"Instead of one GPS dot, each junction scores the real travel time across every main approach within 250\u00a0m alongside live city weather—and flags the slowest quarter of roads so one jammed arm never hides."}
+      <ol className="mt-10 grid gap-5 md:grid-cols-2">
+        <Step
+          number={1}
+          title="Read every junction"
+          description={`Every 30\u00a0minutes, TrafficFlow measures how long each main road within 250\u00a0m of a junction takes to drive, compared with an empty road, and saves the weather alongside.`}
           href="/about"
           cta="How a reading is made"
           visual={<JunctionDiagram live={live} />}
         />
-        <StoryCard
-          title="Weighed against each junction's typical week"
-          description="A single number rarely tells you if today is unusual. TrafficFlow builds a 7×24 weekday rhythm for every junction so you see right away whether traffic is freer or slower than normal for this hour."
+        <Step
+          number={2}
+          title="Compare it with its usual week"
+          description="A single figure rarely says whether today is unusual. Each junction builds up its own week, hour by hour, so you can see at once whether it's freer or slower than normal."
           href={slowest ? `/hotspots/${slowest.id}` : "/#live-map"}
-          cta={slowest ? `Inspect ${slowest.name}` : "Inspect a junction"}
+          cta={slowest ? `See the week at ${slowest.name}` : "See a junction's week"}
           visual={<RhythmStrip />}
         />
-        <StoryCard
-          title="Compare every half hour before you leave"
-          description="Pick up to three junctions on your drive—or choose the areas you travel between—and pick your window. TrafficFlow reads each junction's forecast at the time you would reach it and highlights when to leave."
+        <Step
+          number={3}
+          title="Forecast the next seven days"
+          description="Forecasts take in the time of day, the weekday, holidays and festivals, and the weather forecast. Pick up to three junctions on your route and TrafficFlow finds the half hour when they're clearest."
           href="/plan"
           cta="Plan a trip"
           visual={<RoutePreview live={live} />}
         />
-        <StoryCard
-          title="Forecasts checked against reality, every night"
-          description="Every day's forecasts are saved at midnight and scored against what actually happened the next morning. Four models compete on unseen days, and the unedited accuracy score stays public."
+        <Step
+          number={4}
+          title="Check every forecast"
+          description="Each night, the day's forecasts are scored against what really happened. A trained model is only used if it beats a plain average of past weeks, and the score stays public."
           href="/model"
-          cta="See how the models work"
+          cta="See how it's scored"
           visual={<VerificationCard />}
         />
-      </div>
+      </ol>
     </section>
   )
 }
