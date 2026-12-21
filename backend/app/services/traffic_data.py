@@ -15,7 +15,7 @@ from app.config import settings
 from app.db import get_db
 from app.hotspots import load_hotspots
 from app.levels import ratio_to_level
-from app.ml.dataset import MIN_SLOTS_FOR_A_DAY
+from app.ml.dataset import MIN_SLOTS_FOR_A_DAY, local_midnight_utc
 from app.services.days import special_day_name
 from app.timeutil import minutes_since, to_local_hhmm, today_local
 
@@ -142,27 +142,40 @@ def build_pattern_cells(data: pd.DataFrame) -> list[dict]:
 
 
 def get_weekly_pattern(hotspot_id: str, weeks: int) -> dict:
-    """Average congestion by IST day-of-week and hour over the last `weeks` weeks."""
-    since = datetime.now(UTC) - timedelta(weeks=weeks)
+    """Average congestion by IST day-of-week and hour over the `weeks` weeks before today.
+
+    This is the junction's "usual". Today is left out, so the newest reading is never
+    compared with a usual that contains it. Holidays and local event days are left
+    out too: a holiday Monday is not a usual Monday (the same rule as build_city_day).
+    """
+    today = today_local()
     rows = list(
         get_db()[READINGS].find(
-            {"hotspot_id": hotspot_id, "slot_time": {"$gte": since}},
+            {
+                "hotspot_id": hotspot_id,
+                "slot_time": {
+                    "$gte": local_midnight_utc(today - timedelta(weeks=weeks)),
+                    "$lt": local_midnight_utc(today),
+                },
+            },
             {"_id": 0, "slot_time": 1, "congestion_ratio": 1},
         )
     )
+    empty = {"hotspot_id": hotspot_id, "weeks": weeks, "days_covered": 0, "cells": []}
     if not rows:
-        return {
-            "hotspot_id": hotspot_id,
-            "weeks": weeks,
-            "days_covered": 0,
-            "cells": [],
-        }
+        return empty
 
     data = pd.DataFrame(rows)
     # group by IST, not UTC: the morning rush must land on 09:00, not 03:30
     local_time = pd.to_datetime(data["slot_time"], utc=True).dt.tz_convert(
         settings.timezone
     )
+    dates = local_time.dt.date
+    special = {day for day in dates.unique() if special_day_name(day) is not None}
+    ordinary = ~dates.isin(special)
+    data, local_time = data[ordinary].copy(), local_time[ordinary]
+    if data.empty:
+        return empty
     data["day_of_week"] = local_time.dt.day_of_week
     data["hour"] = local_time.dt.hour
     return {

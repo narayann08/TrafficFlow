@@ -15,7 +15,7 @@ import { usePattern } from "@/hooks/use-api"
 import { clock, formatPercent, tripMinutes } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
 import type { LatestReading, PatternCell } from "@/lib/types"
-import { compareWithUsual, slotLabel, usualCell } from "@/lib/usual"
+import { compareWithUsual, istSlot, slotLabel, usualCell, weekdayName } from "@/lib/usual"
 import { cn } from "@/lib/utils"
 
 const JAMMED_TO_FREE = [...LEVEL_ORDER].reverse()
@@ -115,7 +115,7 @@ function NowVsUsual({ id, latest }: { id: string; latest: LatestReading }) {
             </p>
           </>
         ) : (
-          <p className="text-sm text-muted-foreground">No usual for this hour yet: it appears once this weekday and hour have readings.</p>
+          <p className="text-sm text-muted-foreground">No usual for this hour yet. It appears once an earlier {weekdayName(istSlot(new Date(latest.slot_time)).day)} has readings at this time.</p>
         )}
       </div>
       <div className="mt-6">

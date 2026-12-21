@@ -9,12 +9,20 @@ from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
 
+import pytest
 from fastapi.testclient import TestClient
 
 from app.services import traffic_data
 from tests.conftest import HOTSPOT_ID, current_slot
 
 AddReading = Callable[..., datetime]
+IST = ZoneInfo("Asia/Kolkata")
+
+
+@pytest.fixture(autouse=True)
+def ordinary_days(monkeypatch: pytest.MonkeyPatch) -> None:
+    """No real holiday may fall on a test's dates; tests that want one set it themselves."""
+    monkeypatch.setattr(traffic_data, "special_day_name", lambda day: None)
 
 
 def test_live_sorted_worst_first(client: TestClient, add_reading: AddReading) -> None:
@@ -113,7 +121,7 @@ def test_pattern_uses_ist_hours(client: TestClient, add_reading: AddReading) -> 
     assert body["days_covered"] == 1
     cell = body["cells"][0]
     assert cell["hour"] == 9
-    assert cell["day_of_week"] == moment.astimezone(ZoneInfo("Asia/Kolkata")).weekday()
+    assert cell["day_of_week"] == moment.astimezone(IST).weekday()
     assert cell["average_ratio"] == 0.4
     assert cell["samples"] == 1
 
@@ -131,6 +139,41 @@ def test_pattern_averages_readings_in_the_same_cell(
     assert by_hour[9]["average_ratio"] == 0.5  # mean of 0.4 and 0.6
     assert by_hour[9]["samples"] == 2
     assert by_hour[8]["level"] == "low"
+
+
+def test_pattern_leaves_out_today(client: TestClient, add_reading: AddReading) -> None:
+    # the newest reading must not be part of the usual it is compared with
+    add_reading(slot_time=current_slot(), ratio=1.0)
+    add_reading(slot_time=current_slot() - timedelta(days=7), ratio=0.5)
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/pattern?weeks=1").json()
+    assert body["days_covered"] == 1
+    assert [cell["average_ratio"] for cell in body["cells"]] == [0.5]
+
+
+def test_pattern_leaves_out_holidays(
+    client: TestClient, add_reading: AddReading, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    week_ago, two_weeks_ago = (current_slot() - timedelta(days=d) for d in (7, 14))
+    holiday = week_ago.astimezone(IST).date()
+    monkeypatch.setattr(
+        traffic_data,
+        "special_day_name",
+        lambda day: "Test holiday" if day == holiday else None,
+    )
+    add_reading(slot_time=week_ago, ratio=0.9)  # the holiday
+    add_reading(slot_time=two_weeks_ago, ratio=0.6)
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/pattern").json()
+    assert body["days_covered"] == 1
+    assert [cell["average_ratio"] for cell in body["cells"]] == [0.6]
+
+
+def test_pattern_of_only_holidays_is_empty(
+    client: TestClient, add_reading: AddReading, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(traffic_data, "special_day_name", lambda day: "Test holiday")
+    add_reading(slot_time=current_slot() - timedelta(days=1), ratio=0.9)
+    body = client.get(f"/api/traffic/{HOTSPOT_ID}/pattern").json()
+    assert body["cells"] == [] and body["days_covered"] == 0
 
 
 def test_pattern_with_no_data_is_empty(client: TestClient) -> None:
@@ -201,7 +244,7 @@ def test_city_day_leaves_holidays_out_of_the_usual(
     two_junctions(monkeypatch)
     now = current_slot()
     week_ago, two_weeks_ago = now - timedelta(days=7), now - timedelta(days=14)
-    holiday = week_ago.astimezone(ZoneInfo("Asia/Kolkata")).date()
+    holiday = week_ago.astimezone(IST).date()
     monkeypatch.setattr(  # type: ignore[attr-defined]
         traffic_data,
         "special_day_name",

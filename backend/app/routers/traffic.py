@@ -45,6 +45,6 @@ def history(
 
 @router.get("/{hotspot_id}/pattern", response_model=PatternResponse)
 def pattern(hotspot_id: str, weeks: int = Query(4, ge=1, le=MAX_PATTERN_WEEKS)) -> dict:
-    """A typical week at one junction: average congestion by IST day and hour."""
+    """A junction's usual week: average congestion by IST day and hour, before today."""
     require_hotspot(hotspot_id)
     return traffic_data.get_weekly_pattern(hotspot_id, weeks)

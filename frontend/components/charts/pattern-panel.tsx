@@ -37,7 +37,7 @@ export function PatternPanel({ id }: { id: string }) {
         <h2 className="font-semibold">Typical week</h2>
         {data && (
           <p className="text-[12px] text-muted-foreground">
-            Average of {data.days_covered} {data.days_covered === 1 ? "day" : "days"} in the last {PATTERN_WEEKS} weeks
+            Average of {data.days_covered} earlier {data.days_covered === 1 ? "day" : "days"} in the last {PATTERN_WEEKS} weeks, not counting holidays
           </p>
         )}
       </div>
@@ -47,7 +47,7 @@ export function PatternPanel({ id }: { id: string }) {
       ) : error || !data ? (
         <ErrorCard error={error} onRetry={() => mutate()} />
       ) : data.cells.length === 0 ? (
-        <EmptyCard title="No pattern yet" message="A typical week appears once readings have been collected for a few days." />
+        <EmptyCard title="No pattern yet" message="A typical week appears once a few days of readings have passed. Today and holidays aren't counted." />
       ) : (
         <PatternHeatmap cells={data.cells} />
       )}

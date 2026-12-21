@@ -1,7 +1,8 @@
 /**
  * usual.ts: "how does now compare with usual?" A junction's usual ratio for the
  * current IST weekday and hour comes from its typical-week pattern
- * (GET /api/traffic/{id}/pattern); the difference is told in percentage points.
+ * (GET /api/traffic/{id}/pattern), which holds earlier days only (not today, not
+ * holidays); the difference is told in percentage points.
  */
 
 import { clockHourRange } from "@/lib/format"
