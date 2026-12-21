@@ -4,22 +4,23 @@
  * traffic-map-inner.tsx: a soft grey map of Ahmedabad with one marker per junction,
  * over roads coloured by live traffic when NEXT_PUBLIC_TOMTOM_MAP_KEY is set.
  * Slow and jammed junctions are labels with their % so they stand out; the rest are
- * small quiet dots until you zoom in, then every junction gets a label.
+ * small quiet dots until you zoom in, then every junction gets a label. The map's
+ * key lives outside it (components/home/live-window.tsx), so it never hides a junction.
  * Loaded only via traffic-map.tsx (ssr: false).
  */
 
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
-import { Info, LocateFixed } from "lucide-react"
+import { LocateFixed } from "lucide-react"
 import Link from "next/link"
-import { useRef, useState, type MutableRefObject } from "react"
+import { useEffect, useRef, useState, type MutableRefObject } from "react"
 import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMapEvents } from "react-leaflet"
 import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
-import { Lamp, LevelTag } from "@/components/ui/lamp"
+import { LevelTag } from "@/components/ui/lamp"
 import { formatPercent } from "@/lib/format"
-import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
+import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
 const AHMEDABAD_CENTRE: [number, number] = [23.0225, 72.5714]
@@ -31,6 +32,8 @@ export interface TrafficMapProps {
   hotspots: LiveHotspot[]
   focusedId: string | null
   onFocusChange: (id: string | null) => void
+  /** Told whether the live-traffic roads are showing, so the key can mention them. */
+  onRoadsChange?: (hasRoads: boolean) => void
 }
 
 /** A CSS-only marker (no image files, which break in bundlers), centred on the junction. */
@@ -44,57 +47,6 @@ function markerIcon(hotspot: LiveHotspot, isFocused: boolean, isLabelled: boolea
       ? `<span class="tf-pin" ${state}><i></i>${formatPercent(hotspot.congestion_ratio)}</span>`
       : `<span class="tf-dot" ${state}></span>`,
   })
-}
-
-/** Visual key with real swatches: closed on phones so it doesn't hide the map. */
-function MapKey({ hasRoads }: { hasRoads: boolean }) {
-  const [isOpen, setIsOpen] = useState(() => window.matchMedia("(min-width: 1024px)").matches)
-  return (
-    <div className="absolute bottom-8 left-3 z-[1000] flex max-w-[calc(100%-1.5rem)] flex-col items-start gap-2">
-      {isOpen && (
-        <div
-          id="map-key"
-          className="animate-pop space-y-2 rounded-[10px] border border-border bg-card/95 px-3 py-2.5 text-[12px] leading-4 text-muted-foreground shadow-[var(--shadow-sm)] backdrop-blur-sm"
-        >
-          <ul className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            {LEVEL_ORDER.map((level) => (
-              <li key={level} className="inline-flex items-center gap-1.5 text-foreground">
-                <Lamp level={level} />
-                <span>{LEVELS[level].label}</span>
-              </li>
-            ))}
-          </ul>
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-2">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-flex h-4 items-center gap-1 rounded-full border border-border-strong bg-card px-1.5 text-[10px] font-medium text-foreground">
-                <span className="size-1.5 rounded-full" style={{ backgroundColor: LEVELS.high.fill }} />
-                52%
-              </span>
-              Slow junction
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                className="inline-block size-2.5 rounded-full border-2 border-card shadow-[0_0_0_1px_var(--border-strong)]"
-                style={{ backgroundColor: LEVELS.low.fill }}
-              />
-              Moving freely
-            </span>
-            {hasRoads && <span>Roads: live traffic</span>}
-          </div>
-        </div>
-      )}
-      <button
-        type="button"
-        aria-expanded={isOpen}
-        aria-controls="map-key"
-        onClick={() => setIsOpen((open) => !open)}
-        className="inline-flex h-8 items-center gap-1.5 rounded-full border border-border-strong bg-card/95 px-3 text-[12px] font-medium shadow-[var(--shadow-sm)] backdrop-blur-sm transition-colors hover:bg-muted"
-      >
-        <Info className="size-3.5" strokeWidth={1.75} aria-hidden />
-        {isOpen ? "Hide key" : "Key"}
-      </button>
-    </div>
-  )
 }
 
 function MapWatcher({
@@ -122,8 +74,9 @@ function MapWatcher({
   return null
 }
 
-export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: TrafficMapProps) {
+export default function TrafficMapInner({ hotspots, focusedId, onFocusChange, onRoadsChange }: TrafficMapProps) {
   const [hasRoads, setHasRoads] = useState(false)
+  useEffect(() => onRoadsChange?.(hasRoads), [hasRoads, onRoadsChange])
   const [zoom, setZoom] = useState(CITY_ZOOM)
   const [isMoved, setIsMoved] = useState(false)
   const [resetToken, setResetToken] = useState(0)
@@ -131,7 +84,8 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
 
   return (
     <>
-      <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} scrollWheelZoom={false} className="h-full w-full">
+      {/* quarter-step zoom, so the city view frames the junctions closely instead of stopping a whole level short */}
+      <MapContainer center={AHMEDABAD_CENTRE} zoom={CITY_ZOOM} zoomSnap={0.25} scrollWheelZoom={false} className="h-full w-full">
         <TileLayer
           url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
           className="tf-paper-tiles"
@@ -177,7 +131,6 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange }: 
           )
         })}
       </MapContainer>
-      <MapKey hasRoads={hasRoads} />
       {isMoved && hotspots.length > 0 && (
         <button
           type="button"

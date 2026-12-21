@@ -2,8 +2,11 @@
 
 /**
  * live-window.tsx: the working tool on the home page, standing in the hero's scene
- * (components/home/home-hero.tsx): search, the map, the junction list (starred
- * first, then slowest first or A to Z) and today's city curve against a usual day.
+ * (components/home/home-hero.tsx). One line says how the city is doing, with the
+ * reading's time and the weather; then the map, framed on the junctions, with its
+ * key underneath (how many junctions are at each level); the junction list (starred
+ * first, then slowest first or A to Z) down the side; and today's city curve
+ * against a usual day along the bottom.
  * Data: GET /api/traffic/live (passed in) and GET /api/traffic/city/day (useCityDay).
  */
 
@@ -13,14 +16,14 @@ import { CityDayChart } from "@/components/charts/city-day-chart"
 import { TrafficMap } from "@/components/map/traffic-map"
 import { HotspotList, type ListOrder } from "@/components/traffic/hotspot-list"
 import { JunctionSearch } from "@/components/traffic/junction-search"
-import { LevelTag } from "@/components/ui/lamp"
+import { Lamp, LevelTag } from "@/components/ui/lamp"
 import { Skeleton } from "@/components/ui/skeleton"
 import { useCityDay } from "@/hooks/use-api"
-import { useCountUp } from "@/hooks/use-count-up"
 import { useNowIst } from "@/hooks/use-now-ist"
 import { useStarred } from "@/hooks/use-starred"
 import { cityVsUsual, FIRM_USUAL_DAYS, usualBasis } from "@/lib/city-day"
 import { clock, formatIstTime, formatNumber, formatPercent } from "@/lib/format"
+import { LEVEL_ORDER, LEVELS } from "@/lib/levels"
 import { matchesSearch } from "@/lib/search"
 import type { CityDayResponse, LiveHotspot, LiveResponse } from "@/lib/types"
 import { weekdayName } from "@/lib/usual"
@@ -44,41 +47,42 @@ function VersusUsual({ day }: { day: CityDayResponse | undefined }) {
   )
 }
 
-function Stat({ label, value, note }: { label: string; value: React.ReactNode; note: string }) {
+/** "1:30 pm reading, 28° and partly cloudy." */
+function ReadingLine({ live }: { live: LiveResponse }) {
+  const { updated_at: updatedAt, weather } = live
+  if (!updatedAt) return null
+  const sky = weather
+    ? `, ${Math.round(weather.temperature_c)}° and ${describeWeather(weather.weather_code).toLowerCase()}${
+        weather.rain_mm > 0 ? ` with ${formatNumber(weather.rain_mm)}\u00a0mm of rain` : ""
+      }`
+    : ""
   return (
-    <div className="min-w-0">
-      <dt className="text-[12px] text-muted-foreground">{label}</dt>
-      <dd className="figure readout mt-1.5 text-[24px] whitespace-nowrap sm:text-[28px]">{value}</dd>
-      <dd className="mt-1 text-[12px] leading-4 text-muted-foreground">{note}</dd>
-    </div>
+    <span className="readout">
+      {formatIstTime(updatedAt)} reading{sky}.{" "}
+    </span>
   )
 }
 
-function Stats({ live }: { live: LiveResponse }) {
-  const { city, weather, hotspots } = live
-  const flow = useCountUp((city.average_ratio ?? 0) * 100)
-  const hasFlow = city.average_ratio != null && city.level != null
-  const slow = hotspots.filter((hotspot) => hotspot.level === "high" || hotspot.level === "heavy").length
+/**
+ * The map's key, under the map rather than on it: each level's lamp and name, and
+ * how many junctions are at that level now.
+ */
+function MapKey({ hotspots, hasRoads }: { hotspots: LiveHotspot[]; hasRoads: boolean }) {
   return (
-    <dl className="grid grid-cols-3 gap-4 lg:grid-cols-1 lg:content-start lg:gap-5">
-      <Stat label="City flow" value={hasFlow ? formatPercent(flow / 100) : "n/a"} note={hasFlow ? "of empty-road speed" : "no fresh readings"} />
-      <Stat
-        label="Slow or jammed"
-        value={
-          <>
-            {slow}
-            {/* the total small and unbroken, so a phone never wraps "5 of / 40" */}
-            <span className="text-[13px] font-normal tracking-normal text-muted-foreground sm:text-[15px]">&nbsp;of&nbsp;{hotspots.length}</span>
-          </>
-        }
-        note="junctions under 60%"
-      />
-      <Stat
-        label="Weather"
-        value={weather ? `${Math.round(weather.temperature_c)}°` : "n/a"}
-        note={weather ? `${describeWeather(weather.weather_code)}, ${weather.rain_mm > 0 ? `${formatNumber(weather.rain_mm)}\u00a0mm rain` : "dry"}` : "not available"}
-      />
-    </dl>
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 text-[13px] sm:px-5">
+      <ul className="flex flex-wrap items-center gap-x-5 gap-y-1.5" aria-label="Junctions at each level now">
+        {LEVEL_ORDER.map((level) => (
+          <li key={level} className="inline-flex items-center gap-1.5">
+            <Lamp level={level} />
+            <span>{LEVELS[level].label}</span>
+            <span className="readout text-muted-foreground">{hotspots.filter((hotspot) => hotspot.level === level).length}</span>
+          </li>
+        ))}
+      </ul>
+      <p className="text-[12px] text-muted-foreground">
+        {hasRoads ? "Coloured roads show live traffic. " : ""}Slow junctions show their %. Zoom in for the rest
+      </p>
+    </div>
   )
 }
 
@@ -152,6 +156,7 @@ export function LiveWindow({ live }: { live: LiveResponse }) {
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [query, setQuery] = useState("")
   const [order, setOrder] = useState<ListOrder>("slowest")
+  const [hasRoads, setHasRoads] = useState(false)
   const { starredIds } = useStarred()
   const isSearching = query.trim() !== ""
 
@@ -169,25 +174,34 @@ export function LiveWindow({ live }: { live: LiveResponse }) {
 
   return (
     <div className="live-window relative overflow-hidden rounded-[14px] bg-card text-foreground sm:rounded-[16px]">
-      <div className="flex flex-col gap-3 border-b border-border px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
+      <div className="flex flex-col gap-3 border-b border-border px-4 py-4 sm:px-5 lg:flex-row lg:items-center lg:justify-between lg:gap-8">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <h2 className="text-[16px] font-semibold">{live.city.name} right now</h2>
-            {live.city.level && <LevelTag level={live.city.level} />}
+          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+            <h2 className="text-[18px] font-semibold tracking-[-0.01em]">{live.city.name} right now</h2>
+            {live.city.level && live.city.average_ratio != null && (
+              <p className="inline-flex items-baseline gap-2 text-[15px]">
+                <LevelTag level={live.city.level} />
+                <span className="readout font-semibold">{formatPercent(live.city.average_ratio)}</span>
+                <span className="text-muted-foreground">of empty-road speed</span>
+              </p>
+            )}
           </div>
-          <p className="mt-0.5 text-[13px] leading-5 text-muted-foreground">
-            {live.updated_at ? <span className="readout">{formatIstTime(live.updated_at)} reading. </span> : null}
+          <p className="mt-1 text-[13px] leading-5 text-muted-foreground">
+            <ReadingLine live={live} />
             <VersusUsual day={day} />
           </p>
         </div>
         <JunctionSearch query={query} onQueryChange={setQuery} onOpenFirst={openFirstMatch} matchCount={matches.length} totalCount={live.hotspots.length} />
       </div>
 
-      {/* phones: map, list, city curve; searching puts the list first, above the keyboard.
-          Desktop: map over the city curve on the left, the list down the right. */}
-      <div className="grid lg:h-[720px] lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)_auto] lg:[grid-template-areas:'map_list''city_list']">
-        <div className={cn("h-[340px] sm:h-[400px] lg:h-auto lg:[grid-area:map]", isSearching && "max-lg:order-2")}>
-          <TrafficMap hotspots={matches} focusedId={focusedId} onFocusChange={setFocusedId} />
+      {/* phones: map, key, list, city curve; searching puts the list first, above the keyboard.
+          Desktop: map, key and city curve on the left, the list down the right. */}
+      <div className="grid lg:h-[780px] lg:grid-cols-[minmax(0,1fr)_380px] lg:grid-rows-[minmax(0,1fr)_auto_auto] lg:[grid-template-areas:'map_list''key_list''city_list']">
+        <div className={cn("h-[360px] sm:h-[440px] lg:h-auto lg:[grid-area:map]", isSearching && "max-lg:order-2")}>
+          <TrafficMap hotspots={matches} focusedId={focusedId} onFocusChange={setFocusedId} onRoadsChange={setHasRoads} />
+        </div>
+        <div className={cn("border-t border-border lg:[grid-area:key]", isSearching && "max-lg:order-2")}>
+          <MapKey hotspots={live.hotspots} hasRoads={hasRoads} />
         </div>
         <div
           className={cn(
@@ -205,8 +219,7 @@ export function LiveWindow({ live }: { live: LiveResponse }) {
             onFocusChange={setFocusedId}
           />
         </div>
-        <div className="grid gap-6 border-t border-border bg-background/50 p-4 max-lg:order-3 sm:p-5 lg:grid-cols-[150px_minmax(0,1fr)] lg:gap-8 lg:[grid-area:city]">
-          <Stats live={live} />
+        <div className="border-t border-border bg-background/50 p-4 max-lg:order-3 sm:p-5 lg:[grid-area:city]">
           <CityToday />
         </div>
       </div>

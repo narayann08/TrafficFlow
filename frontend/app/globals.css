@@ -524,8 +524,8 @@
   transition: scale 150ms var(--ease-out), box-shadow 150ms var(--ease-out);
 }
 .tf-dot {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 9999px;
   background: var(--c);
   border: 2px solid var(--card);
