@@ -1,8 +1,8 @@
 /**
  * use-now.ts: the current time, refreshed every minute.
  *
- * Why it exists: "updated 7 min ago" must keep counting even when SWR gets the
- * same data back (SWR does not re-render then).
+ * Why it exists: the "Now" marks on the charts must keep moving even when SWR gets
+ * the same data back (SWR does not re-render then).
  */
 
 import { useEffect, useState } from "react"

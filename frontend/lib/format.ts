@@ -19,14 +19,14 @@ const IST_DAY = new Intl.DateTimeFormat("en-IN", {
   month: "short",
 })
 
+/** Keeps a number and its unit on one line: "8 pm", "12 min", "250 m". */
+export const NBSP = "\u00a0"
+
 /**
  * "18:30" -> "6:30 pm", "18:00" -> "6 pm", "00:00" -> "12 am", "24:00" -> "midnight".
  * Every time on screen goes through here, so the site reads times the way people say them.
  * The space before am/pm is a non-breaking one, so a line never ends with "8" and starts "pm".
  */
-/** Keeps a number and its unit on one line: "8 pm", "12 min", "250 m". */
-export const NBSP = "\u00a0"
-
 export function clock(hhmm: string): string {
   if (hhmm === "24:00") return "midnight"
   const [hours, minutes] = hhmm.split(":").map(Number)
@@ -61,19 +61,6 @@ export function formatIstTime(isoUtc: string): string {
 /** "2027-01-20T12:30:00Z" -> "Wed, 20 Jan" (Indian date). */
 export function formatIstDay(isoUtc: string): string {
   return IST_DAY.format(new Date(isoUtc))
-}
-
-/** Whole minutes between an ISO time and now. */
-export function minutesAgo(isoUtc: string, now: Date = new Date()): number {
-  return Math.max(0, Math.round((now.getTime() - new Date(isoUtc).getTime()) / 60_000))
-}
-
-/** 7 -> "7 min ago", 135 -> "2 h 15 min ago". */
-export function formatAgo(minutes: number): string {
-  if (minutes < 60) return `${minutes} min ago`
-  const hours = Math.floor(minutes / 60)
-  const rest = minutes % 60
-  return rest === 0 ? `${hours} h ago` : `${hours} h ${rest} min ago`
 }
 
 /** 18 -> "18", 18.25 -> "18.3": whole numbers stay whole so they match the API exactly. */
