@@ -68,7 +68,12 @@ export function formatNumber(value: number): string {
   return Number.isInteger(value) ? String(value) : value.toFixed(1)
 }
 
-/** 0.429 -> "42%". Rounds down, so 0.598 never shows as "60%" next to the level below 60%. */
+/** 0.429 -> 42. Rounds down, so 0.598 never shows as "60%" next to the level below 60%. */
+export function wholePercent(ratio: number): number {
+  return Math.floor(ratio * 100 + 1e-6) // 1e-6: 0.57 * 100 is 56.99999...
+}
+
+/** 0.429 -> "42%". */
 export function formatPercent(ratio: number): string {
-  return `${Math.floor(ratio * 100 + 1e-6)}%` // 1e-6: 0.57 * 100 is 56.99999...
+  return `${wholePercent(ratio)}%`
 }

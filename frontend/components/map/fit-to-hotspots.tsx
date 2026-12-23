@@ -31,11 +31,14 @@ export function FitToHotspots({
       .join()
     const key = `${resetToken}:${ids}`
     if (hotspots.length === 0 || fittedKey.current === key) return
+    const isFirst = fittedKey.current === ""
     fittedKey.current = key
     if (programmaticRef) programmaticRef.current = true
+    // the map opens in place; only a later change (search, Reset view) glides there
+    const animate = !isFirst && !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     map.fitBounds(
       hotspots.map((hotspot) => [hotspot.lat, hotspot.lon] as [number, number]),
-      { padding: [EDGE_ROOM_PX, EDGE_ROOM_PX], maxZoom: MAX_ZOOM, animate: !window.matchMedia("(prefers-reduced-motion: reduce)").matches },
+      { padding: [EDGE_ROOM_PX, EDGE_ROOM_PX], maxZoom: MAX_ZOOM, animate },
     )
   }, [map, hotspots, resetToken, programmaticRef])
 

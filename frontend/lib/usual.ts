@@ -5,7 +5,7 @@
  * holidays); the difference is told in percentage points.
  */
 
-import { clockHourRange } from "@/lib/format"
+import { clockHourRange, wholePercent } from "@/lib/format"
 import type { PatternCell } from "@/lib/types"
 
 const IST_PARTS = new Intl.DateTimeFormat("en-GB", {
@@ -46,9 +46,9 @@ export function weekdayName(day: number): string {
 
 export type Comparison = { tone: "slower" | "usual" | "freer"; points: number; text: string }
 
-/** Now against usual, in whole percentage points of free-flow speed. */
+/** Now against usual, in whole points: the difference between the two percentages as they are shown. */
 export function compareWithUsual(now: number, usual: number): Comparison {
-  const points = Math.round((usual - now) * 100)
+  const points = wholePercent(usual) - wholePercent(now)
   if (Math.abs(points) < ABOUT_THE_SAME_PTS) return { tone: "usual", points, text: "About the same as usual" }
   return points > 0
     ? { tone: "slower", points, text: `${points} points slower than usual` }

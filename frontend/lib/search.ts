@@ -7,6 +7,12 @@
 const CROSS_ROADS_WORDS = ["char rasta", "charrasta", "chokdi", "ચાર રસ્તા", "ચારરસ્તા", "ચોકડી"]
 const JUNCTION_WORDS = [...CROSS_ROADS_WORDS, "cross roads", "cross road", "crossroads", "crossroad", "circle", "junction", "સર્કલ"]
 
+/** Words in the names and areas that people also type another way. */
+const ALSO_TYPED: [RegExp, string][] = [
+  [/\brd\b/g, "rd road"], // 132 Ft Ring Rd
+  [/\biskcon\b/g, "iskcon iscon"],
+]
+
 const CROSS_ROADS = anyOf(CROSS_ROADS_WORDS)
 const JUNCTION = anyOf(JUNCTION_WORDS)
 
@@ -30,7 +36,8 @@ function simplify(text: string): string {
 
 /** True if every typed word is in the junction's name or area. An empty query matches all. */
 export function matchesSearch(junction: { name: string; name_gu: string; area: string }, query: string): boolean {
-  const text = simplify(`${junction.name} ${junction.name_gu} ${junction.area}`)
+  let text = simplify(`${junction.name} ${junction.name_gu} ${junction.area}`)
+  for (const [word, both] of ALSO_TYPED) text = text.replace(word, both)
   const typed = simplify(query)
   // junction words are ignored, unless they are all the visitor typed
   const wanted = simplify(typed.replace(JUNCTION, " ")) || simplify(typed.replace(CROSS_ROADS, " cross roads "))

@@ -122,7 +122,8 @@ export function ForecastChart({ slots, busiest }: { slots: ForecastSlot[]; busie
   const ticks = Array.from({ length: 8 }, (_, index) => first + index * 3 * HOUR_MS)
   const floor = axisFloor(points.flatMap((point) => (point.measured === null ? [point.forecast] : [point.forecast, point.measured])))
   const showNow = now >= first && now <= dayEnd
-  const nowLabelSide = last > first && (now - first) / (last - first) > 0.8 ? "insideTopLeft" : "insideTopRight"
+  // at the bottom: "Busiest" is written at the top, and now can be inside that window
+  const nowLabelSide = last > first && (now - first) / (last - first) > 0.8 ? "insideBottomLeft" : "insideBottomRight"
   const busiestSpan = busiestBounds(points, busiest)
   const label = busiest
     ? `Half-hour traffic forecast for the day. Busiest expected window: ${busiest}.`
