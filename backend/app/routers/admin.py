@@ -29,8 +29,9 @@ def token_is_valid(given_token: str) -> bool:
     """True only if ADMIN_TOKEN is set (and not the .env.example placeholder) and matches."""
     if not settings.admin_token or settings.admin_token == PLACEHOLDER_TOKEN:
         return False
-    # compare_digest takes the same time for any wrong token (no timing hints)
-    return secrets.compare_digest(given_token, settings.admin_token)
+    # compare_digest takes the same time for any wrong token (no timing hints);
+    # as bytes, because it refuses text with letters outside English
+    return secrets.compare_digest(given_token.encode(), settings.admin_token.encode())
 
 
 def unauthorized() -> JSONResponse:

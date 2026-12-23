@@ -521,6 +521,10 @@ def test_reload_needs_the_token(
     )
     wrong = client.post("/api/admin/reload-model", headers={"X-Admin-Token": "nope"})
     assert wrong.status_code == 401
+    not_english = client.post(
+        "/api/admin/reload-model", headers={"X-Admin-Token": "é".encode("latin-1")}
+    )
+    assert not_english.status_code == 401  # and not a crash
     right = client.post(
         "/api/admin/reload-model", headers={"X-Admin-Token": "right-token"}
     )
