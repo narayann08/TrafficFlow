@@ -18,6 +18,8 @@ node_modules/
 .next/
 out/
 *.tsbuildinfo
+frontend/test-results/
+frontend/playwright-report/
 
 # --- ML artifacts (models live in MongoDB GridFS, never in git) ---
 *.joblib

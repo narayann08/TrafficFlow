@@ -49,3 +49,5 @@ jobs:
       - run: npm run build
         env:
           NEXT_PUBLIC_API_URL: http://localhost:8000
+      - name: Page tests in Chrome (made-up API answers)
+        run: npx playwright test

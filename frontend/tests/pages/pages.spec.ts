@@ -1,0 +1,141 @@
+/**
+ * pages.spec.ts: what a visitor does, in a real browser: read the city's state, star
+ * and find junctions, read a forecast, plan a trip, and see an honest message when the
+ * server is down.
+ */
+
+import { expect, test, type Page } from "@playwright/test"
+import { fakeApi, NOTE } from "./fake-api"
+
+const PAGES = ["/", "/plan", "/model", "/hotspots/paldi-cross-roads"]
+const PHONE = { width: 375, height: 740 }
+
+/** Collects what must never happen on a page: errors, including what the security headers block. */
+function watchForProblems(page: Page): string[] {
+  const problems: string[] = []
+  page.on("pageerror", (error) => problems.push(`error: ${error.message}`))
+  page.on("console", (message) => {
+    // the map pictures are refused on purpose (no internet in tests)
+    if (message.type() === "error" && !message.text().includes("net::ERR_FAILED")) problems.push(`console: ${message.text()}`)
+  })
+  return problems
+}
+
+const starred = (page: Page) => page.getByRole("region", { name: "Your junctions right now" })
+
+for (const path of PAGES) {
+  test(`${path} has a heading, no errors, and fits a phone`, async ({ page }) => {
+    await fakeApi(page)
+    const problems = watchForProblems(page)
+    await page.setViewportSize(PHONE)
+    await page.goto(path)
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(page.locator("[aria-busy=true]")).toHaveCount(0)
+    const width = await page.evaluate(() => document.documentElement.scrollWidth)
+    expect(width).toBeLessThanOrEqual(PHONE.width)
+    expect(problems).toEqual([])
+  })
+}
+
+test("home says how the city is moving, and when that was read", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ahmedabad is")
+  await expect(page.getByRole("banner")).toContainText("2:38 pm reading")
+  await expect(starred(page)).toHaveCount(0) // nothing starred yet
+})
+
+test("a starred junction comes first on the home page, and stays after a reload", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/")
+  await page.getByRole("button", { name: "Star Paldi Cross Roads" }).first().click()
+  await page.reload()
+  await expect(starred(page)).toContainText("Paldi Cross Roads")
+  await expect(starred(page)).toContainText("52%")
+  const cards = await starred(page).boundingBox()
+  const headline = await page.getByRole("heading", { level: 1 }).boundingBox()
+  expect(cards!.y).toBeLessThan(headline!.y)
+
+  await starred(page).getByRole("button", { name: "Star Paldi Cross Roads" }).click()
+  await expect(starred(page)).toHaveCount(0)
+})
+
+test("a long list of starred junctions starts short", async ({ page }) => {
+  await fakeApi(page)
+  await page.addInitScript(() => {
+    const ids = ["iskcon", "paldi", "shivranjani", "thaltej", "narol"].map((name) => `${name}-cross-roads`)
+    localStorage.setItem("trafficflow.starred", JSON.stringify([...ids, "income-tax-circle", "airport-circle"]))
+  })
+  await page.goto("/")
+  await expect(starred(page).getByRole("listitem")).toHaveCount(6)
+  await starred(page).getByRole("button", { name: "Show all 7" }).click()
+  await expect(starred(page).getByRole("listitem")).toHaveCount(7)
+})
+
+test("a junction page shows the forecast, its note and another day", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/hotspots/paldi-cross-roads")
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Paldi")
+  await expect(page.getByText(NOTE)).toBeVisible()
+  await expect(page.getByText(/Busiest 6–8/).first()).toBeVisible()
+  const tomorrow = page.waitForRequest((request) => request.url().includes("date=2026-12-24"))
+  await page.getByRole("radio", { name: /Tomorrow|Thu/ }).first().click()
+  await tomorrow
+  await expect(page.getByText(NOTE)).toBeVisible()
+})
+
+test("an unknown junction says so instead of showing an empty page", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/hotspots/no-such-junction")
+  await expect(page.getByRole("main")).toContainText(/not found|unknown|doesn't exist|couldn't find/i)
+})
+
+test("a shared plan opens with its answer, without junctions that don't exist", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/plan?junctions=paldi-cross-roads,no-such-place,airport-circle&date=2026-12-24&from=17:00&to=20:00")
+  const route = page.getByRole("list", { name: "Your route, in order" })
+  await expect(route.getByRole("listitem")).toHaveCount(2)
+  await expect(page.getByRole("heading", { name: "Leave at 5 pm" })).toBeVisible()
+  await expect(page.getByRole("main")).toContainText("Avoid 7:30 pm")
+
+  await route.getByRole("button", { name: "Remove Paldi Cross Roads" }).click()
+  await expect(route.getByRole("listitem")).toHaveCount(1)
+})
+
+test("how it works shows the rush hours' accuracy, not only the flattering one", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/model")
+  const panel = page.locator("section", { has: page.getByRole("heading", { name: /Were we right/ }) }).last()
+  await expect(panel).toContainText("Level right, rush hours")
+  await expect(panel).toContainText("72%")
+  await expect(panel).toContainText("85%")
+})
+
+test("when the server is down the page says so, and recovers on retry", async ({ page }) => {
+  const server = await fakeApi(page)
+  server.isDown = true
+  await page.goto("/")
+  await expect(page.getByRole("alert").getByText("The TrafficFlow server isn't responding")).toBeVisible()
+  await expect(page.getByRole("banner")).toContainText("Offline")
+  server.isDown = false
+  await page.getByRole("button", { name: /retry|try again/i }).click()
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ahmedabad is")
+})
+
+test("the phone menu opens and leads to the planner", async ({ page }) => {
+  await fakeApi(page)
+  await page.setViewportSize(PHONE)
+  await page.goto("/")
+  await page.getByRole("button", { name: "Open menu" }).click()
+  await page.getByRole("navigation", { name: "Main" }).getByRole("link", { name: "Plan" }).click()
+  await expect(page).toHaveURL(/\/plan$/)
+})
+
+test("every page carries the security headers, and old links still work", async ({ page, request }) => {
+  await fakeApi(page)
+  const headers = (await request.get("/")).headers()
+  expect(headers["content-security-policy"]).toContain("default-src 'self'")
+  expect(headers["x-content-type-options"]).toBe("nosniff")
+  await page.goto("/about")
+  await expect(page).toHaveURL(/\/model$/)
+})
