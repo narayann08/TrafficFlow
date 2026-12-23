@@ -40,7 +40,9 @@ const securityHeaders = [
 const nextConfig = {
   allowedDevOrigins: ownAddresses,
   poweredByHeader: false,
-  agentRules: false, // or `next dev` writes its own AGENTS.md into the project
+  // Two features that would write an AGENTS.md of their own into the project
+  agentRules: false,
+  experimental: { agentUpgrade: false },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }]
   },
