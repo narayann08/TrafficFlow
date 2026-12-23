@@ -25,6 +25,8 @@ from app.timeutil import minutes_since, to_local_hhmm, to_local_times, today_loc
 
 FRESHNESS_SLOTS = 2  # tolerate this many missed slots ...
 FRESHNESS_EXTRA_MIN = 15  # ... plus this much delay (GitHub Actions can start late)
+WEATHER_FIELDS = ("temperature_c", "rain_mm", "weather_code")
+WEATHER_MAX_AGE = timedelta(hours=3)  # older weather is not "now" any more
 READINGS = "tile_readings"  # saved by tile_collector.py; speeds are relative, no km/h
 HISTORY_FIELDS = ("slot_time", "fetched_at", "congestion_ratio", "level")
 LATEST_PROJECTION = {
@@ -83,10 +85,13 @@ def get_latest_readings(hotspot_ids: list[str]) -> dict[str, dict]:
 
 
 def get_latest_weather() -> dict | None:
-    """The newest weather document, trimmed to what the website shows."""
+    """The newest complete weather of the last 3 hours, trimmed to what the website shows."""
     return get_db()["weather"].find_one(
-        {},
-        {"_id": 0, "temperature_c": 1, "rain_mm": 1, "weather_code": 1},
+        {
+            "slot_time": {"$gte": datetime.now(UTC) - WEATHER_MAX_AGE},
+            **{field: {"$ne": None} for field in WEATHER_FIELDS},
+        },
+        {"_id": 0, **dict.fromkeys(WEATHER_FIELDS, 1)},
         sort=[("slot_time", -1)],
     )
 
@@ -94,7 +99,7 @@ def get_latest_weather() -> dict | None:
 def build_city_summary(live_hotspots: list[dict]) -> dict:
     """City name, average ratio of the NON-stale hotspots, and its level."""
     fresh_ratios = [h["congestion_ratio"] for h in live_hotspots if not h["is_stale"]]
-    average = round(sum(fresh_ratios) / len(fresh_ratios), 2) if fresh_ratios else None
+    average = round(sum(fresh_ratios) / len(fresh_ratios), 3) if fresh_ratios else None
     return {
         "name": settings.city_name,
         "average_ratio": average,
@@ -206,15 +211,32 @@ def get_weekly_pattern(hotspot_id: str, weeks: int) -> dict:
 # --- How much and how fresh -----------------------------------------------------------
 
 
+def newest_times() -> tuple[datetime | None, datetime | None]:
+    """The newest half hour with readings, and when its last reading was really taken
+    (the junctions of one half hour are saved seconds apart)."""
+    readings = get_db()[READINGS]
+    newest = readings.find_one({}, {"slot_time": 1}, sort=[("slot_time", -1)])
+    if newest is None:
+        return None, None
+    slot_time = newest["slot_time"]
+    last_saved = readings.find_one(
+        {"slot_time": slot_time}, {"fetched_at": 1}, sort=[("fetched_at", -1)]
+    )
+    return slot_time, last_saved["fetched_at"]
+
+
 def data_version() -> tuple:
-    """Changes when a new reading arrives or a new day starts (and between tests)."""
-    collection = get_db()[READINGS]
-    newest = collection.find_one(sort=[("slot_time", -1)], projection={"slot_time": 1})
+    """Changes when a reading arrives or a new day starts (and between tests).
+
+    A second run in the same half hour replaces readings: then only the time they were
+    taken changes, not their number.
+    """
+    readings = get_db()[READINGS]
     return (
-        id(collection.database),
+        id(readings.database),
         today_local(),
-        newest["slot_time"] if newest else None,
-        collection.estimated_document_count(),
+        *newest_times(),
+        readings.estimated_document_count(),
     )
 
 
@@ -256,21 +278,11 @@ def count_days_collected() -> int:
 
 def get_data_status() -> dict:
     """How fresh and how complete the collected data is (the `data` block of /api/health)."""
-    collection = get_db()[READINGS]
-    newest = collection.find_one(
-        {}, {"_id": 0, "slot_time": 1}, sort=[("slot_time", -1)]
-    )
-    last_slot_time = newest["slot_time"] if newest else None
-    minutes = minutes_since(last_slot_time) if newest else None
-    # the junctions of one slot are saved seconds apart: the last one, like /live
-    last_saved = collection.find_one(
-        {"slot_time": last_slot_time},
-        {"_id": 0, "fetched_at": 1},
-        sort=[("fetched_at", -1)],
-    )
+    last_slot_time, last_fetched_at = newest_times()
+    minutes = minutes_since(last_slot_time) if last_slot_time else None
     return {
         "last_slot_time": last_slot_time,
-        "last_fetched_at": last_saved["fetched_at"] if last_saved else None,
+        "last_fetched_at": last_fetched_at,
         "minutes_since_last_reading": minutes,
         "is_fresh": minutes is not None and minutes <= freshness_limit_min(),
         "days_collected": count_days_collected(),

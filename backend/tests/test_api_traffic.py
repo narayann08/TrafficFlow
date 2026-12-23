@@ -38,6 +38,24 @@ def test_live_sorted_worst_first(client: TestClient, add_reading: AddReading) ->
     assert body["city"]["average_ratio"] == 0.6
 
 
+def test_live_and_the_city_curve_give_the_same_average(
+    client: TestClient, add_reading: AddReading, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    two_junctions(monkeypatch)
+    slot = current_slot()
+    add_reading("paldi-cross-roads", ratio=0.755)
+    add_reading("iskcon-cross-roads", ratio=0.838)  # together 0.7965: not yet free flow
+    city = client.get("/api/traffic/live").json()["city"]
+    assert (city["average_ratio"], city["level"]) == (0.796, "normal")
+    assert client.get("/api/traffic/city/day").json()["today"][-1] == {
+        "slot_time": slot.isoformat().replace("+00:00", "Z"),
+        "local_time": slot.astimezone(IST).strftime("%H:%M"),
+        "average_ratio": 0.796,
+        "level": "normal",
+        "junctions": 2,
+    }
+
+
 def test_live_city_average_ignores_stale_hotspots(
     client: TestClient, add_reading: AddReading
 ) -> None:
@@ -103,6 +121,17 @@ def test_live_includes_latest_weather(client: TestClient, fake_db: object) -> No
     )  # fmt: skip
     weather = client.get("/api/traffic/live").json()["weather"]
     assert weather == {"temperature_c": 27.4, "rain_mm": 0.0, "weather_code": 1}
+
+
+def test_live_leaves_out_weather_that_is_old_or_incomplete(
+    client: TestClient, fake_db: object
+) -> None:
+    good = {"temperature_c": 20, "rain_mm": 0.0, "weather_code": 1}
+    fake_db["weather"].insert_one({"slot_time": current_slot() - timedelta(hours=5), **good})  # fmt: skip
+    assert client.get("/api/traffic/live").json()["weather"] is None
+    fake_db["weather"].insert_one({"slot_time": current_slot() - timedelta(hours=1), **good})  # fmt: skip
+    fake_db["weather"].insert_one({"slot_time": current_slot(), **good, "rain_mm": None})  # fmt: skip
+    assert client.get("/api/traffic/live").json()["weather"] == good
 
 
 def test_live_is_not_mistaken_for_a_hotspot_id(client: TestClient) -> None:
@@ -307,6 +336,23 @@ def test_city_day_is_worked_out_again_when_a_reading_arrives(
     add_reading("law-garden", slot_time=now, ratio=0.8)  # a late reading, same slot
     body = client.get("/api/traffic/city/day").json()
     assert body["today"][0]["average_ratio"] == 0.6
+
+
+def test_city_day_is_worked_out_again_after_a_second_run_in_the_same_half_hour(
+    client: TestClient, fake_db: object, add_reading: AddReading, monkeypatch: object
+) -> None:
+    two_junctions(monkeypatch)
+    slot = add_reading("paldi-cross-roads", ratio=0.8)
+    add_reading("iskcon-cross-roads", ratio=0.8)
+    today = client.get("/api/traffic/city/day").json()["today"]
+    assert today[-1]["average_ratio"] == 0.8
+    # the second run replaces the readings, so their number stays the same
+    fake_db["tile_readings"].update_many(
+        {"slot_time": slot},
+        {"$set": {"congestion_ratio": 0.5, "fetched_at": slot + timedelta(minutes=20)}},
+    )
+    today = client.get("/api/traffic/city/day").json()["today"]
+    assert today[-1]["average_ratio"] == 0.5
 
 
 def test_city_day_without_any_data(client: TestClient) -> None:
