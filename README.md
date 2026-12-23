@@ -60,8 +60,30 @@ flowchart LR
   - **Moderate (`normal`):** 60% – 79%
   - **Slow (`high`):** 40% – 59%
   - **Jammed (`heavy`):** < 40%
-- **Honest ML gate:** Four models (`Baseline`, `KNN`, `Random Forest`, `HistGradientBoostingRegressor` with L1 loss and native categoricals) are tuned with date-grouped expanding CV and evaluated across walk-forward unseen test windows. An ML model only becomes champion if it beats the historical-average baseline by **≥ 5% MAE** on average **and** wins more than half of the test windows. Until 14 full days of data exist (or whenever no ML model wins), the API honestly serves historical averages (`method: "baseline"`).
+- **Honest ML gate:** Four models (`Baseline`, `KNN`, `Random Forest`, `HistGradientBoostingRegressor` with L1 loss and native categoricals) are tuned with date-grouped expanding CV and evaluated across walk-forward unseen test windows. An ML model only becomes champion if it beats the historical-average baseline by **≥ 5% MAE** on average **and** wins more than half of the test windows. Whenever none does, the forecast is the historical average itself (`method: "baseline"`), worked out again every day from the last 4 weeks. Automatic training starts at 14 full days of readings.
 - **Tracked accuracy:** Forecasts for every junction are snapshotted once per IST day and scored the next day against collected readings (`forecast_scores`), shown publicly on `/model`.
+
+---
+
+## Accuracy
+
+First comparison, 23 December 2026: 9 full days of readings, 40 junctions, 17,680 half hours. Each model was tested on the newest 5 days, one day at a time, having learned only from the days before.
+
+| Model | Average error | Level right | Error vs baseline | Days it beat the baseline |
+|---|---|---|---|---|
+| **Baseline (historical average), in use** | **4.7 points** | **83%** | | |
+| Gradient Boosting | 4.6 points | 82% | 2% lower | 3 of 5 |
+| Random Forest | 5.5 points | 79% | 17% higher | 0 of 5 |
+| KNN | 6.9 points | 77% | 47% higher | 0 of 5 |
+
+What this means:
+
+- **No machine learning model is in use yet.** Gradient Boosting was 2% better than the average, short of the 5% the rule asks for. The models are compared again about once a week, with more days to learn from.
+- **An average error of 4.7 points** means a forecast of 80% was typically off by about 5, so the real figure was often between 75% and 85%.
+- **83% is flattered by empty nights.** In the rush hours (8 to 11 am and 5 to 9 pm) the forecasts of 20 to 22 December had the right level 75% of the time.
+- **Bad traffic is the weak spot.** Free flow was predicted right 90% of the time, Moderate 73%, Slow 44%, and Jammed never (0 of 51 half hours). Nine days hold too few jams to learn from.
+
+The current figures are always on the website's "How it works" page.
 
 ---
 
