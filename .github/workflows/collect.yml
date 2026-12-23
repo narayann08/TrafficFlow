@@ -7,8 +7,9 @@
 # has big gaps (scripts/data_report.py).
 #
 # WHO TRIGGERS THIS: cron-job.org, at :07 and :37 (UTC), by calling the GitHub
-# workflow_dispatch API. GitHub's own cron below has never fired for this repo, so it
-# is only a backup (a double run in one slot is safe: readings are upserted).
+# workflow_dispatch API. GitHub's own cron below fires only a few times a day, often
+# hours late, so it is only a backup (a double run in one slot is safe: the second
+# replaces the first).
 # The cron-job.org token is a fine-grained GitHub token and EXPIRES ON 2027-12-11:
 # renew it before then or collection stops (see docs/guides/runbook.md).
 name: Collect traffic data
@@ -41,11 +42,13 @@ jobs:
       train: ${{ steps.when.outputs.train }}
     steps:
       # first, so the answer is there even if collection fails
-      - name: Is this the daily training run (21:00-21:29 UTC)?
+      # both runs of that hour count: GitHub can start the first one late, and a
+      # second start of train.yml on the same day only says "not due"
+      - name: Is this the hour of the daily training run (21:00-21:59 UTC)?
         id: when
         working-directory: .
         run: |
-          if [ "$(date -u +%H)" = "21" ] && [ "$(date -u +%M)" -lt 30 ]; then
+          if [ "$(date -u +%H)" = "21" ]; then
             echo "train=true" >> "$GITHUB_OUTPUT"
           fi
       - uses: actions/checkout@v7
@@ -76,7 +79,7 @@ jobs:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           MONGODB_DB: ${{ secrets.MONGODB_DB }}
 
-  # Starts train.yml once a day, from the 21:07 UTC run (02:37 IST). A workflow
+  # Starts train.yml every night, from the runs of 21:07 and 21:37 UTC (02:37 IST). A workflow
   # started this way does run (GitHub's exception for workflow_dispatch).
   start-training:
     needs: collect
