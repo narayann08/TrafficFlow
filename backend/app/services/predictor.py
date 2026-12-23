@@ -43,7 +43,7 @@ from app.ml.dataset import (
 )
 from app.ml.features import RAIN_THRESHOLD_MM, build_features
 from app.ml.train import MODEL_LABELS
-from app.services import days, weather
+from app.services import days, slow_times, weather
 from app.timeutil import to_local_hhmm, today_local
 
 logger = logging.getLogger(__name__)
@@ -282,7 +282,9 @@ def forecast_day(hotspot_id: str, local_date: date) -> dict:
         **info,
         "slots": slot_rows,
         "busiest": busiest_window(slot_rows),
-        "hints": make_hints(local_date, features, slot_rows, model=model, card=card),
+        "hints": make_hints(
+            hotspot_id, local_date, features, slot_rows, model=model, card=card
+        ),
     }
 
 
@@ -405,7 +407,29 @@ def history_hint(
     )
 
 
+def slow_hint(hotspot_id: str, local_date: date) -> str | None:
+    """'Slow for part of 6–8 pm on 5 of the last 7 weekdays. ...': what the average hides."""
+    windows = slow_times.slow_windows(hotspot_id, local_date, today_local())
+    if not windows:
+        return None
+    _, many = DAY_TYPE_NAMES[slow_times.kind_of_day(local_date)]
+    parts = []
+    for window in windows:
+        start = window["first_slot"] * settings.collect_interval_min
+        when = time_range(f"{start // 60:02d}:{start % 60:02d}", window["slots_long"])
+        every_day = window["slow_days"] == window["days"]
+        if parts and window["days"] == windows[0]["days"]:
+            of_days = "all of them" if every_day else f"{window['slow_days']} of them"
+        elif every_day:
+            of_days = f"each of the last {window['days']} {many}"
+        else:
+            of_days = f"{window['slow_days']} of the last {window['days']} {many}"
+        parts.append(f"for part of {when} on {of_days}")
+    return f"Slow {' and '.join(parts)}. Allow extra time then."
+
+
 def make_hints(
+    hotspot_id: str,
     local_date: date,
     features: pd.DataFrame,
     slots: list[dict],
@@ -415,8 +439,9 @@ def make_hints(
 ) -> list[str]:
     """Up to 3 short notes, from simple rules on the inputs (not from inside the model).
 
-    Order: the kind of day, how much history there is, rain. The busiest time is
-    not a note: forecast_day() returns it on its own, for the page to show first.
+    Order: the kind of day, how much history there is, hours that were often slow,
+    rain. The busiest time is not a note: forecast_day() returns it on its own, for
+    the page to show first.
     """
     notes = []
     name = days.special_day_name(local_date)
@@ -426,6 +451,7 @@ def make_hints(
         notes.append(f"Special day: {name}. Traffic can differ from a normal day.")
     for note in (
         history_hint(features, slots, model=model, card=card),
+        slow_hint(hotspot_id, local_date),
         rain_hint(features, slots),
     ):
         if note:

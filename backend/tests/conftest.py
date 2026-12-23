@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.main import app
+from app.services import slow_times
 
 HOTSPOT_ID = "paldi-cross-roads"  # a real id from data/hotspots.json
 FETCH_DELAY = timedelta(minutes=8)  # readings are taken some minutes into their slot
@@ -30,6 +31,7 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> mongomock.Database:
     """A fresh in-memory MongoDB for every test."""
     database = mongomock.MongoClient(tz_aware=True)["test"]
     monkeypatch.setattr(db, "_database", database)
+    slow_times.slow_slots_by_day.cache_clear()  # it remembers another test's readings
     return database
 
 
