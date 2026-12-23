@@ -11,16 +11,20 @@ const SLOT_MS = 30 * 60_000 // collection interval (COLLECT_INTERVAL_MIN = 30)
 const GAP_AFTER_MS = SLOT_MS * 1.5 // a longer jump between points means slots are missing
 
 export interface ChartPoint {
-  time: number // ms since epoch (UTC)
+  time: number // when the reading was taken, ms since epoch (UTC)
   ratio: number | null // null = deliberate gap in the line
   isAlone?: boolean // no neighbour on either side, so no line reaches it: draw a dot
   point?: HistoryPoint
 }
 
-/** Turn API points into chart points, adding a null wherever slots are missing. */
+/**
+ * Turn API points into chart points, adding a null wherever slots are missing. Points
+ * stand at the time they were taken; gaps are judged by slot, as a late reading isn't a gap.
+ */
 export function toChartPoints(points: HistoryPoint[]): ChartPoint[] {
-  const times = points.map((point) => Date.parse(point.slot_time))
-  const isGapBefore = (index: number) => index > 0 && times[index] - times[index - 1] > GAP_AFTER_MS
+  const slots = points.map((point) => Date.parse(point.slot_time))
+  const times = points.map((point) => Date.parse(point.fetched_at))
+  const isGapBefore = (index: number) => index > 0 && slots[index] - slots[index - 1] > GAP_AFTER_MS
   const chartPoints: ChartPoint[] = []
   points.forEach((point, index) => {
     if (isGapBefore(index)) chartPoints.push({ time: times[index] - 1, ratio: null })

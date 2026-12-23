@@ -13,7 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.services import traffic_data
-from tests.conftest import HOTSPOT_ID, current_slot
+from tests.conftest import FETCH_DELAY, HOTSPOT_ID, current_slot
 
 AddReading = Callable[..., datetime]
 IST = ZoneInfo("Asia/Kolkata")
@@ -64,10 +64,29 @@ def test_live_shows_only_the_newest_reading_of_each_junction(
     assert ratios == {"paldi-cross-roads": 0.9, "iskcon-cross-roads": 0.7}
 
 
+def test_live_says_when_readings_were_really_taken(
+    client: TestClient, add_reading: AddReading
+) -> None:
+    slot = add_reading("paldi-cross-roads")
+    add_reading("iskcon-cross-roads", fetch_delay=timedelta(minutes=9))
+    body = client.get("/api/traffic/live").json()
+    taken = {
+        h["id"]: datetime.fromisoformat(h["fetched_at"]) - slot
+        for h in body["hotspots"]
+    }
+    assert taken == {
+        "paldi-cross-roads": FETCH_DELAY,
+        "iskcon-cross-roads": timedelta(minutes=9),
+    }
+    assert datetime.fromisoformat(body["updated_at"]) == slot  # still the slot
+    assert datetime.fromisoformat(body["fetched_at"]) == slot + timedelta(minutes=9)
+
+
 def test_live_without_any_data(client: TestClient) -> None:
     body = client.get("/api/traffic/live").json()
     assert body["hotspots"] == []
     assert body["updated_at"] is None
+    assert body["fetched_at"] is None
     assert body["city"]["average_ratio"] is None
     assert body["weather"] is None
 
@@ -102,6 +121,11 @@ def test_history_is_oldest_first(client: TestClient, seeded_db: object) -> None:
     assert times == sorted(times)
     assert body["hours"] == 24
     assert "local_time" in body["points"][0]
+    for point in body["points"]:
+        delay = datetime.fromisoformat(point["fetched_at"]) - datetime.fromisoformat(
+            point["slot_time"]
+        )
+        assert delay == FETCH_DELAY
 
 
 def test_history_only_returns_the_requested_window(

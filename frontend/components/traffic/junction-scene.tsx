@@ -16,7 +16,7 @@ import { StarButton } from "@/components/traffic/star-button"
 import { Lamp } from "@/components/ui/lamp"
 import { useNowIst } from "@/hooks/use-now-ist"
 import { useOnScreen } from "@/hooks/use-on-screen"
-import { clock, formatPercent } from "@/lib/format"
+import { formatIstTime, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { Hotspot, LatestReading } from "@/lib/types"
 
@@ -43,7 +43,7 @@ function SignReading({ latest }: { latest: LatestReading | null }) {
     return (
       <p className="flex items-center gap-2 text-white/90">
         <TriangleAlert className="size-4 shrink-0" strokeWidth={1.75} aria-hidden />
-        Delayed: the newest reading is from {clock(latest.local_time)}
+        Delayed: the newest reading is from {formatIstTime(latest.fetched_at)}
       </p>
     )
   }
@@ -55,7 +55,7 @@ function SignReading({ latest }: { latest: LatestReading | null }) {
           {LEVELS[latest.level].label}, {formatPercent(latest.congestion_ratio)} of empty-road speed
         </span>
       </p>
-      <p className="text-white/75">{clock(latest.local_time)} reading</p>
+      <p className="text-white/75">{formatIstTime(latest.fetched_at)} reading</p>
     </div>
   )
 }

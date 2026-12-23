@@ -28,7 +28,7 @@ const DOT: Record<Tone, string> = {
 
 /** Pick the dot colour and words for one /api/health answer. */
 function describeHealth(health: HealthResponse): { tone: Tone; label: string; detail: string | null } {
-  const last = health.data?.last_slot_time
+  const last = health.data?.last_fetched_at
   if (health.status === "down") return { tone: "red", label: "Offline", detail: null }
   if (health.data && !health.data.is_fresh) {
     return { tone: "amber", label: "Delayed", detail: last ? `last reading ${formatIstTime(last)}` : "no readings yet" }

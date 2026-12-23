@@ -22,7 +22,7 @@ from app.timeutil import minutes_since, to_local_hhmm, today_local
 FRESHNESS_SLOTS = 2  # tolerate this many missed slots ...
 FRESHNESS_EXTRA_MIN = 15  # ... plus this much delay (GitHub Actions can start late)
 READINGS = "tile_readings"  # saved by tile_collector.py; speeds are relative, no km/h
-HISTORY_FIELDS = ("slot_time", "congestion_ratio", "level")
+HISTORY_FIELDS = ("slot_time", "fetched_at", "congestion_ratio", "level")
 
 
 def freshness_limit_min() -> int:
@@ -35,6 +35,7 @@ def reading_to_latest(reading: dict) -> dict:
     return {
         "slot_time": reading["slot_time"],
         "local_time": to_local_hhmm(reading["slot_time"]),
+        "fetched_at": reading["fetched_at"],
         "congestion_ratio": reading["congestion_ratio"],
         "slowest_ratio": reading["slowest_ratio"],
         "level": reading["level"],
@@ -102,6 +103,7 @@ def get_live_overview() -> dict:
     live_hotspots.sort(key=lambda h: (h["congestion_ratio"], h["name"]))
     return {
         "updated_at": max((h["slot_time"] for h in live_hotspots), default=None),
+        "fetched_at": max((h["fetched_at"] for h in live_hotspots), default=None),
         "city": build_city_summary(live_hotspots),
         "weather": get_latest_weather(),
         "hotspots": live_hotspots,
@@ -208,13 +210,21 @@ def count_days_collected() -> int:
 
 def get_data_status() -> dict:
     """How fresh and how complete the collected data is (the `data` block of /api/health)."""
-    newest = get_db()[READINGS].find_one(
+    collection = get_db()[READINGS]
+    newest = collection.find_one(
         {}, {"_id": 0, "slot_time": 1}, sort=[("slot_time", -1)]
     )
     last_slot_time = newest["slot_time"] if newest else None
     minutes = minutes_since(last_slot_time) if newest else None
+    # the junctions of one slot are saved seconds apart: the last one, like /live
+    last_saved = collection.find_one(
+        {"slot_time": last_slot_time},
+        {"_id": 0, "fetched_at": 1},
+        sort=[("fetched_at", -1)],
+    )
     return {
         "last_slot_time": last_slot_time,
+        "last_fetched_at": last_saved["fetched_at"] if last_saved else None,
         "minutes_since_last_reading": minutes,
         "is_fresh": minutes is not None and minutes <= freshness_limit_min(),
         "days_collected": count_days_collected(),

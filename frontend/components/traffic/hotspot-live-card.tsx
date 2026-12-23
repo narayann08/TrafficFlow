@@ -12,7 +12,7 @@ import { Radio, TriangleAlert } from "lucide-react"
 import { EmptyCard } from "@/components/states/empty-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { usePattern } from "@/hooks/use-api"
-import { clock, formatPercent } from "@/lib/format"
+import { formatIstTime, formatPercent } from "@/lib/format"
 import { LEVEL_ORDER, LEVELS, levelMaxRatio } from "@/lib/levels"
 import type { LatestReading, PatternCell } from "@/lib/types"
 import { compareWithUsual, istSlot, slotLabel, usualCell, weekdayName } from "@/lib/usual"
@@ -149,7 +149,7 @@ export function HotspotLiveCard({ id, latest }: { id: string; latest: LatestRead
     <section className="panel flex flex-col p-5 sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <h2 className="font-semibold">{latest.is_stale ? "Newest reading" : "Right now"}</h2>
-        {latest.is_stale && <p className="text-[13px] font-medium text-warning">Delayed, {clock(latest.local_time)} reading</p>}
+        {latest.is_stale && <p className="text-[13px] font-medium text-warning">Delayed, {formatIstTime(latest.fetched_at)} reading</p>}
       </div>
       <div className="mt-5">
         <NowVsUsual id={id} latest={latest} />

@@ -44,6 +44,23 @@ def test_health_degraded_when_stale(
     assert body["data"]["minutes_since_last_reading"] >= 180
 
 
+def test_health_says_when_the_newest_slot_was_really_read(
+    client: TestClient, add_reading: Callable[..., datetime]
+) -> None:
+    slot = current_slot()
+    # an old reading that was saved late must not win over the newest slot
+    add_reading(
+        slot_time=slot - timedelta(minutes=30), fetch_delay=timedelta(minutes=50)
+    )
+    add_reading("paldi-cross-roads", slot_time=slot)
+    add_reading("iskcon-cross-roads", slot_time=slot, fetch_delay=timedelta(minutes=9))
+    data = client.get("/api/health").json()["data"]
+    assert datetime.fromisoformat(data["last_slot_time"]) == slot
+    assert datetime.fromisoformat(data["last_fetched_at"]) == slot + timedelta(
+        minutes=9
+    )
+
+
 def test_complete_days_count_from_half_the_slots(
     client: TestClient, add_reading: Callable[..., datetime]
 ) -> None:
@@ -59,6 +76,7 @@ def test_health_degraded_with_no_data_yet(client: TestClient) -> None:
     body = client.get("/api/health").json()
     assert body["status"] == "degraded"
     assert body["data"]["last_slot_time"] is None
+    assert body["data"]["last_fetched_at"] is None
     assert body["data"]["days_collected"] == 0
 
 

@@ -12,7 +12,7 @@ import { Area, AreaChart, CartesianGrid, ReferenceDot, ReferenceLine, Responsive
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { aloneDot, axisFloor, axisTicks, LevelYTick, signalGradient, toChartPoints, type ChartPoint } from "@/components/charts/signal-line"
 import { LevelTag } from "@/components/ui/lamp"
-import { clock, formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
+import { formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
 
@@ -37,7 +37,7 @@ function PointTooltip({ active, payload }: { active?: boolean; payload?: { paylo
   const point = payload?.[0]?.payload?.point
   if (!active || !point) return null
   return (
-    <ChartTooltip title={`${formatIstDay(point.slot_time)}, ${clock(point.local_time)}`}>
+    <ChartTooltip title={`${formatIstDay(point.fetched_at)}, ${formatIstTime(point.fetched_at)}`}>
       <TooltipRow label={<LevelTag level={point.level} className="text-[12px]" />} value={formatPercent(point.congestion_ratio)} />
     </ChartTooltip>
   )
@@ -62,7 +62,7 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
     <div
       className="h-64 w-full lg:h-[340px]"
       role="img"
-      aria-label={`Recent readings over the last ${hours <= 24 ? "24 hours" : "7 days"}. Latest reading: ${formatPercent(latest.congestion_ratio)} at ${clock(latest.local_time)}.`}
+      aria-label={`Recent readings over the last ${hours <= 24 ? "24 hours" : "7 days"}. Latest reading: ${formatPercent(latest.congestion_ratio)} at ${formatIstTime(latest.fetched_at)}.`}
     >
       <ResponsiveContainer width="100%" height="100%" onResize={(_, newHeight) => setHeight(newHeight)}>
         <AreaChart data={chartPoints} margin={{ top: TOP_PX, right: 6, bottom: 0, left: -4 }}>
@@ -87,7 +87,7 @@ export function HistoryChart({ points, hours }: { points: HistoryPoint[]; hours:
           />
           {slowest && (
             <ReferenceDot
-              x={Date.parse(slowest.slot_time)}
+              x={Date.parse(slowest.fetched_at)}
               y={slowest.congestion_ratio}
               r={4}
               fill={LEVELS[slowest.level].fill}

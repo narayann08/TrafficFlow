@@ -25,15 +25,18 @@ import { toast } from "@/components/ui/toaster"
 import { useLive } from "@/hooks/use-api"
 import { formatIstTime } from "@/lib/format"
 
-/** Says so when a new half-hour reading arrives while the page is open. */
-function useNewReadingToast(updatedAt: string | null | undefined) {
+/**
+ * Says so when a new half-hour reading arrives while the page is open. It watches the
+ * slot, not the time taken: junctions are saved seconds apart, which would say it twice.
+ */
+function useNewReadingToast(updatedAt: string | null | undefined, fetchedAt: string | null | undefined) {
   const previous = useRef(updatedAt)
   useEffect(() => {
-    if (updatedAt && previous.current && updatedAt !== previous.current) {
-      toast({ title: `New ${formatIstTime(updatedAt)} reading`, description: "The map, list and figures now show it" })
+    if (updatedAt && fetchedAt && previous.current && updatedAt !== previous.current) {
+      toast({ title: `New ${formatIstTime(fetchedAt)} reading`, description: "The map, list and figures now show it" })
     }
     previous.current = updatedAt
-  }, [updatedAt])
+  }, [updatedAt, fetchedAt])
 }
 
 /** The hero's shape while the first reading loads: the scene's outline with the headline's lines. */
@@ -55,7 +58,7 @@ function LoadingLive() {
 
 export default function LivePage() {
   const { data, error, isLoading, mutate } = useLive()
-  useNewReadingToast(data?.updated_at)
+  useNewReadingToast(data?.updated_at, data?.fetched_at)
 
   if (isLoading) return <LoadingLive />
   // a failed refresh keeps the last reading on screen (the header chip says Offline)

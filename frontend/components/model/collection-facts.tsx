@@ -22,7 +22,7 @@ function Figure({ children, failed }: { children: React.ReactNode | undefined; f
 export function CollectionFacts() {
   const live = useLive()
   const model = useModel()
-  const updated = live.data?.updated_at
+  const updated = live.data?.fetched_at
   const days = model.data?.days_collected
 
   if (live.error && !live.data && model.error && !model.data) {

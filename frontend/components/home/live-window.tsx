@@ -47,10 +47,10 @@ function VersusUsual({ day }: { day: CityDayResponse | undefined }) {
   )
 }
 
-/** "1:30 pm reading, 28° and partly cloudy." */
+/** "1:38 pm reading, 28° and partly cloudy." */
 function ReadingLine({ live }: { live: LiveResponse }) {
-  const { updated_at: updatedAt, weather } = live
-  if (!updatedAt) return null
+  const { fetched_at: fetchedAt, weather } = live
+  if (!fetchedAt) return null
   const sky = weather
     ? `, ${Math.round(weather.temperature_c)}° and ${describeWeather(weather.weather_code).toLowerCase()}${
         weather.rain_mm > 0 ? ` with ${formatNumber(weather.rain_mm)}\u00a0mm of rain` : ""
@@ -58,7 +58,7 @@ function ReadingLine({ live }: { live: LiveResponse }) {
     : ""
   return (
     <span className="readout">
-      {formatIstTime(updatedAt)} reading{sky}.{" "}
+      {formatIstTime(fetchedAt)} reading{sky}.{" "}
     </span>
   )
 }

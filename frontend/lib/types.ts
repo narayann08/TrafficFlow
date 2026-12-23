@@ -18,8 +18,9 @@ export interface Hotspot {
 
 /** The newest reading of one junction. Ratios compare with an empty road (1 = empty). */
 export interface LatestReading {
-  slot_time: string
-  local_time: string // "HH:MM" in IST
+  slot_time: string // start of the half hour it belongs to: for logic, not for display
+  local_time: string // slot_time as "HH:MM" in IST
+  fetched_at: string // when it was really taken: the time to show people
   congestion_ratio: number // travel time on the roads here when empty / now
   slowest_ratio: number // only the slowest quarter of the roads here
   level: Level
@@ -29,6 +30,7 @@ export interface LatestReading {
 
 export interface DataStatus {
   last_slot_time: string | null
+  last_fetched_at: string | null // when the newest reading was really taken
   minutes_since_last_reading: number | null
   is_fresh: boolean
   days_collected: number
@@ -76,6 +78,7 @@ export interface LiveWeather {
 
 export interface LiveResponse {
   updated_at: string | null // newest slot_time; null before the first collection
+  fetched_at: string | null // when the newest reading was really taken
   city: CitySummary
   weather: LiveWeather | null
   hotspots: LiveHotspot[] // worst first
@@ -114,6 +117,7 @@ export interface CityDayResponse {
 export interface HistoryPoint {
   slot_time: string
   local_time: string
+  fetched_at: string // when it was really taken
   congestion_ratio: number
   level: Level
 }

@@ -16,6 +16,7 @@ from app import db
 from app.main import app
 
 HOTSPOT_ID = "paldi-cross-roads"  # a real id from data/hotspots.json
+FETCH_DELAY = timedelta(minutes=8)  # readings are taken some minutes into their slot
 
 
 def current_slot() -> datetime:
@@ -49,6 +50,7 @@ def add_reading(fake_db: mongomock.Database) -> Callable[..., datetime]:
         ratio: float = 0.5,
         level: str = "high",
         closed_m: int = 0,
+        fetch_delay: timedelta = FETCH_DELAY,
     ) -> datetime:
         slot_time = slot_time or current_slot()
         roads = [
@@ -60,6 +62,7 @@ def add_reading(fake_db: mongomock.Database) -> Callable[..., datetime]:
             {
                 "hotspot_id": hotspot_id,
                 "slot_time": slot_time,
+                "fetched_at": slot_time + fetch_delay,
                 "congestion_ratio": ratio,
                 "slowest_ratio": 0.25,
                 "level": level,

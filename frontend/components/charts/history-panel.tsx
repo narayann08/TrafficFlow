@@ -12,7 +12,7 @@ import { ErrorCard } from "@/components/states/error-card"
 import { LoadingCard } from "@/components/states/loading-card"
 import { Segmented } from "@/components/ui/segmented"
 import { useHistory } from "@/hooks/use-api"
-import { clock, formatIstDay, formatPercent } from "@/lib/format"
+import { formatIstDay, formatIstTime, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { HistoryPoint } from "@/lib/types"
 
@@ -26,7 +26,7 @@ function slowestSummary(points: HistoryPoint[]): React.ReactNode {
   const slowest = points.reduce((worst, point) => (point.congestion_ratio < worst.congestion_ratio ? point : worst))
   return (
     <>
-      Slowest was {formatIstDay(slowest.slot_time)} at {clock(slowest.local_time)}:{" "}
+      Slowest was {formatIstDay(slowest.fetched_at)} at {formatIstTime(slowest.fetched_at)}:{" "}
       <span className="readout font-semibold text-foreground">{formatPercent(slowest.congestion_ratio)}</span> ({LEVELS[slowest.level].label.toLowerCase()})
     </>
   )

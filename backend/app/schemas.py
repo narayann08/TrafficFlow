@@ -27,8 +27,9 @@ class HotspotList(BaseModel):
 
 
 class LatestReading(BaseModel):
-    slot_time: datetime
-    local_time: str  # "HH:MM" in IST
+    slot_time: datetime  # start of the half hour the reading belongs to
+    local_time: str  # slot_time as "HH:MM" in IST
+    fetched_at: datetime  # when it was really taken, some minutes into the slot
     congestion_ratio: float  # travel time when empty / now, 1.0 = empty road
     slowest_ratio: float  # only the slowest quarter of the roads here
     level: Level
@@ -64,6 +65,7 @@ class LiveWeather(BaseModel):
 
 class LiveResponse(BaseModel):
     updated_at: datetime | None  # newest slot_time; None when there is no data yet
+    fetched_at: datetime | None  # when the newest reading was really taken
     city: CitySummary
     weather: LiveWeather | None
     hotspots: list[LiveHotspot]  # worst first
@@ -96,6 +98,7 @@ class CityDayResponse(BaseModel):
 class HistoryPoint(BaseModel):
     slot_time: datetime
     local_time: str
+    fetched_at: datetime  # when it was really taken
     congestion_ratio: float
     level: Level
 
@@ -123,6 +126,7 @@ class PatternResponse(BaseModel):
 
 class DataStatus(BaseModel):
     last_slot_time: datetime | None
+    last_fetched_at: datetime | None  # when the newest reading was really taken
     minutes_since_last_reading: int | None
     is_fresh: bool
     days_collected: int
