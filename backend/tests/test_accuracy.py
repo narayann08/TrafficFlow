@@ -108,6 +108,34 @@ def test_snapshot_learns_only_from_earlier_days(
     assert fake_db[accuracy.SNAPSHOTS].count_documents({}) == 48
 
 
+@pytest.mark.parametrize(
+    ("model_name", "method", "predicted"),
+    [("baseline", "baseline", 0.9), ("random_forest", "model", 0.5)],
+)
+def test_snapshot_saves_what_the_website_shows(
+    fake_db: mongomock.Database,
+    one_junction: None,
+    add_reading: Callable[..., datetime],
+    monkeypatch: pytest.MonkeyPatch,
+    model_name: str,
+    method: str,
+    predicted: float,
+) -> None:
+    class SavedModel:
+        def predict(self, features: pd.DataFrame) -> list[float]:
+            return [0.5] * len(features)
+
+    card = {"version": "v1", "model_name": model_name, "training_data": {"days": 9}}
+    monkeypatch.setattr(model_store, "load_champion", lambda: (SavedModel(), card))
+    fill_days(add_reading, DAY - timedelta(days=3), 3, ratio=0.9)
+    accuracy.snapshot_day(DAY)
+    saved = list(fake_db[accuracy.SNAPSHOTS].find({}))
+    # a baseline champion is fitted again from the readings, a trained model is used as saved
+    assert {s["predicted_ratio"] for s in saved} == {predicted}
+    assert {s["baseline_ratio"] for s in saved} == {0.9}
+    assert {(s["method"], s["model_version"]) for s in saved} == {(method, "v1")}
+
+
 def test_score_counts_only_slots_with_a_forecast_and_a_reading(
     fake_db: mongomock.Database, add_reading: Callable[..., datetime]
 ) -> None:

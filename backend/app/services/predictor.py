@@ -6,10 +6,10 @@ Who calls this:  routers/forecast.py, routers/model.py, routers/health.py,
 Why it exists:   keeps "which model is loaded" and "how to forecast a day" in one place.
 
 What is served:
-  - a champion trained by scripts/train_models.py (method "model", or "baseline"
-    if the plain average won the comparison);
-  - before that, from 3 days of data: the baseline fitted on the last 28 days
-    (method "baseline", refitted each new day so it learns from yesterday too);
+  - a machine learning champion trained by scripts/train_models.py (method "model");
+  - when the plain average won that comparison, or nothing is trained yet: the
+    baseline fitted on the last 28 days, from 3 days of data on (method "baseline",
+    refitted each new day so it learns from yesterday too);
   - with less data: nothing (method "none", the API answers 409 NOT_ENOUGH_DATA).
 A new champion is picked up within 10 minutes, without restarting the server.
 """
@@ -92,16 +92,33 @@ def fit_fallback_baseline(
     return model, full_days
 
 
+def _learns_daily(card: dict | None) -> bool:
+    """True when forecasts come from the baseline: it is refitted on every new day."""
+    return card is None or card["model_name"] == "baseline"
+
+
+def load_forecaster(
+    before: date | None = None,
+) -> tuple[object | None, dict | None, str, int]:
+    """(model, champion's card, method, days of data) to forecast `before` with (default: today).
+
+    A baseline champion's saved file stopped learning on its training day, so its
+    card is kept but the baseline is fitted again. The file is used only when there
+    are too few recent readings for that.
+    """
+    model, card = model_store.load_champion()
+    if _learns_daily(card):
+        fresh, days_of_data = fit_fallback_baseline(before)
+        if fresh is not None or card is None:
+            return fresh, card, "baseline" if fresh is not None else "none", days_of_data
+    method = "baseline" if _learns_daily(card) else "model"
+    return model, card, method, card["training_data"].get("days", 0)
+
+
 def reload() -> dict:
-    """(Re)load the champion from MongoDB, or fit the baseline. Returns status()."""
+    """(Re)load what makes the forecasts from MongoDB. Returns status()."""
     with _lock:
-        model, card = model_store.load_champion()
-        if model is not None:
-            method = "baseline" if card["model_name"] == "baseline" else "model"
-            days_of_data = card["training_data"].get("days", 0)
-        else:
-            model, days_of_data = fit_fallback_baseline()
-            method = "baseline" if model is not None else "none"
+        model, card, method, days_of_data = load_forecaster()
         now = datetime.now(UTC)
         _state.update(
             model=model,
@@ -120,7 +137,7 @@ def reload() -> dict:
 
 
 def ensure_current() -> None:
-    """Reload if a new champion was saved, or the fallback baseline is from an earlier day.
+    """Reload if a new champion was saved, or the baseline in use is from an earlier day.
 
     Only records `checked_at` after a successful check, so a transient database
     outage never locks forecasts out for 10 minutes after MongoDB recovers.
@@ -134,8 +151,8 @@ def ensure_current() -> None:
         loaded_on = _state["loaded_on"]
     card = model_store.champion_card()
     current_version = card["version"] if card else None
-    fallback_is_old = current_version is None and loaded_on != today_local()
-    if current_version != loaded_version or fallback_is_old:
+    baseline_is_old = _learns_daily(card) and loaded_on != today_local()
+    if current_version != loaded_version or baseline_is_old:
         reload()
     else:
         with _lock:

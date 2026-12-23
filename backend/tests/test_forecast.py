@@ -364,10 +364,74 @@ def test_ensure_current_recovers_after_transient_db_error(
         reloaded["called"] = True
         return predictor.status()
 
-    monkeypatch.setattr(predictor.model_store, "champion_card", lambda: {"version": "v2"})
+    card = {"version": "v2", "model_name": "random_forest"}
+    monkeypatch.setattr(predictor.model_store, "champion_card", lambda: card)
     monkeypatch.setattr(predictor, "reload", fake_reload)
     predictor.ensure_current()
     assert reloaded["called"] is True
+
+
+def champion(monkeypatch: pytest.MonkeyPatch, model_name: str) -> dict:
+    """A saved champion of this kind, whose file is the FakeModel. Returns its card."""
+    card = {
+        "version": f"2026-12-23-{model_name}",
+        "model_name": model_name,
+        "created_at": datetime(2026, 12, 23, tzinfo=UTC),
+        "training_data": {"days": 9},
+    }
+    monkeypatch.setattr(
+        predictor.model_store, "load_champion", lambda: (FakeModel(), card)
+    )
+    monkeypatch.setattr(predictor.model_store, "champion_card", lambda: card)
+    return card
+
+
+def fill_days_before_today(add_reading: object, n_days: int, ratio: float) -> None:
+    midnight = local_midnight_utc(today_local())
+    for slot in range(1, 48 * n_days + 1):
+        add_reading(slot_time=midnight - timedelta(minutes=30 * slot), ratio=ratio)
+
+
+def test_a_baseline_champion_keeps_learning(
+    fake_db: object,
+    loaded: None,
+    add_reading: object,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    card = champion(monkeypatch, "baseline")
+    fill_days_before_today(add_reading, 3, ratio=0.6)
+    status = predictor.reload()
+    # the saved file is not used: the forecast comes from the newest readings
+    assert predictor.current_model().overall_average == pytest.approx(0.6)
+    assert (status["method"], status["days_of_data"]) == ("baseline", 3)
+    assert status["model_version"] == card["version"]
+
+
+def test_a_baseline_champion_without_recent_readings_uses_its_file(
+    fake_db: object, loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    champion(monkeypatch, "baseline")
+    status = predictor.reload()
+    assert isinstance(predictor.current_model(), FakeModel)
+    assert (status["method"], status["days_of_data"]) == ("baseline", 9)
+
+
+@pytest.mark.parametrize(
+    ("model_name", "reloads"), [("baseline", True), ("random_forest", False)]
+)
+def test_only_the_baseline_is_loaded_again_on_a_new_day(
+    monkeypatch: pytest.MonkeyPatch, loaded: None, model_name: str, reloads: bool
+) -> None:
+    card = champion(monkeypatch, model_name)
+    monkeypatch.setitem(predictor._state, "card", card)
+    monkeypatch.setitem(predictor._state, "checked_at", None)
+    monkeypatch.setitem(
+        predictor._state, "loaded_on", today_local() - timedelta(days=1)
+    )
+    calls = []
+    monkeypatch.setattr(predictor, "reload", lambda: calls.append(1))
+    predictor.ensure_current()
+    assert bool(calls) is reloads
 
 
 def test_model_endpoint_shows_the_card(

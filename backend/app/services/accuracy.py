@@ -19,7 +19,6 @@ from app.config import settings
 from app.db import get_db
 from app.hotspots import load_hotspots
 from app.levels import ratio_to_level
-from app.ml import model_store
 from app.ml.dataset import READINGS, local_midnight_utc
 from app.ml.evaluate import compute_metrics
 from app.services import predictor
@@ -40,17 +39,14 @@ def snapshot_day(local_date: date) -> int:
     The baseline learns only from days before `local_date`, and the model never sees
     readings, so neither can peek at the day it forecasts.
     """
-    baseline, _ = predictor.fit_fallback_baseline(before=local_date)
-    champion, card = model_store.load_champion()
-    if baseline is None and champion is None:
+    model, card, method, _ = predictor.load_forecaster(before=local_date)
+    if model is None:
         logger.info("Fewer than 3 days of data and no champion; nothing to snapshot yet.")
         return 0
-    model = champion if champion is not None else baseline
-    baseline_model = baseline if baseline is not None else champion
-    if card is None:
-        method = "baseline"
-    else:
-        method = "baseline" if card["model_name"] == "baseline" else "model"
+    baseline_model = model
+    if method == "model":
+        baseline, _ = predictor.fit_fallback_baseline(before=local_date)
+        baseline_model = baseline if baseline is not None else model
 
     made_at = datetime.now(UTC)
     slots = predictor.make_slots(local_date)
