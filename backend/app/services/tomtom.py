@@ -8,6 +8,7 @@ so collection_runs.tomtom_requests shows the real quota use.
 """
 
 import logging
+import threading
 import time
 
 import requests
@@ -23,6 +24,7 @@ HTTP_TOO_MANY_REQUESTS = 429
 HTTP_SERVER_ERRORS = range(500, 600)
 
 _request_count = 0  # requests sent since the last reset_request_count()
+_count_lock = threading.Lock()
 
 
 class TomTomError(Exception):
@@ -36,12 +38,14 @@ class TomTomRetryableError(TomTomError):
 def reset_request_count() -> None:
     """Start counting requests from zero (called at the start of each collection)."""
     global _request_count
-    _request_count = 0
+    with _count_lock:
+        _request_count = 0
 
 
 def request_count() -> int:
     """How many requests were sent since the last reset, retries included."""
-    return _request_count
+    with _count_lock:
+        return _request_count
 
 
 def fetch_flow(lat: float, lon: float) -> dict:
@@ -60,7 +64,8 @@ def fetch_flow(lat: float, lon: float) -> dict:
 def _fetch_flow_once(lat: float, lon: float) -> dict:
     """One request to TomTom. Raises TomTomRetryableError for temporary problems."""
     global _request_count
-    _request_count += 1
+    with _count_lock:
+        _request_count += 1
     try:
         response = requests.get(
             FLOW_URL,
@@ -86,7 +91,10 @@ def _fetch_flow_once(lat: float, lon: float) -> dict:
     if response.status_code != 200:
         # 400/403/404: a bad point or a bad key. Retrying won't help.
         raise TomTomError(f"TomTom returned HTTP {response.status_code}")
-    return parse_flow(response.json())
+    try:
+        return parse_flow(response.json())
+    except (ValueError, KeyError, TypeError) as error:
+        raise TomTomError(f"TomTom returned unreadable data ({type(error).__name__})") from None
 
 
 def parse_flow(body: dict) -> dict:

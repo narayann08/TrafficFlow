@@ -118,7 +118,7 @@ def read_tile(content: bytes, tile: Tile) -> list[dict]:
 def parse_tile(content: bytes) -> list[dict]:
     """Decode a tile into main-road lines, with points as 0..1 positions in the tile.
 
-    A road without a traffic level is left out (there is nothing to measure on it).
+    A road without a finite numeric traffic level or line geometry is left out.
     """
     lines = []
     layers = mapbox_vector_tile.decode(content, default_options={"y_coord_down": True})
@@ -128,16 +128,25 @@ def parse_tile(content: bytes) -> list[dict]:
             properties = feature["properties"]
             if properties.get("road_type") not in MAIN_ROADS:
                 continue
-            if not isinstance(properties.get("traffic_level"), int | float):
+            level = properties.get("traffic_level")
+            if (
+                isinstance(level, bool)
+                or not isinstance(level, int | float)
+                or not math.isfinite(level)
+            ):
                 continue
             geometry = feature["geometry"]
-            parts = geometry["coordinates"]
-            if geometry["type"] == "LineString":
-                parts = [parts]
+            geom_type = geometry.get("type")
+            if geom_type == "LineString":
+                parts = [geometry["coordinates"]]
+            elif geom_type == "MultiLineString":
+                parts = geometry["coordinates"]
+            else:
+                continue
             lines.append(
                 {
                     "road_type": properties["road_type"],
-                    "ratio": round(properties["traffic_level"], 2),
+                    "ratio": round(float(level), 2),
                     "closed": bool(properties.get("road_closure")),
                     "parts": [
                         [(px / extent, py / extent) for px, py in part]
@@ -150,6 +159,15 @@ def parse_tile(content: bytes) -> list[dict]:
 
 def metres_inside(start: Point, end: Point, centre: Point, width_m: float) -> float:
     """How many metres of a straight line are in this tile AND in the junction's circle."""
+    # Quick bounding-box skip: most roads in a ~9 km tile are kilometres from the junction.
+    radius = RADIUS_M / width_m
+    if (
+        max(start[0], end[0]) < centre[0] - radius
+        or min(start[0], end[0]) > centre[0] + radius
+        or max(start[1], end[1]) < centre[1] - radius
+        or min(start[1], end[1]) > centre[1] + radius
+    ):
+        return 0.0
     length_m = math.dist(start, end) * width_m
     steps = max(1, math.ceil(length_m / STEP_M))
     inside = 0

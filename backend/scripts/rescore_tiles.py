@@ -11,8 +11,12 @@ Why it exists:   old and new readings must use the same rule, or charts and mode
 import argparse
 from collections import Counter
 
+from pymongo import UpdateOne
+
 from app.db import get_db
 from app.services.tile_collector import score_roads
+
+BATCH_SIZE = 500
 
 
 def main() -> None:
@@ -21,24 +25,26 @@ def main() -> None:
     args = parser.parse_args()
 
     collection = get_db()["tile_readings"]
-    updates, before, after, total = [], Counter(), Counter(), 0
+    operations, before, after, total = [], Counter(), Counter(), 0
     for reading in collection.find():
-        scores = score_roads(reading["roads"])
+        scores = score_roads(reading.get("roads", []))
+        if scores is None:
+            continue
         total += 1
         before[reading["level"]] += 1
         after[scores["level"]] += 1
         is_old = "average_ratio" in reading  # a field of the first version
         if is_old or any(reading.get(key) != value for key, value in scores.items()):
             change = {"$set": scores, "$unset": {"average_ratio": ""}}
-            updates.append((reading["_id"], change))
+            operations.append(UpdateOne({"_id": reading["_id"]}, change))
 
-    print(f"{len(updates)} of {total} readings change")
+    print(f"{len(operations)} of {total} readings change")
     print(f"before: {dict(before)}")
     print(f"after:  {dict(after)}")
     if args.write:
-        for reading_id, change in updates:
-            collection.update_one({"_id": reading_id}, change)
-        print(f"saved {len(updates)}")
+        for start in range(0, len(operations), BATCH_SIZE):
+            collection.bulk_write(operations[start : start + BATCH_SIZE])
+        print(f"saved {len(operations)}")
 
 
 if __name__ == "__main__":

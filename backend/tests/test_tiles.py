@@ -237,9 +237,47 @@ def test_rescore_updates_old_readings(
     monkeypatch.setattr(sys, "argv", ["rescore_tiles"])
     rescore_tiles.main()  # only reports
     assert fake_db["tile_readings"].find_one()["level"] == "low"
+    def bulk_updates(self: mongomock.Collection, operations: list) -> None:
+        # mongomock cannot read pymongo's UpdateOne; apply them one by one in tests
+        for operation in operations:
+            self.update_one(operation._filter, operation._doc)
+
+    monkeypatch.setattr(mongomock.Collection, "bulk_write", bulk_updates)
     monkeypatch.setattr(sys, "argv", ["rescore_tiles", "--write"])
     rescore_tiles.main()
     assert fake_db["tile_readings"].find_one() == expected
+
+
+def test_parse_tile_skips_bool_nan_and_non_line_geometries() -> None:
+    content = mapbox_vector_tile.encode(
+        {
+            "name": "Traffic flow",
+            "features": [
+                {
+                    "geometry": "LINESTRING(0 0, 4096 2048)",
+                    "properties": {"road_type": "Major road", "traffic_level": True},
+                },
+                {
+                    "geometry": "POINT(100 100)",
+                    "properties": {"road_type": "Major road", "traffic_level": 0.5},
+                },
+                {
+                    "geometry": "LINESTRING(0 0, 4096 2048)",
+                    "properties": {"road_type": "Major road", "traffic_level": 0.75},
+                },
+            ],
+        },
+        default_options={"y_coord_down": True},
+    )
+    lines = flow_tiles.parse_tile(content)
+    assert len(lines) == 1
+    assert lines[0]["ratio"] == 0.75
+
+
+def test_fully_closed_junction_is_recorded_as_heavy() -> None:
+    scores = tile_collector.score_roads([road(0.0, 500, closed=True)])
+    assert scores == {"congestion_ratio": 0.0, "level": "heavy", "slowest_ratio": 0.0}
+    assert tile_collector.score_roads([]) is None
 
 
 def test_missing_tile_skips_the_junction(

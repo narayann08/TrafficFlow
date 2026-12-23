@@ -47,9 +47,17 @@ def fetch_tiles(junctions: list[dict]) -> tuple[dict, list[str]]:
     return tiles, errors
 
 
-def score_roads(roads: list[dict]) -> dict:
-    """The fields worked out from the roads, which must include some open road."""
+def score_roads(roads: list[dict]) -> dict | None:
+    """The fields worked out from the roads; None only when no main roads exist.
+
+    When every main road inside 250 m is closed (e.g. a procession), the junction
+    is recorded as heavy (0.0) rather than dropped as a gap.
+    """
+    if not roads:
+        return None
     ratio = flow_tiles.travel_time_ratio(roads)
+    if ratio is None:
+        return {"congestion_ratio": 0.0, "level": "heavy", "slowest_ratio": 0.0}
     return {
         "congestion_ratio": ratio,
         "level": ratio_to_level(ratio),
@@ -58,12 +66,15 @@ def score_roads(roads: list[dict]) -> dict:
 
 
 def make_tile_reading(junction: dict, slot_time: datetime, roads: list[dict]) -> dict:
-    """One document for `tile_readings`. The roads must include some open road."""
+    """One document for `tile_readings`. `roads` must be non-empty."""
+    scores = score_roads(roads)
+    if scores is None:
+        raise ValueError(f"{junction['id']}: no main road found")
     return {
         "hotspot_id": junction["id"],
         "slot_time": slot_time,
         "fetched_at": datetime.now(UTC),
-        **score_roads(roads),
+        **scores,
         "roads": roads,
         "source": "tomtom-tiles",
     }
@@ -82,8 +93,8 @@ def run_tile_collection(slot_time: datetime) -> dict:
         ):
             continue  # a tile is missing: half a junction would give a wrong score
         roads = flow_tiles.roads_near(junction["lat"], junction["lon"], tiles)
-        if flow_tiles.travel_time_ratio(roads) is None:
-            errors.append(f"{junction['id']}: no open main road found")
+        if not roads:
+            errors.append(f"{junction['id']}: no main road found")
             continue
         reading = make_tile_reading(junction, slot_time, roads)
         database["tile_readings"].update_one(
