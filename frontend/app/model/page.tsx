@@ -115,7 +115,7 @@ function Steps() {
           <span className="road-sign absolute top-0 left-0 grid size-8 place-items-center text-[14px] font-semibold" aria-hidden>
             {index + 1}
           </span>
-          <h3 className="font-semibold leading-8 lg:leading-normal">{step.title}</h3>
+          <h2 className="font-semibold leading-8 lg:leading-normal">{step.title}</h2>
           <p className="mt-1 text-sm leading-6 text-soft">{step.text}</p>
           <Link href={step.href} className="link mt-auto self-start pt-2 text-sm">
             {step.more}

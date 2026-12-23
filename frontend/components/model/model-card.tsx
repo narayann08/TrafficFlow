@@ -87,7 +87,8 @@ function ComparisonTable({ data }: { data: ModelResponse }) {
   const championName = data.champion?.name
   const windows = data.champion?.training_data.test_windows ?? 1
   return (
-    <div className="-mx-2 overflow-x-auto px-2">
+    // on phones the table scrolls sideways: with a tab stop, so the arrow keys can do it too
+    <div className="-mx-2 overflow-x-auto px-2" role="region" aria-label="The four models compared" tabIndex={0}>
       <table className="w-full min-w-[600px] text-left text-sm">
         <thead className="text-[12px] text-muted-foreground">
           <tr className="border-b border-border">
