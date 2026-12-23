@@ -12,7 +12,7 @@ from zoneinfo import ZoneInfo
 import pytest
 from fastapi.testclient import TestClient
 
-from app.services import traffic_data
+from app.services import city_day, traffic_data
 from tests.conftest import FETCH_DELAY, HOTSPOT_ID, current_slot
 
 AddReading = Callable[..., datetime]
@@ -23,6 +23,7 @@ IST = ZoneInfo("Asia/Kolkata")
 def ordinary_days(monkeypatch: pytest.MonkeyPatch) -> None:
     """No real holiday may fall on a test's dates; tests that want one set it themselves."""
     monkeypatch.setattr(traffic_data, "special_day_name", lambda day: None)
+    monkeypatch.setattr(city_day, "special_day_name", lambda day: None)
 
 
 def test_live_sorted_worst_first(client: TestClient, add_reading: AddReading) -> None:
@@ -221,7 +222,7 @@ def test_local_time_is_ist() -> None:
 def two_junctions(monkeypatch: object) -> None:
     """Pretend the city has 2 junctions, so 1 reading is "under half" and 2 are enough."""
     monkeypatch.setattr(
-        traffic_data, "load_hotspots", lambda: [{"id": "a"}, {"id": "b"}]
+        city_day, "load_hotspots", lambda: [{"id": "a"}, {"id": "b"}]
     )  # type: ignore[attr-defined]
 
 
@@ -255,7 +256,7 @@ def test_city_day_skips_slots_read_at_under_half_the_junctions(
     client: TestClient, add_reading: AddReading, monkeypatch: object
 ) -> None:
     monkeypatch.setattr(  # type: ignore[attr-defined]
-        traffic_data, "load_hotspots", lambda: [{"id": x} for x in "abc"]
+        city_day, "load_hotspots", lambda: [{"id": x} for x in "abc"]
     )
     add_reading("paldi-cross-roads", ratio=0.4)  # 1 of 3 junctions: not a city average
     body = client.get("/api/traffic/city/day").json()
@@ -270,7 +271,7 @@ def test_city_day_leaves_holidays_out_of_the_usual(
     week_ago, two_weeks_ago = now - timedelta(days=7), now - timedelta(days=14)
     holiday = week_ago.astimezone(IST).date()
     monkeypatch.setattr(  # type: ignore[attr-defined]
-        traffic_data,
+        city_day,
         "special_day_name",
         lambda day: "Test holiday" if day == holiday else None,
     )
@@ -288,7 +289,7 @@ def test_city_day_names_a_special_today(
     client: TestClient, monkeypatch: object
 ) -> None:
     monkeypatch.setattr(  # type: ignore[attr-defined]
-        traffic_data, "special_day_name", lambda day: "Uttarayan"
+        city_day, "special_day_name", lambda day: "Uttarayan"
     )
     assert client.get("/api/traffic/city/day").json()["special_day"] == "Uttarayan"
 

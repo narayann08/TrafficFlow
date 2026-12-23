@@ -10,6 +10,7 @@ from fastapi import APIRouter, Query
 from app.hotspots import require_hotspot
 from app.schemas import CityDayResponse, HistoryResponse, LiveResponse, PatternResponse
 from app.services import traffic_data
+from app.services.city_day import get_city_day
 
 router = APIRouter(prefix="/api/traffic")
 
@@ -27,7 +28,7 @@ def live() -> dict:
 @router.get("/city/day", response_model=CityDayResponse)
 def city_day() -> dict:
     """The city average for each half hour today, and the usual for this weekday."""
-    return traffic_data.get_city_day()
+    return get_city_day()
 
 
 @router.get("/{hotspot_id}/history", response_model=HistoryResponse)
