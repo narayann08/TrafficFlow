@@ -1,6 +1,10 @@
 """
-accuracy.py: "were we right?": saves each day's forecasts, then scores them against
-the readings once the day is over.
+accuracy.py: "were we right?" Saves each day's forecasts before they can be checked,
+then scores them against the real readings once the day is over.
+
+    just after midnight:  snapshot_day(today)      -> forecast_snapshots
+    the next night:       score_day(yesterday)     -> forecast_scores
+    on the website:       get_recent_scores(days)
 
 Who calls this:  scripts/daily_forecasts.py (every collection run, does work once a day),
                  routers/model.py (GET /api/model/accuracy).
@@ -22,6 +26,7 @@ from app.levels import ratio_to_level
 from app.ml.dataset import READINGS, local_midnight_utc
 from app.ml.evaluate import compute_metrics
 from app.services import predictor
+from app.timeutil import to_local_times, to_utc_times
 
 logger = logging.getLogger(__name__)
 
@@ -34,19 +39,21 @@ RUSH_HOURS = (8, 9, 10, 17, 18, 19, 20)
 
 
 def snapshot_day(local_date: date) -> int:
-    """Save the forecast and the baseline's guess for every junction. Returns slots saved.
+    """Save one day's forecast and the baseline's guess for every junction. Returns slots saved.
 
     The baseline learns only from days before `local_date`, and the model never sees
     readings, so neither can peek at the day it forecasts.
     """
     model, card, method, _ = predictor.load_forecaster(before=local_date)
     if model is None:
-        logger.info("Fewer than 3 days of data and no champion; nothing to snapshot yet.")
+        logger.info(
+            "Fewer than 3 days of data and no champion; nothing to snapshot yet."
+        )
         return 0
     baseline_model = model
-    if method == "model":
-        baseline, _ = predictor.fit_fallback_baseline(before=local_date)
-        baseline_model = baseline if baseline is not None else model
+    if method == "model":  # an ML model forecasts: also ask the average, to compare
+        average, _ = predictor.fit_fallback_baseline(before=local_date)
+        baseline_model = average if average is not None else model
 
     made_at = datetime.now(UTC)
     slots = predictor.make_slots(local_date)
@@ -113,8 +120,7 @@ def accuracy_numbers(rows: pd.DataFrame, include_baseline: bool = True) -> dict:
 
 def rush_hour_numbers(rows: pd.DataFrame) -> dict:
     """Level accuracy in the rush hours only (None when no rush-hour slot was scored)."""
-    local_times = rows["slot_time"].dt.tz_convert(settings.timezone)
-    rush = rows[local_times.dt.hour.isin(RUSH_HOURS)]
+    rush = rows[to_local_times(rows["slot_time"]).dt.hour.isin(RUSH_HOURS)]
     numbers = accuracy_numbers(rush) if len(rush) else {}
     return {
         "rush_n_slots": len(rush),
@@ -123,19 +129,14 @@ def rush_hour_numbers(rows: pd.DataFrame) -> dict:
     }
 
 
-def _utc_times(values: pd.Series) -> pd.Series:
-    return pd.to_datetime(values, utc=True).dt.as_unit("us")
+def match_forecasts_with_readings(local_date: date) -> pd.DataFrame | None:
+    """One row per half hour that has both a saved forecast and a reading, or None.
 
-
-def score_day(local_date: date) -> dict | None:
-    """Compare the forecasts saved for one IST day with what really happened.
-
-    Only slots with both a forecast made before the slot started and a reading count:
-    a missed collection is not a wrong forecast.
+    A missed collection is not a wrong forecast, so it is left out. So is a forecast
+    saved after its half hour was over: that would be too easy.
     """
-    database = get_db()
     snapshots = pd.DataFrame(
-        list(database[SNAPSHOTS].find({"made_on": local_date.isoformat()}, {"_id": 0}))
+        list(get_db()[SNAPSHOTS].find({"made_on": local_date.isoformat()}, {"_id": 0}))
     )
     if snapshots.empty:
         logger.info("No forecasts were saved for %s; nothing to score.", local_date)
@@ -145,18 +146,25 @@ def score_day(local_date: date) -> dict | None:
         logger.warning("Forecasts exist for %s but no readings.", local_date)
         return None
 
-    snapshots["slot_time"] = _utc_times(snapshots["slot_time"])
-    readings["slot_time"] = _utc_times(readings["slot_time"])
-    slot_length = pd.Timedelta(minutes=settings.collect_interval_min)
-    made_at = _utc_times(snapshots["made_at"])
+    snapshots["slot_time"] = to_utc_times(snapshots["slot_time"])
+    readings["slot_time"] = to_utc_times(readings["slot_time"])
+    slot_end = snapshots["slot_time"] + pd.Timedelta(
+        minutes=settings.collect_interval_min
+    )
     # a forecast saved at 13:10 only counts from the 13:00 slot on
-    snapshots = snapshots[snapshots["slot_time"] + slot_length > made_at]
+    snapshots = snapshots[slot_end > to_utc_times(snapshots["made_at"])]
     both = snapshots.merge(readings, on=["hotspot_id", "slot_time"], how="inner")
     if both.empty:
         logger.warning("No slot of %s has both a forecast and a reading.", local_date)
         return None
+    return both
 
-    both["true_level"] = both["congestion_ratio"].map(ratio_to_level)
+
+def score_day(local_date: date) -> dict | None:
+    """Compare the forecasts saved for one day with what really happened, and save the score."""
+    both = match_forecasts_with_readings(local_date)
+    if both is None:
+        return None
     score = {
         "date": local_date.isoformat(),
         "scored_at": datetime.now(UTC),
@@ -172,23 +180,26 @@ def score_day(local_date: date) -> dict | None:
             for hotspot_id, group in both.groupby("hotspot_id")
         ],
     }
-    database[SCORES].replace_one({"date": score["date"]}, score, upsert=True)
+    get_db()[SCORES].replace_one({"date": score["date"]}, score, upsert=True)
     return score
 
 
-def _weighted_mean(
-    scores: list[dict], field: str, weight: str = "n_slots"
+def _average(
+    scores: list[dict], field: str, digits: int = 3, weight: str = "n_slots"
 ) -> float | None:
-    """Slot-weighted average of `field` across daily scores (None if absent on all days)."""
-    pairs = [(s[field], s[weight]) for s in scores if s.get(field) is not None]
-    total_slots = sum(weight for _, weight in pairs)
-    if not total_slots:
+    """The average of one score over several days, or None if no day has it.
+
+    A day with more checked half hours counts more (a weighted average).
+    """
+    days = [score for score in scores if score.get(field) is not None]
+    total = sum(day[weight] for day in days)
+    if not total:
         return None
-    return sum(value * weight for value, weight in pairs) / total_slots
+    return round(sum(day[field] * day[weight] for day in days) / total, digits)
 
 
 def get_recent_scores(days: int) -> dict:
-    """The last `days` daily scores (oldest first) and slot-weighted averages for the headline."""
+    """The last `days` daily scores, oldest first, and their averages for the headline."""
     scores = list(
         get_db()[SCORES]
         .find({}, {"_id": 0, "per_hotspot": 0, "scored_at": 0})
@@ -202,33 +213,24 @@ def get_recent_scores(days: int) -> dict:
             "summary": {"days_scored": 0},
             "first_check_on": first_check_on(),
         }
-    avg_f1 = _weighted_mean(scores, "macro_f1")
-    avg_baseline_f1 = _weighted_mean(scores, "baseline_macro_f1")
-    rush = _weighted_mean(scores, "rush_level_accuracy", "rush_n_slots")
-    rush_baseline = _weighted_mean(
-        scores, "rush_baseline_level_accuracy", "rush_n_slots"
-    )
+    rush = "rush_n_slots"
     return {
         "days": scores,
         "summary": {
             "days_scored": len(scores),
-            "slots_checked": sum(s["n_slots"] for s in scores),
-            "avg_level_accuracy": round(_weighted_mean(scores, "level_accuracy") or 0, 3),
-            "avg_baseline_level_accuracy": round(
-                _weighted_mean(scores, "baseline_level_accuracy") or 0, 3
+            "slots_checked": sum(score["n_slots"] for score in scores),
+            "avg_level_accuracy": _average(scores, "level_accuracy"),
+            "avg_baseline_level_accuracy": _average(scores, "baseline_level_accuracy"),
+            "avg_rush_level_accuracy": _average(
+                scores, "rush_level_accuracy", weight=rush
             ),
-            "avg_rush_level_accuracy": round(rush, 3) if rush is not None else None,
-            "avg_rush_baseline_level_accuracy": (
-                round(rush_baseline, 3) if rush_baseline is not None else None
+            "avg_rush_baseline_level_accuracy": _average(
+                scores, "rush_baseline_level_accuracy", weight=rush
             ),
-            "avg_mae_ratio": round(_weighted_mean(scores, "mae_ratio") or 0, 4),
-            "avg_baseline_mae_ratio": round(
-                _weighted_mean(scores, "baseline_mae_ratio") or 0, 4
-            ),
-            "avg_macro_f1": round(avg_f1, 3) if avg_f1 is not None else None,
-            "avg_baseline_macro_f1": (
-                round(avg_baseline_f1, 3) if avg_baseline_f1 is not None else None
-            ),
+            "avg_mae_ratio": _average(scores, "mae_ratio", digits=4),
+            "avg_baseline_mae_ratio": _average(scores, "baseline_mae_ratio", digits=4),
+            "avg_macro_f1": _average(scores, "macro_f1"),
+            "avg_baseline_macro_f1": _average(scores, "baseline_macro_f1"),
         },
     }
 
