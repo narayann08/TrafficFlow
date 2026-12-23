@@ -1,3 +1,174 @@
-# TrafficFlow v2: Ahmedabad live traffic + forecasts
+# TrafficFlow — Live Traffic & Forecasts for Ahmedabad
 
-🚧 Being rebuilt.
+TrafficFlow tracks real-time congestion across **40 busy Ahmedabad junctions** every 30 minutes, compares current conditions against each junction's typical week, forecasts the next 7 days, and grades its own forecast accuracy against real readings every night.
+
+Every number on screen is real and honestly labelled — no placeholder or simulated traffic figures.
+
+---
+
+## Features
+
+- **Live city view (`/`):** Interactive Leaflet map + ranked/searchable junction list (40 junctions), live weather, starred commute junctions stored locally on your device, and today's city-wide traffic curve against a usual day for the same weekday.
+- **Junction detail (`/hotspots/[id]`):** Live congestion vs. usual for this weekday and hour, 250 m measured-roads map, slowest-quarter road metric, 24-hour and 7-day history charts, 7-day forecast chart with busiest window and contextual hints, and a 7×24 typical-week heatmap.
+- **Trip planner (`/plan`):** Pick up to 3 junctions in route order (or fill them in from start/end areas), choose a day (today + 6 days) and departure window, and get the freest half hour to leave — accounting for estimated arrival times at later junctions and harmonic travel-time bottlenecks — with shareable links.
+- **How it works & tracked accuracy (`/model`):** Live data collection counts, walk-forward comparison across four models (Baseline, KNN, Random Forest, Gradient Boosting), permutation feature importance, confusion matrix, and nightly "Were we right?" accuracy tracking.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+    subgraph Actions["GitHub Actions (Scheduled)"]
+        C["collect.yml<br/>every 30 min + nightly scoring"]
+        T["train.yml<br/>weekly retrain"]
+    end
+
+    TT["TomTom<br/>Traffic Tiles"]
+    OM["Open-Meteo<br/>Weather"]
+    DB[("MongoDB Atlas<br/>readings, weather, models, scores")]
+    API["FastAPI Backend<br/>REST API + Predictor"]
+    WEB["Next.js 16 Frontend<br/>Leaflet + Recharts + SWR"]
+
+    C --> TT
+    C --> OM
+    C --> DB
+    T --> DB
+    T -->|POST /api/admin/reload-model| API
+    API --> DB
+    API -->|hourly forecast| OM
+    WEB -->|JSON| API
+```
+
+**Quota rule:** Website visitors never trigger TomTom collector requests. Only the scheduled collector polls TomTom; the API serves stored readings and cached forecasts from MongoDB.
+
+---
+
+## How Congestion & Forecasts Work
+
+- **Congestion ratio:** Harmonic travel-time ratio across all open main roads within 250 m of each junction (`empty-road travel time / current travel time`). `100%` is free flow; `50%` means the drive takes twice as long.
+- **Levels (single source of truth in `backend/app/levels.py` & `frontend/lib/levels.ts`):**
+  - **Free flow (`low`):** ≥ 80%
+  - **Moderate (`normal`):** 60% – 79%
+  - **Slow (`high`):** 40% – 59%
+  - **Jammed (`heavy`):** < 40%
+- **Honest ML gate:** Four models (`Baseline`, `KNN`, `Random Forest`, `HistGradientBoostingRegressor` with L1 loss and native categoricals) are tuned with date-grouped expanding CV and evaluated across walk-forward unseen test windows. An ML model only becomes champion if it beats the historical-average baseline by **≥ 5% MAE** on average **and** wins more than half of the test windows. Until 14 full days of data exist (or whenever no ML model wins), the API honestly serves historical averages (`method: "baseline"`).
+- **Tracked accuracy:** Forecasts for every junction are snapshotted once per IST day and scored the next day against collected readings (`forecast_scores`), shown publicly on `/model`.
+
+---
+
+## Quick Start (Local Development)
+
+### Prerequisites
+- Python **3.12**
+- Node.js **22+**
+- A MongoDB Atlas cluster (or local MongoDB instance)
+
+### 1. Backend (`http://localhost:8000`)
+
+```powershell
+cd backend
+py -3.12 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+Copy-Item .env.example .env
+# Edit backend/.env with MONGODB_URI, MONGODB_DB=trafficflow_dev, TOMTOM_API_KEY, ADMIN_TOKEN
+uvicorn app.main:app --reload --port 8000
+```
+
+Verify: open `http://localhost:8000/api/health` and interactive Swagger docs at `http://localhost:8000/docs`.
+
+Run backend checks (no database or API secrets required):
+
+```powershell
+cd backend
+ruff check .
+pytest --cov
+```
+
+### 2. Frontend (`http://localhost:3000`)
+
+```powershell
+cd frontend
+npm ci
+Copy-Item .env.local.example .env.local
+npm run dev
+```
+
+In local development, `frontend/next.config.mjs` proxies `/api/*` to `http://localhost:8000` automatically when `NEXT_PUBLIC_API_URL` is left unset.
+
+Run frontend checks:
+
+```powershell
+cd frontend
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+### 3. Manual Data & ML Scripts (from `backend/`)
+
+| Task | Command |
+|---|---|
+| Check TomTom, Open-Meteo & holidays | `python -m scripts.check_apis` |
+| Run one collection slot | `python -m scripts.collect_once` |
+| Data completeness & staleness report | `python -m scripts.data_report --days 7` |
+| Compare all 4 ML models (read-only) | `python -m scripts.train_models --dry-run` |
+| Train & save champion (weekly rule) | `python -m scripts.train_models --weekly` |
+| Snapshot today & score yesterday | `python -m scripts.daily_forecasts` |
+| List or roll back model versions | `python -m scripts.set_champion --list` |
+
+---
+
+## Project Structure
+
+```text
+TrafficFlow/
+├── backend/
+│   ├── app/
+│   │   ├── main.py, config.py, db.py, errors.py, levels.py, hotspots.py, schemas.py, timeutil.py
+│   │   ├── routers/        # health, hotspots, traffic, forecast, model, admin
+│   │   ├── services/       # collector, tile_collector, flow_tiles, tomtom, weather, days,
+│   │   │                   # traffic_data, predictor, accuracy
+│   │   └── ml/             # dataset, features, baseline, evaluate, train, model_store
+│   ├── data/               # tile_junctions.json (40 junctions), hotspots.json, special_days.csv
+│   ├── scripts/            # CLI entry points for GitHub Actions & maintenance
+│   ├── tests/              # pytest suite (mongomock + fixtures, zero external calls)
+│   ├── pyproject.toml
+│   └── requirements.txt
+├── frontend/
+│   ├── app/                # Next.js App Router: /, /hotspots/[id], /plan, /model, error/404/SEO/PWA
+│   ├── components/         # home, map, charts, forecast, plan, model, traffic, layout, states, ui
+│   ├── hooks/              # SWR data hooks, IST clock hooks, localStorage state
+│   └── lib/                # typed API client, levels, IST formatting, route heuristics
+├── .github/workflows/      # ci.yml, collect.yml, train.yml
+├── render.yaml             # Render backend deployment blueprint
+├── LICENSE
+└── README.md
+```
+
+---
+
+## Deployment Checklist
+
+1. **Backend (Render):** Import this repo with `render.yaml` (or create a Python Web Service rooted at `backend`, region Singapore, health check `/api/health`). Set `MONGODB_URI`, `MONGODB_DB=trafficflow`, `ADMIN_TOKEN`, and `CORS_ORIGINS=http://localhost:3000,https://<your-app>.vercel.app`.
+2. **Frontend (Vercel):** Import this repo with Root Directory `frontend`. Set `NEXT_PUBLIC_API_URL=https://<your-api>.onrender.com` (and optionally a domain-restricted `NEXT_PUBLIC_TOMTOM_MAP_KEY` for live road overlays).
+3. **GitHub Secrets (Actions):** Set `MONGODB_URI`, `MONGODB_DB`, `TOMTOM_API_KEY`, `BACKEND_URL`, and `ADMIN_TOKEN` so `collect.yml` and `train.yml` run and reload the live API automatically.
+4. **Keep-warm & Collector trigger (`cron-job.org`):**
+   - `GET https://<your-api>.onrender.com/api/health` every 10 minutes (keeps free Render awake + uptime alert).
+   - `POST` GitHub `workflow_dispatch` on `collect.yml` at `:07` and `:37` UTC.
+
+---
+
+## Data Sources, Attributions & Limitations
+
+- **Traffic data:** © [TomTom](https://www.tomtom.com). Raw readings are stored privately for non-commercial evaluation/training and are never redistributed or committed to git. *(Before public or commercial operation, obtain written permission under TomTom's Terms or swap the provider in `backend/app/services/tomtom.py` / `flow_tiles.py`.)*
+- **Weather:** Weather data by [Open-Meteo.com](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
+- **Base map:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+- **Disclaimer:** Forecasts are statistical estimates based on historical patterns, holidays, and weather forecasts. Accidents, sudden roadworks, and unscheduled events cannot be predicted. **Do not use this app while driving.**
+
+---
+
+## License
+
+Source code is licensed under the [MIT License](LICENSE). Third-party data is excluded.
