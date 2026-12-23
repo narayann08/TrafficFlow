@@ -13,7 +13,7 @@
 
 import { Clock } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { BestTimeResult } from "@/components/plan/best-time-result"
 import { PlanForm } from "@/components/plan/plan-form"
@@ -31,7 +31,7 @@ import { ApiError } from "@/lib/api"
 import { addDays, FORECAST_DAYS, nextSlotTime } from "@/lib/dates"
 import { clock } from "@/lib/format"
 import { daysBetween, readPlanLink } from "@/lib/plan-link"
-import { levelOf } from "@/lib/levels"
+import { levelOf, routeRatio } from "@/lib/levels"
 import type { BestTimeOption, LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -55,7 +55,7 @@ const HOW_IT_WORKS = [
   { title: "Choose a day and when you could leave", text: "Any day from today to six days ahead, and the earliest and latest you could set off." },
   {
     title: "Every half hour is compared",
-    text: "For each half hour you could leave, each junction's forecast is read at the time you would reach it, and the route is their average. The freest half hour is your time to leave; the slowest is the one to avoid.",
+    text: "For each half hour you could leave, each junction's forecast is read at the time you would reach it, and a jam counts for the time it adds. The freest half hour is your time to leave; the slowest is the one to avoid.",
   },
 ]
 
@@ -125,11 +125,11 @@ function GettingStarted({ junctions, onStart }: { junctions: LiveHotspot[]; onSt
   )
 }
 
-/** The latest fresh readings of the chosen junctions, averaged like the forecast: "right now". */
-function liveAverage(hotspots: LiveHotspot[], ids: string[]): BestTimeOption | null {
+/** The latest fresh readings of the chosen junctions, combined like the forecast: "right now". */
+function liveRoute(hotspots: LiveHotspot[], ids: string[]): BestTimeOption | null {
   const fresh = hotspots.filter((hotspot) => ids.includes(hotspot.id) && !hotspot.is_stale)
-  if (fresh.length !== ids.length) return null // a missing junction would skew the average
-  const ratio = fresh.reduce((sum, hotspot) => sum + hotspot.congestion_ratio, 0) / fresh.length
+  if (fresh.length !== ids.length) return null // a missing junction would skew the figure
+  const ratio = routeRatio(fresh.map((hotspot) => hotspot.congestion_ratio))
   return { local_time: fresh[0].local_time, average_ratio: ratio, level: levelOf(ratio) }
 }
 
@@ -178,7 +178,7 @@ function Result({
         isToday={isToday}
         share={{ ids, date, from, to }}
         names={ids.map((id) => hotspots.find((hotspot) => hotspot.id === id)?.name ?? id)}
-        liveNow={isToday ? liveAverage(hotspots, ids) : null}
+        liveNow={isToday ? liveRoute(hotspots, ids) : null}
       />
     </div>
   )
@@ -190,20 +190,28 @@ export default function PlanPage() {
   const { choice, setChoice } = usePlanChoice()
   // counts the visitor's own changes, so the phone view scrolls to their answer (not on page load)
   const [changes, setChanges] = useState(0)
-  // a plan someone sent as a link: it replaces the saved route, then the link is tidied away
+  // a plan someone sent as a link: validated against real junctions before saving locally
   const [shared] = useState(() => (typeof window === "undefined" ? null : readPlanLink(window.location.search)))
-  useEffect(() => {
-    if (!shared) return
-    setChoice({ ids: shared.ids, from: shared.from, to: shared.to })
-    window.history.replaceState(null, "", "/plan")
-  }, [shared, setChoice])
+  const appliedShared = useRef(false)
   const [pickedOffset, setDayOffset] = useState<number | null>(null)
   const sharedOffset = shared?.date && today ? daysBetween(today, shared.date) : 0
   // a link to a day that has passed, or is too far ahead, opens on today
   const dayOffset = pickedOffset ?? (sharedOffset >= 0 && sharedOffset < FORECAST_DAYS ? sharedOffset : 0)
   const live = useLive()
-  const junctions = [...(live.data?.hotspots ?? [])].sort((a, b) => a.name.localeCompare(b.name))
-  const known = new Set(junctions.map((junction) => junction.id))
+  const junctions = useMemo(
+    () => [...(live.data?.hotspots ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
+    [live.data?.hotspots],
+  )
+  const known = useMemo(() => new Set(junctions.map((junction) => junction.id)), [junctions])
+  useEffect(() => {
+    if (!shared || appliedShared.current || junctions.length === 0) return
+    appliedShared.current = true
+    const validIds = shared.ids.filter((id) => known.has(id))
+    if (validIds.length > 0) {
+      setChoice({ ids: validIds, from: shared.from, to: shared.to })
+    }
+    window.history.replaceState(null, "", "/plan")
+  }, [shared, junctions.length, known, setChoice])
   const ids = choice.ids.filter((id) => known.has(id))
   // today, the window can't start before the next half hour
   const earliestToday = dayOffset === 0 && now ? nextSlotTime(now) : null

@@ -12,7 +12,7 @@
  */
 
 import { Check, Link2, TriangleAlert } from "lucide-react"
-import { useRef, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { axisFloor, axisTicks, LevelYTick } from "@/components/charts/signal-line"
@@ -118,14 +118,18 @@ function Row({ label, option, isBest, time }: { label: string; option: BestTimeO
 function ShareLink({ plan }: { plan: SharedPlan }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle")
   const [link, setLink] = useState("")
+  const resetTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  useEffect(() => () => clearTimeout(resetTimer.current), [])
 
   async function copy() {
     const url = planLink(window.location.origin, plan)
     setLink(url)
+    clearTimeout(resetTimer.current)
     try {
       await navigator.clipboard.writeText(url)
       setState("copied")
-      window.setTimeout(() => setState("idle"), 2000)
+      resetTimer.current = setTimeout(() => setState("idle"), 2000)
     } catch {
       setState("failed")
     }

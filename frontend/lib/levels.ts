@@ -59,3 +59,14 @@ export function levelMaxRatio(level: Level): number {
 export function tint(color: string, percent: number): string {
   return `color-mix(in srgb, ${color} ${percent}%, transparent)`
 }
+
+const MIN_ROUTE_RATIO = 0.05
+
+/**
+ * One figure for a route: a jammed junction counts for the time it adds, so it can't
+ * hide behind freer ones. The same rule as route_travel_ratio() in the backend's predictor.py.
+ */
+export function routeRatio(ratios: number[]): number {
+  const slowdown = ratios.reduce((sum, ratio) => sum + 1 / Math.max(ratio, MIN_ROUTE_RATIO), 0)
+  return Math.min(ratios.length / slowdown, 1)
+}
