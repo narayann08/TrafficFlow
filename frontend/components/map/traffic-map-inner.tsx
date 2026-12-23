@@ -38,14 +38,17 @@ export interface TrafficMapProps {
 
 /** A CSS-only marker (no image files, which break in bundlers), centred on the junction. */
 function markerIcon(hotspot: LiveHotspot, isFocused: boolean, isLabelled: boolean): L.DivIcon {
-  const { fill } = LEVELS[hotspot.level]
+  const { fill, label } = LEVELS[hotspot.level]
+  const percent = formatPercent(hotspot.congestion_ratio)
+  // Leaflet makes the marker a button; this is its name for screen readers
+  const spoken = `<span class="sr-only">${hotspot.name}: ${label}, ${percent}</span>`
   const state = `style="--c:${fill}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"`
   return L.divIcon({
     className: "",
     iconSize: [0, 0],
     html: isLabelled
-      ? `<span class="tf-pin" ${state}><i></i>${formatPercent(hotspot.congestion_ratio)}</span>`
-      : `<span class="tf-dot" ${state}></span>`,
+      ? `<span class="tf-pin" ${state} aria-hidden="true"><i></i>${percent}</span>${spoken}`
+      : `<span class="tf-dot" ${state}></span>${spoken}`,
   })
 }
 

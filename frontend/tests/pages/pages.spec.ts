@@ -45,6 +45,12 @@ test("home says how the city is moving, and when that was read", async ({ page }
   await expect(starred(page)).toHaveCount(0) // nothing starred yet
 })
 
+test("a screen reader hears each map dot's junction, level and figure", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/")
+  await expect(page.getByRole("button", { name: "Paldi Cross Roads: Slow, 52%" })).toBeAttached()
+})
+
 test("a starred junction comes first on the home page, and stays after a reload", async ({ page }) => {
   await fakeApi(page)
   await page.goto("/")
