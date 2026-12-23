@@ -10,8 +10,10 @@ from datetime import UTC, datetime, timedelta
 
 import mongomock
 import pandas as pd
+import pytest
 
 from app.hotspots import load_hotspots
+from scripts import data_report
 from scripts.data_report import hotspot_table, tile_problems
 from tests.conftest import current_slot
 
@@ -96,3 +98,27 @@ def test_stale_alarm_with_an_empty_database(fake_db: mongomock.Database) -> None
     assert tile_problems(fake_db, now, now) == [
         "STALE: there are no tile readings at all"
     ]
+
+
+@pytest.mark.parametrize(
+    ("used_mb", "warned", "exit_code"),
+    [(18, False, 0), (400, True, 0), (470, True, 1), (None, False, 0)],
+)
+def test_full_database_warns_early_and_fails_late(
+    fake_db: mongomock.Database,
+    add_reading: Callable[..., datetime],
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture,
+    used_mb: float | None,
+    warned: bool,
+    exit_code: int,
+) -> None:
+    fill(add_reading, current_slot() - timedelta(hours=2), slots=4)
+    monkeypatch.setattr(data_report, "storage_used_mb", lambda database: used_mb)
+    monkeypatch.setattr(
+        "sys.argv", ["data_report", "--days", "1", "--fail-if-stale"]
+    )
+    assert data_report.main() == exit_code
+    printed = capsys.readouterr().out
+    assert ("::warning::STORAGE" in printed) is warned
+    assert f"database space: {used_mb or 'unknown'} of 512 MB" in printed

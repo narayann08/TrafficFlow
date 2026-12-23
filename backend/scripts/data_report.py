@@ -1,12 +1,13 @@
 """
 data_report.py: prints how complete the collected data is: filled slots and level
-mix per junction, weather, runs and TomTom usage.
+mix per junction, weather, runs, TomTom usage and database space.
 
 Who calls this:  you, by hand: python -m scripts.data_report --days 7   (run from backend/)
                  Point MONGODB_DB=trafficflow at it to check production data.
                  With --fail-if-stale it is an alarm (exit code 1 = red run + email),
                  run after each collection by .github/workflows/collect.yml.
-Why it exists:   the ML needs >= 95% of slots filled; this shows gaps early.
+Why it exists:   the ML needs >= 95% of slots filled; this shows gaps early. And a full
+                 database would stop the collection, so it warns long before that.
 """
 
 import argparse
@@ -15,6 +16,7 @@ from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 from pymongo.database import Database
+from pymongo.errors import OperationFailure
 
 from app.config import settings
 from app.db import get_db
@@ -27,6 +29,9 @@ STALE_AFTER = timedelta(hours=2)  # looser than the website's badge: only real o
 # a junction is patchy with under 80% of the readings of the best-filled junction;
 # an outage that hit all junctions is STALE while it lasts, not GAPS for a day after
 MIN_FILLED_PCT = 80
+STORAGE_LIMIT_MB = 512  # the free Atlas cluster, all its databases together
+STORAGE_WARN = 0.75  # a yellow note on the run, months before it is full
+STORAGE_ALARM = 0.9  # a red run and an email: a few weeks left
 
 
 def load_period(
@@ -131,6 +136,33 @@ def tile_problems(database: Database, start: datetime, end: datetime) -> list[st
     return problems
 
 
+def storage_used_mb(database: Database) -> float | None:
+    """Space used on the Atlas cluster, counted the way Atlas does: data + indexes.
+
+    None when this database user may not ask: missing a warning must not fail a run."""
+    client = database.client
+    total = 0
+    try:
+        for name in client.list_database_names():
+            if name not in ("admin", "local"):
+                stats = client[name].command("dbstats")
+                total += stats["dataSize"] + stats["indexSize"]
+    except OperationFailure:
+        return None
+    return total / 1024**2
+
+
+def storage_problem(used_mb: float | None) -> str | None:
+    """'STORAGE: ...' once the database is nearly full, else None."""
+    if used_mb is None or used_mb < STORAGE_WARN * STORAGE_LIMIT_MB:
+        return None
+    share = 100 * used_mb / STORAGE_LIMIT_MB
+    return (
+        f"STORAGE: {used_mb:.0f} of {STORAGE_LIMIT_MB} MB used ({share:.0f}%). "
+        "See 'Atlas storage is getting full' in the runbook."
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description="Data quality report.")
     parser.add_argument(
@@ -139,7 +171,8 @@ def main() -> int:
     parser.add_argument(
         "--fail-if-stale",
         action="store_true",
-        help="exit 1 if tile data is over 2 h old or one junction has big gaps",
+        help="exit 1 if tile data is over 2 h old, one junction has big gaps, "
+        "or the database is nearly full",
     )
     args = parser.parse_args()
     if args.days < 1:
@@ -175,9 +208,17 @@ def main() -> int:
         f"({100 * len(readings) / everything:.1f}%) over {len(hotspot_ids)} junctions"
     )
     print_totals(database, readings, start, args.days)
+    used_mb = storage_used_mb(database)
+    used = "unknown" if used_mb is None else f"{used_mb:.0f}"
+    print(f"database space: {used} of {STORAGE_LIMIT_MB} MB")
+    full = storage_problem(used_mb)
+    if full:
+        print(f"::warning::{full}")  # GitHub Actions shows this as a yellow note
     if not args.fail_if_stale:
         return 0
     problems = tile_problems(database, start, end)
+    if full and used_mb >= STORAGE_ALARM * STORAGE_LIMIT_MB:
+        problems.append(full)
     for problem in problems:
         print(problem)
     return 1 if problems else 0
