@@ -75,7 +75,7 @@ export function WhatTrafficFlowDoes({ live }: { live: LiveResponse }) {
         />
         <Step
           number={2}
-          phase="day"
+          phase="afternoon"
           title="Compare it with its usual week"
           description="A single figure rarely says whether today is unusual. Each junction builds up its own week, hour by hour, so you can see at once whether it's freer or slower than normal."
           href={slowest ? `/hotspots/${slowest.id}` : "/#live-map"}

@@ -45,6 +45,16 @@ test("home says how the city is moving, and when that was read", async ({ page }
   await expect(starred(page)).toHaveCount(0) // nothing starred yet
 })
 
+test("the home picture follows the time of day in Ahmedabad", async ({ page }) => {
+  await fakeApi(page)
+  const hours = { "06:30": "dawn", "07:30": "morning", "12:00": "afternoon", "17:15": "evening", "19:00": "night", "02:00": "night" }
+  for (const [time, picture] of Object.entries(hours)) {
+    await page.clock.setFixedTime(new Date(`2026-12-23T${time}:00+05:30`))
+    await page.goto("/")
+    await expect(page.locator(".scene").first()).toHaveAttribute("data-phase", picture)
+  }
+})
+
 test("a screen reader hears each map dot's junction, level and figure", async ({ page }) => {
   await fakeApi(page)
   await page.goto("/")

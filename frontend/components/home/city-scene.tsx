@@ -7,7 +7,7 @@
  * two minarets of Sidi Bashir), newer towers behind, a bowstring bridge over the
  * river, and the riverfront road in front with a junction signal on its wall.
  *
- * The sky is painted for an hour of the day (dawn, day, evening, night). The hero
+ * The sky is painted for an hour of the day (dawn, morning, afternoon, evening, night). The hero
  * uses the hour in Ahmedabad now, and its road carries traffic as dense and as fast
  * as the city is moving (Road). Scene colours stay clear of the four level colours,
  * which only ever mean congestion; the signal's lit lamp is the one exception.
@@ -20,14 +20,15 @@ import { cn } from "@/lib/utils"
 
 /* ---- The hour ---- */
 
-export type Phase = "dawn" | "day" | "evening" | "night"
+export type Phase = "dawn" | "morning" | "afternoon" | "evening" | "night"
 
-/** "18:24" (India time) to the sky to paint. Before the clock is known, it's day. */
+/** "18:24" (India time) to the sky to paint. Before the clock is known, it's afternoon. */
 export function phaseAt(time: string | null): Phase {
-  if (!time) return "day"
+  if (!time) return "afternoon"
   const minute = Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
   if (minute >= 6 * 60 && minute < 7 * 60 + 30) return "dawn"
-  if (minute >= 7 * 60 + 30 && minute < 17 * 60 + 15) return "day"
+  if (minute >= 7 * 60 + 30 && minute < 12 * 60) return "morning"
+  if (minute >= 12 * 60 && minute < 17 * 60 + 15) return "afternoon"
   if (minute >= 17 * 60 + 15 && minute < 19 * 60) return "evening"
   return "night"
 }
@@ -78,7 +79,29 @@ const PALETTES: Record<Phase, Palette> = {
     ground: "#ddd2c4",
     post: "#8a8f9c",
   },
-  day: {
+  morning: {
+    sky: ["#a6d0ea", "#d3e8ef", "#fcecd0"],
+    ink: "#15171c",
+    inkSoft: "#3d434d",
+    sun: "#ffe9ac",
+    cloud: "#fffdf8",
+    far: "#c0d3dc",
+    lit: "#8a9aa8",
+    stone: "#e4c697",
+    stoneShade: "#bf9d6e",
+    tree: "#9fb188",
+    bank: "#cfb991",
+    river: "#a3c8d8",
+    ripple: "#f3ecda",
+    bridge: "#5b6d80",
+    wall: "#dcd0ba",
+    wallTop: "#f1e8d6",
+    road: "#3b3d44",
+    roadLine: "#f1ede4",
+    ground: "#e0d6c3",
+    post: "#8a92a0",
+  },
+  afternoon: {
     sky: ["#9ccbea", "#c3e2f3", "#e5f2f8"],
     ink: "#15171c",
     inkSoft: "#3d434d",
@@ -221,25 +244,28 @@ const STARS = (() => {
   return Array.from({ length: 46 }, () => ({ left: random() * 100, top: random() * 62, size: random() < 0.2 ? 3 : 2, dim: random() < 0.5 }))
 })()
 
-function Star({ star }: { star: (typeof STARS)[number] }) {
+/** `clearOfText`: on phones, where the words fill the width, only the stars above them show. */
+function Star({ star, clearOfText }: { star: (typeof STARS)[number]; clearOfText?: boolean }) {
   return (
     <span
-      className="absolute rounded-full bg-white"
+      className={cn("absolute rounded-full bg-white", clearOfText && star.top > 10 && "max-sm:hidden")}
       style={{ left: `${star.left}%`, top: `${star.top}%`, width: star.size, height: star.size, opacity: star.dim ? 0.45 : 0.85 }}
     />
   )
 }
 
-// Where the sun sits: low in the east at dawn, high by day, low in the west in the evening.
+// Where the sun sits: low on the left at dawn, up beside the cloud in the morning, high on
+// the right in the afternoon, low there in the evening.
 // On phones the headline fills the width, so it waits in the top corner above it.
 const SUN_PHONE = "max-sm:top-4 max-sm:right-5 max-sm:left-auto max-sm:size-10"
 const SUN_HERO: Record<Phase, string> = {
   dawn: `top-[58%] left-[6%] size-20 ${SUN_PHONE}`,
-  day: `top-[7%] right-[8%] size-[72px] ${SUN_PHONE}`,
+  morning: `top-[17%] left-[8%] size-[76px] ${SUN_PHONE}`,
+  afternoon: `top-[7%] right-[8%] size-[72px] ${SUN_PHONE}`,
   evening: `top-[46%] right-[9%] size-24 ${SUN_PHONE}`,
   night: "",
 }
-const SUN_CARD: Record<Phase, string> = { dawn: "bottom-16 left-8 size-12", day: "top-5 right-6 size-10", evening: "top-10 right-8 size-14", night: "" }
+const SUN_CARD: Record<Phase, string> = { dawn: "bottom-16 left-8 size-12", morning: "top-7 left-[68px] size-10", afternoon: "top-5 right-6 size-10", evening: "top-10 right-8 size-14", night: "" }
 
 /**
  * What hangs in the sky. `size="hero"` places things in the margins around the
@@ -270,7 +296,7 @@ export function SkyDecor({ phase, size = "hero" }: { phase: Phase; size?: "hero"
   return (
     <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden>
       {night &&
-        STARS.slice(0, hero ? STARS.length : 14).map((star, index) => <Star key={index} star={star} />)}
+        STARS.slice(0, hero ? STARS.length : 14).map((star, index) => <Star key={index} star={star} clearOfText={hero} />)}
 
       {night ? (
         <Moon className={hero ? "absolute top-4 right-5 size-9 sm:top-[7%] sm:right-[8%] sm:size-14" : "absolute top-5 right-6 size-8"} />
@@ -288,7 +314,7 @@ export function SkyDecor({ phase, size = "hero" }: { phase: Phase; size?: "hero"
               <Kite colours={["#1f4ac9", "#ffffff"]} className="absolute top-[44%] right-[17%] w-9 rotate-[9deg] max-sm:hidden" />
             </>
           ) : (
-            phase === "day" && <Kite colours={["#e0457b", "#f6f1e7"]} className="absolute top-8 left-[38%] w-6 -rotate-12" />
+            (phase === "morning" || phase === "afternoon") && <Kite colours={["#e0457b", "#f6f1e7"]} className="absolute top-8 left-[38%] w-6 -rotate-12" />
           )}
         </>
       )}
