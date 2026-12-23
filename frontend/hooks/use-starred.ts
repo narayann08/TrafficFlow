@@ -54,9 +54,15 @@ function subscribe(listener: () => void) {
 export function useStarred() {
   const text = useSyncExternalStore(subscribe, read, () => EMPTY)
   const starredIds = useMemo(() => parse(text), [text])
+  const setStarred = useCallback((id: string, starred: boolean) => {
+    const ids = parse(read())
+    const has = ids.includes(id)
+    if (starred && !has) write([...ids, id])
+    else if (!starred && has) write(ids.filter((other) => other !== id))
+  }, [])
   const toggleStar = useCallback((id: string) => {
     const ids = parse(read())
     write(ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id])
   }, [])
-  return { starredIds, toggleStar }
+  return { starredIds, toggleStar, setStarred }
 }

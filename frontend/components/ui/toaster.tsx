@@ -90,6 +90,7 @@ export function Toaster() {
   const [isFanned, setIsFanned] = useState(false)
   const [heights, setHeights] = useState<Record<number, number>>({})
   const heightOf = (id: number) => heights[id] ?? 64
+  const fanned = isFanned && items.length > 0
 
   // newest first: index 0 is in front
   const ordered = [...items].reverse()
@@ -97,10 +98,10 @@ export function Toaster() {
 
   const placed = ordered.map((item, index) => {
     const above = ordered.slice(0, index).reduce((sum, other) => sum + heightOf(other.id) + FAN_GAP_PX, 0)
-    return { item, index, y: isFanned ? -above : -index * PEEK_PX }
+    return { item, index, y: fanned ? -above : -index * PEEK_PX }
   })
   const offset = ordered.reduce((sum, item) => sum + heightOf(item.id) + FAN_GAP_PX, 0)
-  const stackHeight = isFanned ? Math.max(offset - FAN_GAP_PX, 0) : frontHeight + (ordered.length - 1) * PEEK_PX
+  const stackHeight = fanned ? Math.max(offset - FAN_GAP_PX, 0) : frontHeight + (ordered.length - 1) * PEEK_PX
 
   return (
     <section
@@ -123,19 +124,29 @@ export function Toaster() {
             key={item.id}
             ref={(node) => {
               const height = node?.offsetHeight
-              if (height && heights[item.id] !== height) setHeights((old) => ({ ...old, [item.id]: height }))
+              if (height && heights[item.id] !== height) {
+                setHeights((old) => {
+                  const activeIds = new Set(items.map((entry) => entry.id))
+                  const next: Record<number, number> = {}
+                  for (const [key, val] of Object.entries(old)) {
+                    if (activeIds.has(Number(key))) next[Number(key)] = val
+                  }
+                  next[item.id] = height
+                  return next
+                })
+              }
             }}
             className={cn(
               "absolute right-0 bottom-0 left-0 origin-bottom transition-[transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none",
-              !isFanned && index > 0 && "[&>div]:pointer-events-none",
+              !fanned && index > 0 && "[&>div]:pointer-events-none",
             )}
             style={{
               zIndex: MAX_SHOWN - index,
-              transform: `translateY(${y}px) scale(${isFanned ? 1 : 1 - index * 0.04})`,
-              opacity: !isFanned && index > 0 ? 1 - index * 0.25 : 1,
+              transform: `translateY(${y}px) scale(${fanned ? 1 : 1 - index * 0.04})`,
+              opacity: !fanned && index > 0 ? 1 - index * 0.25 : 1,
             }}
           >
-            <ToastCard item={item} paused={isFanned} />
+            <ToastCard item={item} paused={fanned} />
           </div>
         ))}
       </div>

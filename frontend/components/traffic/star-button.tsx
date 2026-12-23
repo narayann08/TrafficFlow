@@ -12,18 +12,19 @@ import { cn } from "@/lib/utils"
 
 /** `onSign`: white, for the blue guide sign at the top of the junction page. */
 export function StarButton({ id, name, onSign = false, className }: { id: string; name: string; onSign?: boolean; className?: string }) {
-  const { starredIds, toggleStar } = useStarred()
+  const { starredIds, toggleStar, setStarred } = useStarred()
   const isStarred = starredIds.includes(id)
 
   function toggle() {
+    const wasStarred = isStarred
     toggleStar(id)
     toast(
-      isStarred
-        ? { title: `Unstarred ${name}`, action: { label: "Undo", onClick: () => toggleStar(id) } }
+      wasStarred
+        ? { title: `Unstarred ${name}`, action: { label: "Undo", onClick: () => setStarred(id, true) } }
         : {
             title: `Starred ${name}`,
             description: "It stays at the top of the live list on this device",
-            action: { label: "Undo", onClick: () => toggleStar(id) },
+            action: { label: "Undo", onClick: () => setStarred(id, false) },
           },
     )
   }

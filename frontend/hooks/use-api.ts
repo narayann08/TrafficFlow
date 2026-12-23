@@ -23,6 +23,8 @@ import {
 
 const LIVE_REFRESH_MS = 60_000 // data changes every 30 min, but checking is cheap
 const HISTORY_REFRESH_MS = 600_000
+const FORECAST_REFRESH_MS = 1_800_000 // forecasts & model cards change slowly (30 min)
+const ACCURACY_REFRESH_MS = 3_600_000 // daily accuracy scores change once a night (60 min)
 export const PATTERN_WEEKS = 4
 
 /**
@@ -55,23 +57,33 @@ export const useHistory = (id: string, hours: number) =>
 export const usePattern = (id: string) =>
   useSWR(["pattern", id, PATTERN_WEEKS], () => getPattern(id, PATTERN_WEEKS), {
     refreshInterval: HISTORY_REFRESH_MS,
+    revalidateOnFocus: false,
     shouldRetryOnError: isWorthRetrying,
   })
 
 /** One junction's forecast for one IST date (null = not known yet: no request). */
 export const useForecast = (id: string, date: string | null) =>
   useSWR(date ? ["forecast", id, date] : null, () => getForecast(id, date as string), {
-    refreshInterval: HISTORY_REFRESH_MS,
+    refreshInterval: FORECAST_REFRESH_MS,
+    revalidateOnFocus: false,
     shouldRetryOnError: isWorthRetrying,
   })
 
 /** Best time to pass 1-3 junctions; no request until at least one is chosen. */
 export const useBestTime = (ids: string[], date: string, from: string, to: string) =>
   useSWR(ids.length > 0 ? ["best-time", ids.join(","), date, from, to] : null, () => getBestTime(ids, date, from, to), {
+    revalidateOnFocus: false,
     shouldRetryOnError: isWorthRetrying,
   })
 
-export const useModel = () => useSWR("model", getModel, { refreshInterval: HISTORY_REFRESH_MS })
+export const useModel = () =>
+  useSWR("model", getModel, {
+    refreshInterval: FORECAST_REFRESH_MS,
+    revalidateOnFocus: false,
+  })
 
 export const useAccuracy = (days: number) =>
-  useSWR(["accuracy", days], () => getAccuracy(days), { refreshInterval: HISTORY_REFRESH_MS })
+  useSWR(["accuracy", days], () => getAccuracy(days), {
+    refreshInterval: ACCURACY_REFRESH_MS,
+    revalidateOnFocus: false,
+  })
