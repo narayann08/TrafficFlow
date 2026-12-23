@@ -265,3 +265,61 @@ def test_run_logs_get_an_expiring_index_replacing_the_old_one(
     ):
         index = fake_db[collection].index_information()[f"{field}_1"]
         assert index["expireAfterSeconds"] == db.RUN_LOG_DAYS * 24 * 60 * 60
+    snapshots_ttl = fake_db["forecast_snapshots"].index_information()["made_at_1"]
+    assert (
+        snapshots_ttl["expireAfterSeconds"]
+        == db.SNAPSHOT_RETENTION_DAYS * 24 * 60 * 60
+    )
+
+
+def test_accuracy_summary_weights_days_by_slot_count(
+    client: TestClient, fake_db: mongomock.Database
+) -> None:
+    fake_db[accuracy.SCORES].insert_many(
+        [
+            {
+                "date": "2027-01-20",
+                "model_version": "v1",
+                "method": "model",
+                "n_slots": 100,
+                "mae_ratio": 0.2,
+                "level_accuracy": 0.5,
+                "macro_f1": 0.4,
+                "baseline_mae_ratio": 0.2,
+                "baseline_level_accuracy": 0.5,
+                "baseline_macro_f1": 0.4,
+            },
+            {
+                "date": "2027-01-21",
+                "model_version": "v1",
+                "method": "model",
+                "n_slots": 900,
+                "mae_ratio": 0.05,
+                "level_accuracy": 0.9,
+                "macro_f1": 0.8,
+                "baseline_mae_ratio": 0.1,
+                "baseline_level_accuracy": 0.7,
+                "baseline_macro_f1": 0.6,
+            },
+        ]
+    )
+    summary = client.get("/api/model/accuracy").json()["summary"]
+    assert summary["slots_checked"] == 1000
+    assert summary["avg_level_accuracy"] == 0.86  # (0.5*100 + 0.9*900) / 1000
+    assert summary["avg_macro_f1"] == 0.76
+
+
+def test_daily_run_backfills_missed_outage_day(
+    fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    today = today_local()
+    two_days_ago = today - timedelta(days=2)
+    yesterday = today - timedelta(days=1)
+    snapshots = {two_days_ago, yesterday, today}
+    scored = {yesterday}
+    calls: list[date] = []
+    monkeypatch.setattr(accuracy, "has_snapshot", lambda day: day in snapshots)
+    monkeypatch.setattr(accuracy, "has_score", lambda day: day in scored)
+    monkeypatch.setattr(accuracy, "score_day", lambda day: calls.append(day) or None)
+    daily_forecasts.run_due()
+    assert calls == [two_days_ago]

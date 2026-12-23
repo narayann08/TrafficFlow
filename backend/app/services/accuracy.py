@@ -11,7 +11,6 @@ Why it exists:   accuracy measured once at training time is a promise; measured 
 
 import logging
 from datetime import UTC, date, datetime, timedelta
-from statistics import mean
 
 import pandas as pd
 from pymongo import UpdateOne
@@ -22,6 +21,7 @@ from app.hotspots import load_hotspots
 from app.levels import ratio_to_level
 from app.ml import model_store
 from app.ml.dataset import READINGS, local_midnight_utc
+from app.ml.evaluate import compute_metrics
 from app.services import predictor
 
 logger = logging.getLogger(__name__)
@@ -37,11 +37,12 @@ def snapshot_day(local_date: date) -> int:
     readings, so neither can peek at the day it forecasts.
     """
     baseline, _ = predictor.fit_fallback_baseline(before=local_date)
-    if baseline is None:
-        logger.info("Fewer than 3 days of data; nothing to snapshot yet.")
-        return 0
     champion, card = model_store.load_champion()
+    if baseline is None and champion is None:
+        logger.info("Fewer than 3 days of data and no champion; nothing to snapshot yet.")
+        return 0
     model = champion if champion is not None else baseline
+    baseline_model = baseline if baseline is not None else champion
     if card is None:
         method = "baseline"
     else:
@@ -52,7 +53,9 @@ def snapshot_day(local_date: date) -> int:
     operations = []
     for hotspot in load_hotspots():
         model_ratios = predictor.predict_ratios(model, hotspot["id"], local_date)
-        baseline_ratios = predictor.predict_ratios(baseline, hotspot["id"], local_date)
+        baseline_ratios = predictor.predict_ratios(
+            baseline_model, hotspot["id"], local_date
+        )
         for slot_time, ratio, guess in zip(
             slots, model_ratios, baseline_ratios, strict=True
         ):
@@ -88,23 +91,23 @@ def load_readings_for_day(local_date: date) -> pd.DataFrame:
 
 
 def accuracy_numbers(rows: pd.DataFrame, include_baseline: bool = True) -> dict:
-    """Average ratio error and share of slots with the right level (and the baseline's)."""
+    """Average ratio error, level accuracy and macro-F1 (and the baseline's)."""
+    model_metrics = compute_metrics(
+        rows["congestion_ratio"].to_numpy(), rows["predicted_ratio"].to_numpy()
+    )
     numbers = {
         "n_slots": len(rows),
-        "mae_ratio": round(
-            float((rows["congestion_ratio"] - rows["predicted_ratio"]).abs().mean()), 4
-        ),
-        "level_accuracy": round(
-            float((rows["predicted_level"] == rows["true_level"]).mean()), 4
-        ),
+        "mae_ratio": model_metrics["mae_ratio"],
+        "level_accuracy": model_metrics["level_accuracy"],
+        "macro_f1": model_metrics["macro_f1"],
     }
     if include_baseline:
-        numbers["baseline_mae_ratio"] = round(
-            float((rows["congestion_ratio"] - rows["baseline_ratio"]).abs().mean()), 4
+        baseline_metrics = compute_metrics(
+            rows["congestion_ratio"].to_numpy(), rows["baseline_ratio"].to_numpy()
         )
-        numbers["baseline_level_accuracy"] = round(
-            float((rows["baseline_level"] == rows["true_level"]).mean()), 4
-        )
+        numbers["baseline_mae_ratio"] = baseline_metrics["mae_ratio"]
+        numbers["baseline_level_accuracy"] = baseline_metrics["level_accuracy"]
+        numbers["baseline_macro_f1"] = baseline_metrics["macro_f1"]
     return numbers
 
 
@@ -160,8 +163,17 @@ def score_day(local_date: date) -> dict | None:
     return score
 
 
+def _weighted_mean(scores: list[dict], field: str) -> float | None:
+    """Slot-weighted average of `field` across daily scores (None if absent on all days)."""
+    pairs = [(s[field], s["n_slots"]) for s in scores if s.get(field) is not None]
+    total_slots = sum(weight for _, weight in pairs)
+    if not total_slots:
+        return None
+    return sum(value * weight for value, weight in pairs) / total_slots
+
+
 def get_recent_scores(days: int) -> dict:
-    """The last `days` daily scores (oldest first) and plain averages for the headline."""
+    """The last `days` daily scores (oldest first) and slot-weighted averages for the headline."""
     scores = list(
         get_db()[SCORES]
         .find({}, {"_id": 0, "per_hotspot": 0, "scored_at": 0})
@@ -175,18 +187,24 @@ def get_recent_scores(days: int) -> dict:
             "summary": {"days_scored": 0},
             "first_check_on": first_check_on(),
         }
+    avg_f1 = _weighted_mean(scores, "macro_f1")
+    avg_baseline_f1 = _weighted_mean(scores, "baseline_macro_f1")
     return {
         "days": scores,
         "summary": {
             "days_scored": len(scores),
             "slots_checked": sum(s["n_slots"] for s in scores),
-            "avg_level_accuracy": round(mean(s["level_accuracy"] for s in scores), 3),
+            "avg_level_accuracy": round(_weighted_mean(scores, "level_accuracy") or 0, 3),
             "avg_baseline_level_accuracy": round(
-                mean(s["baseline_level_accuracy"] for s in scores), 3
+                _weighted_mean(scores, "baseline_level_accuracy") or 0, 3
             ),
-            "avg_mae_ratio": round(mean(s["mae_ratio"] for s in scores), 4),
+            "avg_mae_ratio": round(_weighted_mean(scores, "mae_ratio") or 0, 4),
             "avg_baseline_mae_ratio": round(
-                mean(s["baseline_mae_ratio"] for s in scores), 4
+                _weighted_mean(scores, "baseline_mae_ratio") or 0, 4
+            ),
+            "avg_macro_f1": round(avg_f1, 3) if avg_f1 is not None else None,
+            "avg_baseline_macro_f1": (
+                round(avg_baseline_f1, 3) if avg_baseline_f1 is not None else None
             ),
         },
     }

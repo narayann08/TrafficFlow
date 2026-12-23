@@ -77,7 +77,8 @@ def test_hints_mention_rain_and_holidays(
     republic_day = date(2027, 1, 26)
     rainy_hours = pd.DataFrame(
         {
-            # 17:00 and 18:00 IST = 11:30 and 12:30 UTC
+            # Open-Meteo hourly timestamp T covers (T - 1h, T]:
+            # 11:00Z = 10:00-11:00Z (3:30-4:30 pm IST), 12:00Z = 11:00-12:00Z (4:30-5:30 pm IST).
             "hour_time": pd.to_datetime(
                 ["2027-01-26T11:00Z", "2027-01-26T12:00Z", "2027-01-26T13:00Z"],
                 utc=True,
@@ -90,7 +91,7 @@ def test_hints_mention_rain_and_holidays(
     monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
     hints = predictor.forecast_day(HOTSPOT_ID, republic_day)["hints"]
     assert hints[0] == "Public holiday (Republic Day). Traffic is usually lighter."
-    assert hints[1] == "Rain expected 4:30–6:30 pm. Roads usually slow down in rain."
+    assert hints[1] == "Rain expected 3:30–5:30 pm. Roads usually slow down in rain."
     assert len(hints) == 2
 
 
@@ -188,13 +189,25 @@ def test_best_time_averages_the_route(
     monkeypatch.setattr(predictor, "forecast_day", fake_day)
     result = predictor.best_time(["a", "b"], today_local(), "08:00", "09:00")
     assert [o["local_time"] for o in result["options"]] == ["08:00", "08:30"]
+    # Harmonic travel-time mean: 2 / (1/0.9 + 1/0.5) = 0.643, 2 / (1/0.5 + 1/0.1) = 0.167
     assert result["best"] == {
         "local_time": "08:00",
-        "average_ratio": 0.7,
+        "average_ratio": 0.643,
         "level": "normal",
     }
-    assert result["worst"]["average_ratio"] == 0.3
+    assert result["worst"]["average_ratio"] == 0.167
     assert result["worst"]["level"] == "heavy"
+
+
+def test_route_travel_ratio_penalizes_bottlenecks() -> None:
+    # A jammed junction (0.20) on a 3-junction route should read slow (~0.42),
+    # not moderate (0.70 arithmetic mean).
+    assert predictor.route_travel_ratio([0.20, 0.95, 0.95]) == pytest.approx(
+        0.422, abs=0.002
+    )
+    assert predictor.route_travel_ratio([0.65, 0.65, 0.65]) > (
+        predictor.route_travel_ratio([0.20, 0.95, 0.95])
+    )
 
 
 def test_arrival_minutes_follow_the_route(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -321,7 +334,40 @@ def test_model_endpoint_before_training(client: TestClient, loaded: None) -> Non
     assert body["status"] == "collecting_data"
     assert body["champion"] is None
     assert body["min_training_days"] == settings.min_training_days
-    assert body["level_thresholds"] == {"low": 0.8, "normal": 0.6, "high": 0.4}
+    assert body["level_thresholds"] == {
+        "low": 0.8,
+        "normal": 0.6,
+        "high": 0.4,
+        "heavy": 0.0,
+    }
+
+
+def test_ensure_current_recovers_after_transient_db_error(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setitem(predictor._state, "checked_at", None)
+    monkeypatch.setitem(predictor._state, "card", None)
+    monkeypatch.setitem(predictor._state, "method", "none")
+
+    def fail_once() -> dict | None:
+        raise RuntimeError("transient atlas timeout")
+
+    monkeypatch.setattr(predictor.model_store, "champion_card", fail_once)
+    with pytest.raises(RuntimeError):
+        predictor.ensure_current()
+    # Must NOT cache checked_at on failure, so the very next call retries immediately.
+    assert predictor._state["checked_at"] is None
+
+    reloaded = {"called": False}
+
+    def fake_reload() -> dict:
+        reloaded["called"] = True
+        return predictor.status()
+
+    monkeypatch.setattr(predictor.model_store, "champion_card", lambda: {"version": "v2"})
+    monkeypatch.setattr(predictor, "reload", fake_reload)
+    predictor.ensure_current()
+    assert reloaded["called"] is True
 
 
 def test_model_endpoint_shows_the_card(

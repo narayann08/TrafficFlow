@@ -10,6 +10,7 @@ from datetime import date
 
 from fastapi import APIRouter, Query
 
+from app.config import settings
 from app.errors import ApiError
 from app.hotspots import get_hotspot, require_hotspot
 from app.schemas import BestTimeResponse, ForecastResponse
@@ -19,7 +20,12 @@ from app.timeutil import today_local
 router = APIRouter(prefix="/api/forecast")
 
 MAX_ROUTE_HOTSPOTS = 3
-HHMM = re.compile(r"^([01]\d|2[0-3]):(00|30)$")  # on a 30-minute boundary
+HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+
+
+def _on_slot_boundary(value: str) -> bool:
+    match = HHMM.match(value)
+    return match is not None and int(match.group(2)) % settings.collect_interval_min == 0
 
 
 def parse_date(value: str | None) -> date:
@@ -49,10 +55,12 @@ def parse_hotspots(value: str) -> list[str]:
 
 
 def check_window(start: str, end: str) -> None:
-    """from/to are IST HH:MM on 30-minute steps, from before to; to may be 24:00."""
-    if not HHMM.match(start) or not (HHMM.match(end) or end == "24:00"):
+    """from/to are IST HH:MM on collection-slot boundaries, from before to; to may be 24:00."""
+    if not _on_slot_boundary(start) or not (_on_slot_boundary(end) or end == "24:00"):
         raise ApiError(
-            400, "INVALID_PARAMETER", "from and to must be HH:MM on :00 or :30."
+            400,
+            "INVALID_PARAMETER",
+            f"from and to must be HH:MM on {settings.collect_interval_min}-minute steps.",
         )
     if start >= end:
         raise ApiError(400, "INVALID_PARAMETER", "from must be earlier than to.")

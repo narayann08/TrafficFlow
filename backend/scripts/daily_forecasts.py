@@ -17,12 +17,15 @@ import logging
 import sys
 from datetime import date, timedelta
 
+from pymongo.errors import PyMongoError
+
 from app.config import settings
 from app.db import create_indexes
 from app.services import accuracy
 from app.timeutil import today_local
 
 logger = logging.getLogger(__name__)
+BACKFILL_DAYS = 7  # also catch up recent unscored days after a >24 h outage
 
 
 def print_score(score: dict | None, day: date) -> None:
@@ -37,15 +40,19 @@ def print_score(score: dict | None, day: date) -> None:
 
 
 def run_due() -> None:
-    """Score yesterday if not scored yet, then save today's forecasts if not saved yet."""
+    """Score any unscored snapshotted days from the last week, then save today's forecasts."""
     today = today_local()
-    yesterday = today - timedelta(days=1)
-    if accuracy.has_snapshot(yesterday) and not accuracy.has_score(yesterday):
-        print_score(accuracy.score_day(yesterday), yesterday)
+    did_work = False
+    for days_ago in range(BACKFILL_DAYS, 0, -1):
+        day = today - timedelta(days=days_ago)
+        if accuracy.has_snapshot(day) and not accuracy.has_score(day):
+            print_score(accuracy.score_day(day), day)
+            did_work = True
     if not accuracy.has_snapshot(today):
         saved = accuracy.snapshot_day(today)
         print(f"{today}: saved {saved} forecast slots.")
-    else:
+        did_work = True
+    if not did_work:
         print("Nothing due.")
 
 
@@ -62,15 +69,20 @@ def main() -> int:
         level=settings.log_level, format="%(levelname)s %(name)s: %(message)s"
     )
     logging.getLogger("urllib3").setLevel(logging.WARNING)
-    create_indexes()
-    if args.score:
-        print_score(accuracy.score_day(args.score), args.score)
-    if args.snapshot:
-        print(
-            f"{args.snapshot}: saved {accuracy.snapshot_day(args.snapshot)} forecast slots."
-        )
-    if not (args.score or args.snapshot):
-        run_due()
+    try:
+        create_indexes()
+        if args.score:
+            print_score(accuracy.score_day(args.score), args.score)
+        if args.snapshot:
+            print(
+                f"{args.snapshot}: saved {accuracy.snapshot_day(args.snapshot)} forecast slots."
+            )
+        if not (args.score or args.snapshot):
+            run_due()
+    except PyMongoError as error:
+        # Only the error type: the full message may contain the Atlas cluster address.
+        logger.error("MongoDB error (%s)", type(error).__name__)
+        return 1
     return 0
 
 

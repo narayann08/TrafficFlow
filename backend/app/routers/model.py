@@ -39,7 +39,10 @@ def model_card() -> dict:
         "comparison": [],
         "feature_importance": [],
         "confusion_matrix": [],
-        "level_thresholds": {level: minimum for minimum, level in LEVEL_THRESHOLDS},
+        "level_thresholds": {
+            **{level: minimum for minimum, level in LEVEL_THRESHOLDS},
+            "heavy": 0.0,
+        },
     }
     if card is None:
         return answer
@@ -47,13 +50,13 @@ def model_card() -> dict:
         champion={
             "version": card["version"],
             "name": card["model_name"],
-            "label": MODEL_LABELS[card["model_name"]],
+            "label": MODEL_LABELS.get(card["model_name"], card["model_name"]),
             "created_at": card["created_at"],
             "training_data": card["training_data"],
             "notes": card.get("notes", ""),
         },
         comparison=[
-            {**score, "label": MODEL_LABELS[score["name"]]}
+            {**score, "label": MODEL_LABELS.get(score["name"], score["name"])}
             for score in card["comparison"]
         ],
         feature_importance=card["feature_importance"],

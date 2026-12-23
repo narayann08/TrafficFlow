@@ -255,8 +255,10 @@ class AccuracyDay(BaseModel):
     n_slots: int
     mae_ratio: float
     level_accuracy: float
+    macro_f1: float | None = None
     baseline_mae_ratio: float
     baseline_level_accuracy: float
+    baseline_macro_f1: float | None = None
 
 
 class AccuracySummary(BaseModel):
@@ -266,6 +268,8 @@ class AccuracySummary(BaseModel):
     avg_baseline_level_accuracy: float | None = None
     avg_mae_ratio: float | None = None
     avg_baseline_mae_ratio: float | None = None
+    avg_macro_f1: float | None = None
+    avg_baseline_macro_f1: float | None = None
 
 
 class AccuracyResponse(BaseModel):

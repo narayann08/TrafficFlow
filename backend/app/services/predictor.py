@@ -120,35 +120,54 @@ def reload() -> dict:
 
 
 def ensure_current() -> None:
-    """Reload if a new champion was saved, or the fallback baseline is from an earlier day."""
+    """Reload if a new champion was saved, or the fallback baseline is from an earlier day.
+
+    Only records `checked_at` after a successful check, so a transient database
+    outage never locks forecasts out for 10 minutes after MongoDB recovers.
+    """
     now = datetime.now(UTC)
-    checked_at = _state["checked_at"]
-    if checked_at and now - checked_at < CHECK_CHAMPION_AFTER:
-        return
-    _state["checked_at"] = now  # only one request per 10 minutes does the check
+    with _lock:
+        checked_at = _state["checked_at"]
+        if checked_at and now - checked_at < CHECK_CHAMPION_AFTER:
+            return
+        loaded_version = _state["card"]["version"] if _state["card"] else None
+        loaded_on = _state["loaded_on"]
     card = model_store.champion_card()
-    loaded_version = _state["card"]["version"] if _state["card"] else None
     current_version = card["version"] if card else None
-    fallback_is_old = current_version is None and _state["loaded_on"] != today_local()
+    fallback_is_old = current_version is None and loaded_on != today_local()
     if current_version != loaded_version or fallback_is_old:
         reload()
+    else:
+        with _lock:
+            _state["checked_at"] = now
+
+
+def _snapshot_state() -> tuple[object | None, dict | None, dict]:
+    """Read (model, card, status_dict) atomically so a mid-request reload can't mix versions."""
+    with _lock:
+        card = _state["card"]
+        info = {
+            "method": _state["method"],
+            "model_version": card["version"] if card else None,
+            "model_name": (
+                MODEL_LABELS.get(card["model_name"], card["model_name"])
+                if card
+                else None
+            ),
+            "trained_at": card["created_at"] if card else None,
+            "days_of_data": _state["days_of_data"],
+        }
+        return _state["model"], card, info
 
 
 def status() -> dict:
     """What is loaded right now (the `model` block of /api/health and every forecast)."""
-    card = _state["card"]
-    return {
-        "method": _state["method"],
-        "model_version": card["version"] if card else None,
-        "model_name": MODEL_LABELS[card["model_name"]] if card else None,
-        "trained_at": card["created_at"] if card else None,
-        "days_of_data": _state["days_of_data"],
-    }
+    return _snapshot_state()[2]
 
 
 def current_model() -> object | None:
     """The loaded model (for scripts that must not touch _state directly)."""
-    return _state["model"]
+    return _snapshot_state()[0]
 
 
 def make_slots(local_date: date) -> list[datetime]:
@@ -162,11 +181,16 @@ def make_slots(local_date: date) -> list[datetime]:
 
 
 def attach_weather_forecast(rows: pd.DataFrame) -> pd.DataFrame:
-    """Add rain_mm and temperature_c from the hourly forecast (missing = filled later)."""
+    """Add rain_mm and temperature_c from the hourly forecast (missing = filled later).
+
+    Open-Meteo's hourly precipitation at timestamp T is the sum over (T - 1h, T],
+    so slot 11:00..11:30 and slot 11:30..12:00 both fall inside the 12:00 hour.
+    """
     hours = weather.get_hourly_forecast()
     rows = rows.copy()
+    slot_times = pd.to_datetime(rows["slot_time"], utc=True)
     rows["hour_time"] = (
-        pd.to_datetime(rows["slot_time"], utc=True).dt.floor("h").dt.as_unit("us")
+        (slot_times + pd.Timedelta(seconds=1)).dt.ceil("h").dt.as_unit("us")
     )
     if hours.empty:
         rows["rain_mm"], rows["temperature_c"] = np.nan, np.nan
@@ -195,7 +219,9 @@ def predict_ratios(model: object, hotspot_id: str, local_date: date) -> np.ndarr
 
 
 def actual_ratios(hotspot_id: str, local_date: date) -> dict[datetime, float]:
-    """The readings already collected for that day, by slot time."""
+    """The readings already collected for that day, by slot time (skipped for future days)."""
+    if local_date > today_local():
+        return {}
     start = local_midnight_utc(local_date)
     cursor = get_db()[READINGS].find(
         {
@@ -220,24 +246,24 @@ def check_date(local_date: date) -> None:
         )
 
 
-def require_forecasts() -> None:
+def require_forecasts() -> tuple[object, dict | None, dict]:
     """Stop with 409 when there is no model and too little data for the baseline."""
     ensure_current()
-    if _state["method"] == "none":
+    model, card, info = _snapshot_state()
+    if info["method"] == "none" or model is None:
         raise ApiError(
             409,
             "NOT_ENOUGH_DATA",
             f"Forecasts start after {MIN_FORECAST_DAYS} days of collected data.",
         )
+    return model, card, info
 
 
 def forecast_day(hotspot_id: str, local_date: date) -> dict:
     """Predicted ratio + level for every slot of one day, with the readings so far."""
-    require_forecasts()
+    model, card, info = require_forecasts()
     slots, features = day_features(hotspot_id, local_date)
-    ratios = np.clip(
-        np.asarray(_state["model"].predict(features), dtype=float), 0.0, 1.0
-    )
+    ratios = np.clip(np.asarray(model.predict(features), dtype=float), 0.0, 1.0)
     actual = actual_ratios(hotspot_id, local_date)
     slot_rows = [
         {
@@ -253,10 +279,10 @@ def forecast_day(hotspot_id: str, local_date: date) -> dict:
         "hotspot_id": hotspot_id,
         "date": local_date.isoformat(),
         "generated_at": datetime.now(UTC),
-        **status(),
+        **info,
         "slots": slot_rows,
         "busiest": busiest_window(slot_rows),
-        "hints": make_hints(local_date, features, slot_rows),
+        "hints": make_hints(local_date, features, slot_rows, model=model, card=card),
     }
 
 
@@ -331,13 +357,20 @@ def slot_ranges(times: list[str]) -> str:
     return text + (" and other hours" if len(runs) > 2 else "")
 
 
-def history_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
+def history_hint(
+    features: pd.DataFrame,
+    slots: list[dict],
+    *,
+    model: object | None = None,
+    card: dict | None = None,
+) -> str | None:
     """Says so when the forecast rests on little or no history of this kind of day.
 
     The baseline knows exactly which slots fell back; for an ML model, the card
     says how many days of each type it learned from.
     """
-    model, card = _state["model"], _state["card"]
+    if model is None and card is None:
+        model, card, _ = _snapshot_state()
     day_type = day_types(features["day_of_week"][:1], features["is_holiday"][:1])[0]
     one, many = DAY_TYPE_NAMES[day_type]
     if isinstance(model, BaselineModel):
@@ -356,7 +389,8 @@ def history_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
                 f"Earlier {many} haven't been recorded for "
                 f"{slot_ranges(fell_back)} yet, so those hours use all days."
             )
-        days_seen = min(model.days_behind(features))
+        # Median rather than min, so one single missed 3 am slot doesn't mark the whole day rough.
+        days_seen = int(np.median(model.days_behind(features)))
     elif card is not None:
         days_seen = card["training_data"].get("days_by_type", {}).get(day_type)
         if days_seen is None:  # a card from before days were counted by type
@@ -372,7 +406,12 @@ def history_hint(features: pd.DataFrame, slots: list[dict]) -> str | None:
 
 
 def make_hints(
-    local_date: date, features: pd.DataFrame, slots: list[dict]
+    local_date: date,
+    features: pd.DataFrame,
+    slots: list[dict],
+    *,
+    model: object | None = None,
+    card: dict | None = None,
 ) -> list[str]:
     """Up to 3 short notes, from simple rules on the inputs (not from inside the model).
 
@@ -385,7 +424,10 @@ def make_hints(
         notes.append(f"Public holiday ({name}). Traffic is usually lighter.")
     elif name:
         notes.append(f"Special day: {name}. Traffic can differ from a normal day.")
-    for note in (history_hint(features, slots), rain_hint(features, slots)):
+    for note in (
+        history_hint(features, slots, model=model, card=card),
+        rain_hint(features, slots),
+    ):
         if note:
             notes.append(note)
     return notes[:MAX_HINTS]
@@ -395,6 +437,17 @@ def make_hints(
 ROAD_DETOUR = 1.3  # roads are about this much longer than the straight line
 CITY_SPEED_KMH = 20  # a typical Ahmedabad driving speed, to turn distance into minutes
 EARTH_RADIUS_KM = 6371
+MIN_ROUTE_RATIO = 0.05  # matches flow_tiles.MIN_RATIO so harmonic travel time stays finite
+
+
+def route_travel_ratio(ratios: list[float]) -> float:
+    """Harmonic travel-time ratio across junctions: jams count for the time they add.
+
+    Matches flow_tiles.travel_time_ratio(): [0.20, 0.95, 0.95] -> 0.42 (slow),
+    instead of hiding a jammed bottleneck inside an arithmetic average of 0.70.
+    """
+    slowdown = sum(1.0 / max(ratio, MIN_ROUTE_RATIO) for ratio in ratios)
+    return min(len(ratios) / slowdown, 1.0)
 
 
 def straight_km(a: dict, b: dict) -> float:
@@ -438,8 +491,9 @@ def ratio_after(slots: list[dict], index: int, minutes: int) -> float:
 def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) -> dict:
     """The freest and busiest time to leave on a route of 1-3 junctions, in a window.
 
-    For each half hour you could leave in, each junction's forecast is read at the
-    time you would reach it (see arrival_minutes), and the route is their average.
+    For each slot you could leave in, each junction's forecast is read at the time
+    you would reach it (see arrival_minutes), and combined by harmonic travel time
+    so one jammed bottleneck is not hidden by freer junctions.
     """
     per_hotspot = [forecast_day(h, local_date)["slots"] for h in hotspot_ids]
     arrivals = arrival_minutes(hotspot_ids)
@@ -447,15 +501,16 @@ def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) ->
     for index, slot in enumerate(per_hotspot[0]):
         local_time = slot["local_time"]
         if start <= local_time < end:  # "HH:MM" strings compare correctly
-            average = sum(
+            ratios = [
                 ratio_after(slots, index, minutes)
                 for slots, minutes in zip(per_hotspot, arrivals, strict=True)
-            ) / len(per_hotspot)
+            ]
+            combined = route_travel_ratio(ratios)
             options.append(
                 {
                     "local_time": local_time,
-                    "average_ratio": round(average, 3),
-                    "level": ratio_to_level(average),
+                    "average_ratio": round(combined, 3),
+                    "level": ratio_to_level(combined),
                 }
             )
     # best (freest) first; sorted() keeps time order for equal averages
