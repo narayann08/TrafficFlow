@@ -34,7 +34,7 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
   const { id } = use(params)
   const { data, error, isLoading, mutate } = useHotspot(id)
 
-  if (isLoading) {
+  if (isLoading && !error) {
     return (
       <>
         <JunctionScene latest={null} />

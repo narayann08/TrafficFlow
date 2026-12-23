@@ -42,7 +42,7 @@ export function PatternPanel({ id }: { id: string }) {
         )}
       </div>
       {data && data.cells.length > 0 && <p className="-mt-2 text-[13px] text-soft">{busiestSummary(data.cells)}</p>}
-      {isLoading ? (
+      {isLoading && !error ? (
         <LoadingCard bare lines={5} />
       ) : !data ? (
         <ErrorCard error={error} onRetry={() => mutate()} />

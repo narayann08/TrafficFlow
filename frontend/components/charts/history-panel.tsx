@@ -34,7 +34,7 @@ function slowestSummary(points: HistoryPoint[]): React.ReactNode {
 
 function HistoryBody({ id, hours }: { id: string; hours: number }) {
   const { data, error, isLoading, mutate } = useHistory(id, hours)
-  if (isLoading) return <LoadingCard bare lines={6} className="py-4" />
+  if (isLoading && !error) return <LoadingCard bare lines={6} className="py-4" />
   if (!data) return <ErrorCard error={error} onRetry={() => mutate()} />
   if (data.points.length === 0) {
     return <EmptyCard title="No readings in this period" message="Try the other time range, or check back after the next reading." />
