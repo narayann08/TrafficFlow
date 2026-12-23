@@ -9,6 +9,7 @@
 
 import "leaflet/dist/leaflet.css"
 import L from "leaflet"
+import { useMemo } from "react"
 import { Circle, MapContainer, Marker, Polygon, TileLayer } from "react-leaflet"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
@@ -26,6 +27,10 @@ export interface JunctionMapProps {
   lon: number
   level: Level | null
   name: string
+}
+
+function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
 /** A rectangle around the junction with the 250 m circle cut out: the dimmed outside. */
@@ -47,13 +52,18 @@ function outsideMask(lat: number, lon: number): [number, number][][] {
 }
 
 export default function JunctionMapInner({ lat, lon, level, name }: JunctionMapProps) {
-  const icon = L.divIcon({
-    className: "",
-    iconSize: [0, 0],
-    html: `<span class="tf-dot" style="--c:${level ? LEVELS[level].fill : "var(--muted-foreground)"}" title="${name.replace(/"/g, "&quot;")}"></span>`,
-  })
+  const mask = useMemo(() => outsideMask(lat, lon), [lat, lon])
+  const icon = useMemo(
+    () =>
+      L.divIcon({
+        className: "",
+        iconSize: [0, 0],
+        html: `<span class="tf-dot" style="--c:${level ? LEVELS[level].fill : "var(--muted-foreground)"}" title="${escapeHtml(name)}"></span>`,
+      }),
+    [level, name],
+  )
   return (
-    <MapContainer center={[lat, lon]} zoom={ZOOM} scrollWheelZoom={false} zoomControl={false} className="h-full w-full">
+    <MapContainer center={[lat, lon]} zoom={ZOOM} scrollWheelZoom={false} className="h-full w-full">
       <TileLayer
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         className="tf-paper-tiles"
@@ -61,7 +71,7 @@ export default function JunctionMapInner({ lat, lon, level, name }: JunctionMapP
       />
       {ROADS_KEY && <TrafficRoads apiKey={ROADS_KEY} onStatusChange={NOOP} />}
       <WheelZoomAfterClick />
-      <Polygon positions={outsideMask(lat, lon)} pathOptions={{ className: "tf-mask", interactive: false }} />
+      <Polygon positions={mask} pathOptions={{ className: "tf-mask", interactive: false }} />
       <Circle center={[lat, lon]} radius={RADIUS_M} pathOptions={{ className: "tf-radius", interactive: false }} />
       <Marker position={[lat, lon]} icon={icon} interactive={false} />
     </MapContainer>

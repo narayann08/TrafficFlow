@@ -13,7 +13,7 @@ import "leaflet/dist/leaflet.css"
 import L from "leaflet"
 import { LocateFixed } from "lucide-react"
 import Link from "next/link"
-import { useEffect, useRef, useState, type MutableRefObject } from "react"
+import { memo, useEffect, useMemo, useRef, useState, type MutableRefObject } from "react"
 import { MapContainer, Marker, Popup, TileLayer, Tooltip, useMapEvents } from "react-leaflet"
 import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
@@ -74,6 +74,55 @@ function MapWatcher({
   return null
 }
 
+const JunctionMarker = memo(function JunctionMarker({
+  hotspot,
+  isFocused,
+  isLabelled,
+  onFocusChange,
+}: {
+  hotspot: LiveHotspot
+  isFocused: boolean
+  isLabelled: boolean
+  onFocusChange: (id: string | null) => void
+}) {
+  const icon = useMemo(
+    () => markerIcon(hotspot, isFocused, isLabelled),
+    [hotspot, isFocused, isLabelled],
+  )
+  const eventHandlers = useMemo(
+    () => ({
+      mouseover: () => onFocusChange(hotspot.id),
+      mouseout: () => onFocusChange(null),
+    }),
+    [hotspot.id, onFocusChange],
+  )
+  return (
+    <Marker
+      position={[hotspot.lat, hotspot.lon]}
+      icon={icon}
+      // focused on top, then labels, slowest first
+      zIndexOffset={(isFocused ? 2000 : isLabelled ? 1000 : 0) + Math.round((1 - hotspot.congestion_ratio) * 100)}
+      eventHandlers={eventHandlers}
+    >
+      <Tooltip direction="top" offset={[0, isLabelled ? -14 : -8]} className="tf-tooltip">
+        {hotspot.name}
+      </Tooltip>
+      <Popup>
+        <p className="!m-0 pr-6 text-sm font-semibold">{hotspot.name}</p>
+        <p className="!mx-0 !mt-1.5 !mb-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
+          <LevelTag level={hotspot.level} className="text-[12px]" />
+          <span className="readout text-muted-foreground">
+            {formatPercent(hotspot.congestion_ratio)} of free flow{hotspot.is_stale && ", delayed"}
+          </span>
+        </p>
+        <Link href={`/hotspots/${hotspot.id}`} className="btn btn-secondary mt-3 h-8 w-full text-[13px] !text-foreground">
+          Open junction
+        </Link>
+      </Popup>
+    </Marker>
+  )
+})
+
 export default function TrafficMapInner({ hotspots, focusedId, onFocusChange, onRoadsChange }: TrafficMapProps) {
   const [hasRoads, setHasRoads] = useState(false)
   useEffect(() => onRoadsChange?.(hasRoads), [hasRoads, onRoadsChange])
@@ -104,30 +153,13 @@ export default function TrafficMapInner({ hotspots, focusedId, onFocusChange, on
           const isFocused = focusedId === hotspot.id
           const isLabelled = isFocused || zoom >= LABEL_ALL_ZOOM || (LEVELS[hotspot.level].pulse && !hotspot.is_stale)
           return (
-            <Marker
+            <JunctionMarker
               key={hotspot.id}
-              position={[hotspot.lat, hotspot.lon]}
-              icon={markerIcon(hotspot, isFocused, isLabelled)}
-              // focused on top, then labels, slowest first
-              zIndexOffset={(isFocused ? 2000 : isLabelled ? 1000 : 0) + Math.round((1 - hotspot.congestion_ratio) * 100)}
-              eventHandlers={{ mouseover: () => onFocusChange(hotspot.id), mouseout: () => onFocusChange(null) }}
-            >
-              <Tooltip direction="top" offset={[0, isLabelled ? -14 : -8]} className="tf-tooltip">
-                {hotspot.name}
-              </Tooltip>
-              <Popup>
-                <p className="!m-0 pr-6 text-sm font-semibold">{hotspot.name}</p>
-                <p className="!mx-0 !mt-1.5 !mb-0 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[12px]">
-                  <LevelTag level={hotspot.level} className="text-[12px]" />
-                  <span className="readout text-muted-foreground">
-                    {formatPercent(hotspot.congestion_ratio)} of free flow{hotspot.is_stale && ", delayed"}
-                  </span>
-                </p>
-                <Link href={`/hotspots/${hotspot.id}`} className="btn btn-secondary mt-3 h-8 w-full text-[13px] !text-foreground">
-                  Open junction
-                </Link>
-              </Popup>
-            </Marker>
+              hotspot={hotspot}
+              isFocused={isFocused}
+              isLabelled={isLabelled}
+              onFocusChange={onFocusChange}
+            />
           )
         })}
       </MapContainer>

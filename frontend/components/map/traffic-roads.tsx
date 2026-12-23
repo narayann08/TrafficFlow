@@ -56,7 +56,9 @@ function readTile(content: ArrayBuffer): { paths: Map<RoadState, string>; extent
     for (let index = 0; index < layer.length; index++) {
       const road = layer.feature(index)
       if (!MAIN_ROADS.has(String(road.properties.road_type))) continue
-      const state = road.properties.road_closure ? "closed" : ratioToLevel(Number(road.properties.traffic_level))
+      const rawLevel = road.properties.traffic_level
+      if (!road.properties.road_closure && (typeof rawLevel !== "number" || !Number.isFinite(rawLevel))) continue
+      const state = road.properties.road_closure ? "closed" : ratioToLevel(Number(rawLevel))
       const lines = road.loadGeometry().map((line) => `M${line.map((point) => `${point.x} ${point.y}`).join("L")}`)
       paths.set(state, (paths.get(state) ?? "") + lines.join(""))
     }
@@ -77,12 +79,18 @@ function drawRoads(svg: SVGSVGElement, content: ArrayBuffer) {
   }
 }
 
+interface AbortableTile extends SVGSVGElement {
+  __abort?: AbortController
+}
+
 const RoadsLayer = L.GridLayer.extend({
   createTile(this: { apiKey: string }, { x, y, z }: L.Coords, done: L.DoneCallback) {
-    const svg = document.createElementNS(SVG_NS, "svg")
+    const svg = document.createElementNS(SVG_NS, "svg") as AbortableTile
     svg.setAttribute("width", String(TILE_SIZE_PX))
     svg.setAttribute("height", String(TILE_SIZE_PX))
-    fetch(`${TILE_URL}/${z}/${x}/${y}.pbf?key=${encodeURIComponent(this.apiKey)}`)
+    const controller = new AbortController()
+    svg.__abort = controller
+    fetch(`${TILE_URL}/${z}/${x}/${y}.pbf?key=${encodeURIComponent(this.apiKey)}`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error(`Traffic tile failed: HTTP ${response.status}`)
         return response.arrayBuffer()
@@ -91,7 +99,10 @@ const RoadsLayer = L.GridLayer.extend({
         drawRoads(svg, content)
         done(undefined, svg as unknown as HTMLElement)
       })
-      .catch((error: Error) => done(error, svg as unknown as HTMLElement))
+      .catch((error: Error) => {
+        if (error.name === "AbortError") return
+        done(error, svg as unknown as HTMLElement)
+      })
     return svg
   },
 })
@@ -110,8 +121,20 @@ export function TrafficRoads({ apiKey, onStatusChange }: TrafficRoadsProps) {
       zIndex: 2, // above the paper map, below the junction markers
     })
     Object.assign(layer, { apiKey })
-    layer.on("tileload", () => onStatusChange(true))
-    layer.on("tileerror", () => onStatusChange(false))
+    let loadedAny = false
+    let consecutiveErrors = 0
+    layer.on("tileload", () => {
+      loadedAny = true
+      consecutiveErrors = 0
+      onStatusChange(true)
+    })
+    layer.on("tileerror", () => {
+      consecutiveErrors += 1
+      if (!loadedAny || consecutiveErrors >= 3) onStatusChange(false)
+    })
+    layer.on("tileunload", (event: L.TileEvent) => {
+      ;(event.tile as unknown as AbortableTile).__abort?.abort()
+    })
     layer.addTo(map)
     const timer = setInterval(() => {
       if (!document.hidden) layer.redraw()
