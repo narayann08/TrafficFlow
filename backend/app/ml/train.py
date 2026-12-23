@@ -13,7 +13,7 @@ Which model then wins is decided in champion.py.
 """
 
 import logging
-from datetime import date
+from datetime import date, timedelta
 
 import numpy as np
 import pandas as pd
@@ -21,7 +21,7 @@ from sklearn.base import clone
 from sklearn.model_selection import GridSearchCV
 from sklearn.pipeline import Pipeline
 
-from app.ml.baseline import BaselineModel
+from app.ml.baseline import HISTORY_DAYS, BaselineModel
 from app.ml.evaluate import compute_metrics
 from app.ml.features import CATEGORICAL_FEATURES, NUMERIC_FEATURES, build_features
 from app.ml.models import make_candidates, predict
@@ -64,9 +64,14 @@ def train_and_compare(
     predicted = {name: np.full(len(data), np.nan) for name in names}
     for window in windows:
         is_train, is_test = window_masks(data, window)
+        # the baseline forgets old days, exactly as the one on the website does
+        is_recent = data["local_date"] >= window[0] - timedelta(days=HISTORY_DAYS)
         for name in names:
-            model = BaselineModel() if name == "baseline" else clone(tuned[name])
-            model.fit(features[is_train], target[is_train])
+            if name == "baseline":
+                model, learn = BaselineModel(), is_train & is_recent
+            else:
+                model, learn = clone(tuned[name]), is_train
+            model.fit(features[learn], target[learn])
             guesses = predict(model, features[is_test])
 
             fitted[name].append(model)

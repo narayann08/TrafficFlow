@@ -30,7 +30,7 @@ from app.db import get_db
 from app.errors import ApiError
 from app.levels import ratio_to_level
 from app.ml import model_store
-from app.ml.baseline import BaselineModel
+from app.ml.baseline import HISTORY_DAYS, BaselineModel
 from app.ml.dataset import (
     READINGS,
     days_with_data,
@@ -45,7 +45,6 @@ from app.timeutil import MINUTES_PER_DAY, to_local_hhmm, to_utc_times, today_loc
 logger = logging.getLogger(__name__)
 
 MIN_FORECAST_DAYS = 3  # fewer days of data: no forecast at all
-FALLBACK_DAYS = 28  # the baseline learns from this many recent days
 CHECK_CHAMPION_AFTER = timedelta(minutes=10)
 FORECAST_DAYS_AHEAD = 6  # today + 6 days (the weather forecast covers 7)
 
@@ -75,7 +74,7 @@ def fit_fallback_baseline(
     """
     before = before or today_local()
     data = load_training_data(
-        first_day=before - timedelta(days=FALLBACK_DAYS),
+        first_day=before - timedelta(days=HISTORY_DAYS),
         last_day=before - timedelta(days=1),
     )
     days_of_data = days_with_data(data)
@@ -111,18 +110,23 @@ def load_forecaster(
 def reload() -> dict:
     """Load the model from the database into memory. Returns status()."""
     with _lock:
-        model, card, method, days_of_data = load_forecaster()
-        _state.update(
-            model=model,
-            card=card,
-            method=method,
-            days_of_data=days_of_data,
-            loaded_on=today_local(),
-            checked_at=datetime.now(UTC),
-        )
+        _load()
+    return status()
+
+
+def _load() -> None:
+    """The loading itself. Only call it while holding the lock."""
+    model, card, method, days_of_data = load_forecaster()
+    _state.update(
+        model=model,
+        card=card,
+        method=method,
+        days_of_data=days_of_data,
+        loaded_on=today_local(),
+        checked_at=datetime.now(UTC),
+    )
     version = card["version"] if card else None
     logger.info("Predictor loaded: method=%s version=%s", method, version)
-    return status()
 
 
 def ensure_current() -> None:
@@ -142,10 +146,12 @@ def ensure_current() -> None:
     card = model_store.champion_card()
     is_new_champion = (card["version"] if card else None) != loaded_version
     is_old_baseline = _is_baseline(card) and loaded_on != today_local()
-    if is_new_champion or is_old_baseline:
-        reload()
-    else:
-        with _lock:
+    with _lock:
+        if _state["checked_at"] != checked_at:
+            return  # another visitor's request did it while this one waited
+        if is_new_champion or is_old_baseline:
+            _load()
+        else:
             _state["checked_at"] = now
 
 

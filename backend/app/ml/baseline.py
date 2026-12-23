@@ -17,6 +17,7 @@ import numpy as np
 import pandas as pd
 
 SLOT_MINUTES = 30
+HISTORY_DAYS = 28  # it averages the newest 28 days, so it follows a change in traffic
 
 # Where a prediction came from, most specific first (see BaselineModel.sources).
 SAME_DAY_TYPE = "same_day_type"  # this junction, this half hour, this kind of day

@@ -14,7 +14,7 @@ import pandas as pd
 import pytest
 
 from app import db
-from app.ml import model_store
+from app.ml import model_store, train
 from app.ml.baseline import ANY_DAY, EVERYWHERE, SAME_DAY_TYPE, BaselineModel
 from app.ml.champion import build_card, choose_champion, pick_and_refit
 from app.ml.dataset import days_with_data, load_training_data
@@ -226,6 +226,23 @@ def test_training_on_a_clear_pattern_beats_the_baseline() -> None:
     assert model.predict(build_features(rows.iloc[:3])).shape == (3,)
 
 
+def test_the_baseline_is_tested_as_the_website_runs_it(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    # only the 28 days before each window, not all 40: the website forgets old days too
+    monkeypatch.setattr(train, "tune", lambda *args: ({}, {}))  # no ML models here
+    first_day = date(2027, 1, 1)
+    rows = make_rows(first_day, 40)
+    run = train_and_compare(rows)
+    assert run["windows"][-1][0] == first_day + timedelta(days=38)
+    learned = rows[
+        (rows["local_date"] >= first_day + timedelta(days=10))
+        & (rows["local_date"] < first_day + timedelta(days=38))
+    ]
+    average = run["fitted"]["baseline"][-1].overall_average
+    assert average == pytest.approx(learned["congestion_ratio"].mean())
+
+
 def test_a_baseline_champion_gets_a_full_card() -> None:
     # the card is built for whichever model won, and the baseline is not a
     # scikit-learn estimator: importance and confusion matrix must still work
@@ -350,6 +367,17 @@ def test_model_store_keeps_one_champion(fake_db: mongomock.Database) -> None:
     fake_db[model_store.REGISTRY].update_one(
         {"is_champion": True}, {"$set": {"gridfs_id": "missing-id"}}
     )
+    assert model_store.load_champion() == (None, None)
+
+
+def test_a_champion_file_that_cannot_be_opened_counts_as_missing(
+    fake_db: mongomock.Database,
+) -> None:
+    file_id = model_store._bucket(fake_db).put(b"saved by another scikit-learn version")
+    fake_db[model_store.REGISTRY].insert_one(
+        {"version": "v1", "is_champion": True, "gridfs_id": file_id,
+         "created_at": datetime(2027, 1, 1, tzinfo=UTC)}
+    )  # fmt: skip
     assert model_store.load_champion() == (None, None)
 
 

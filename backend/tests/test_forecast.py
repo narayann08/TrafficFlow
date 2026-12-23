@@ -7,6 +7,8 @@ bad input with clear errors, and say whether the ML model or the baseline made t
 The model and the weather are faked; nothing calls Open-Meteo or Atlas.
 """
 
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, date, datetime, timedelta
 
 import numpy as np
@@ -263,6 +265,14 @@ def test_forecast_endpoint(client: TestClient, loaded: None) -> None:
             f"/api/forecast/best-time?hotspots={HOTSPOT_ID}&from=10:15",
             "INVALID_PARAMETER",
         ),
+        (  # a line break after the time
+            f"/api/forecast/best-time?hotspots={HOTSPOT_ID}&from=21:30%0A&to=22:00",
+            "INVALID_PARAMETER",
+        ),
+        (  # a Gujarati 8
+            f"/api/forecast/best-time?hotspots={HOTSPOT_ID}&from=1%E0%AB%AE:00&to=20:00",
+            "INVALID_PARAMETER",
+        ),
     ],
 )
 def test_bad_input_is_refused(
@@ -345,17 +355,36 @@ def test_ensure_current_recovers_after_transient_db_error(
     # Must NOT cache checked_at on failure, so the very next call retries immediately.
     assert predictor._state["checked_at"] is None
 
-    reloaded = {"called": False}
-
-    def fake_reload() -> dict:
-        reloaded["called"] = True
-        return predictor.status()
-
+    loads = []
     card = {"version": "v2", "model_name": "random_forest"}
     monkeypatch.setattr(predictor.model_store, "champion_card", lambda: card)
-    monkeypatch.setattr(predictor, "reload", fake_reload)
+    monkeypatch.setattr(predictor, "_load", lambda: loads.append(1))
     predictor.ensure_current()
-    assert reloaded["called"] is True
+    assert loads == [1]
+
+
+def test_visitors_at_the_same_moment_share_one_reload(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    visitors = 6
+    all_have_checked = threading.Barrier(visitors)
+    loads = []
+
+    def new_champion() -> dict:
+        all_have_checked.wait(timeout=10)  # everyone sees that a reload is needed
+        return {"version": "v2", "model_name": "random_forest"}
+
+    def load_forecaster() -> tuple:
+        loads.append(1)
+        return FakeModel(), {"version": "v2"}, "model", 20
+
+    monkeypatch.setitem(predictor._state, "checked_at", None)
+    monkeypatch.setattr(predictor.model_store, "champion_card", new_champion)
+    monkeypatch.setattr(predictor, "load_forecaster", load_forecaster)
+    with ThreadPoolExecutor(visitors) as pool:
+        for request in [pool.submit(predictor.ensure_current) for _ in range(visitors)]:
+            request.result()
+    assert loads == [1]
 
 
 def champion(monkeypatch: pytest.MonkeyPatch, model_name: str) -> dict:
@@ -416,7 +445,7 @@ def test_only_the_baseline_is_loaded_again_on_a_new_day(
         predictor._state, "loaded_on", today_local() - timedelta(days=1)
     )
     calls = []
-    monkeypatch.setattr(predictor, "reload", lambda: calls.append(1))
+    monkeypatch.setattr(predictor, "_load", lambda: calls.append(1))
     predictor.ensure_current()
     assert bool(calls) is reloads
 

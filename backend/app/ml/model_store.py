@@ -95,7 +95,14 @@ def load_champion() -> tuple[object | None, dict | None]:
             card.get("version"),
         )
         return None, None
-    return joblib.load(io.BytesIO(stored)), card
+    try:
+        return joblib.load(io.BytesIO(stored)), card
+    except Exception:  # noqa: BLE001 - any error: an old file can fail in many ways
+        # for example a file saved by another scikit-learn version
+        logger.exception(
+            "Champion %s can't be opened; falling back to baseline.", card["version"]
+        )
+        return None, None
 
 
 def list_models() -> list[dict]:
