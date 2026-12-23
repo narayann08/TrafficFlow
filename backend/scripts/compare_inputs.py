@@ -22,7 +22,8 @@ import pandas as pd
 from app.config import settings
 from app.ml.dataset import days_with_data, load_training_data
 from app.ml.features import NUMERIC_FEATURES, build_features
-from app.ml.train import ML_MODELS, MODEL_LABELS, train_and_compare
+from app.ml.models import ML_MODELS, MODEL_LABELS
+from app.ml.train import train_and_compare
 from app.timeutil import today_local
 
 TIME_AND_DAY = [

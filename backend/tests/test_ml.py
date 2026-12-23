@@ -16,17 +16,12 @@ import pytest
 from app import db
 from app.ml import model_store
 from app.ml.baseline import ANY_DAY, EVERYWHERE, SAME_DAY_TYPE, BaselineModel
+from app.ml.champion import build_card, choose_champion, pick_and_refit
 from app.ml.dataset import days_with_data, load_training_data
 from app.ml.evaluate import compute_metrics, level_confusion_matrix
 from app.ml.features import ALL_FEATURES, FEATURES, build_features
-from app.ml.train import (
-    build_card,
-    choose_champion,
-    make_windows,
-    pick_and_refit,
-    score_on_windows,
-    train_and_compare,
-)
+from app.ml.splits import make_date_splits, make_windows
+from app.ml.train import score_on_windows, train_and_compare
 from tests.ml_data import make_rows
 
 mongomock.gridfs.enable_gridfs_integration()
@@ -359,8 +354,6 @@ def test_model_store_keeps_one_champion(fake_db: mongomock.Database) -> None:
 
 
 def test_date_splits_never_split_a_day_across_train_and_val() -> None:
-    from app.ml.train import make_date_splits
-
     rows = make_rows(date(2026, 12, 14), 10)
     splits = make_date_splits(rows["local_date"], n_splits=3)
     assert len(splits) == 3

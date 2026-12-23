@@ -5,6 +5,12 @@ Who calls this:  ml/train.py (as one of the four models), services/predictor.py
                  (the forecast before an ML model exists, its hints, and the
                  comparison guess).
 Why it exists:   if machine learning can't beat a simple average, it isn't adding value.
+
+Example: "Paldi on a weekday at 9:00 am" is forecast as the average of every weekday
+9:00 am reading at Paldi so far.
+
+The saved champion in the database is stored under this class's name and fields
+(pickle): renaming or moving them would make that file unreadable.
 """
 
 import numpy as np
@@ -39,6 +45,7 @@ class BaselineModel:
     """
 
     def fit(self, features: pd.DataFrame, target: pd.Series) -> "BaselineModel":
+        """Learn = work out the averages and remember them in lookup tables."""
         keys = self._keys(features)
         values = pd.Series(np.asarray(target, dtype=float), index=features.index)
         by_day_type = values.groupby(
@@ -55,7 +62,10 @@ class BaselineModel:
         return self
 
     def _lookup(self, features: pd.DataFrame) -> list[tuple[float, str, int]]:
-        """(prediction, where it came from, days of the same type behind it) per row."""
+        """(prediction, where it came from, days of the same type behind it) per row.
+
+        Tries the most specific average first and falls back until one exists.
+        """
         keys = self._keys(features)
         answers = []
         for hotspot, day_type, slot in zip(
@@ -73,6 +83,7 @@ class BaselineModel:
         return answers
 
     def predict(self, features: pd.DataFrame) -> np.ndarray:
+        """Predict = look the average up."""
         return np.array([value for value, _, _ in self._lookup(features)], dtype=float)
 
     def sources(self, features: pd.DataFrame) -> list[str]:

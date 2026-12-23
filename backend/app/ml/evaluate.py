@@ -1,9 +1,14 @@
 """
-evaluate.py: the numbers we report for a model on a set of days.
+evaluate.py: the three scores we give a model, from the real and the predicted ratios.
 
-Who calls this:  ml/train.py (comparison table, champion choice).
+Who calls this:  ml/train.py (comparison table), services/accuracy.py (daily check).
 Why it exists:   every model is scored by the same code, so the comparison is fair.
-                 Tile readings have no km/h, so errors are in "share of free-flow speed".
+
+    mae_ratio       average distance from the truth. 0.047 = off by 4.7 points on
+                    average (80% predicted, 75.3% real). Lower is better.
+    level_accuracy  how often the level (free flow, moderate, slow, jammed) was right.
+    macro_f1        one score per level, averaged with equal weight, so ignoring the
+                    rare jams costs as much as ignoring the common free roads.
 """
 
 import numpy as np
@@ -20,11 +25,10 @@ def to_levels(ratios: np.ndarray) -> list[str]:
 
 
 def compute_metrics(true_ratio: np.ndarray, predicted_ratio: np.ndarray) -> dict:
-    """Average error of the ratio, share of slots with the right level, and macro-F1.
+    """The three scores above.
 
-    Macro-F1 averages over the levels that occur (really or predicted). A level that
-    never happened and was never predicted, like "heavy" on a quiet test day, was
-    not got wrong, so it must not count as an F1 of 0.
+    Macro-F1 leaves out a level that neither happened nor was predicted, like "heavy"
+    on a quiet day: nothing was got wrong there, so it must not count as 0.
     """
     true_ratio = np.asarray(true_ratio, dtype=float)
     predicted_ratio = np.clip(np.asarray(predicted_ratio, dtype=float), 0.0, 1.0)
@@ -34,23 +38,19 @@ def compute_metrics(true_ratio: np.ndarray, predicted_ratio: np.ndarray) -> dict
         for level in LEVEL_ORDER
         if level in true_levels or level in predicted_levels
     ]
+    mean_absolute_error = np.mean(np.abs(true_ratio - predicted_ratio))
+    level_accuracy = accuracy_score(true_levels, predicted_levels)
+    macro_f1 = f1_score(
+        true_levels,
+        predicted_levels,
+        labels=occurring,
+        average="macro",
+        zero_division=0,
+    )
     return {
-        "mae_ratio": round(float(np.mean(np.abs(true_ratio - predicted_ratio))), 4),
-        "level_accuracy": round(
-            float(accuracy_score(true_levels, predicted_levels)), 4
-        ),
-        "macro_f1": round(
-            float(
-                f1_score(
-                    true_levels,
-                    predicted_levels,
-                    labels=occurring,
-                    average="macro",
-                    zero_division=0,
-                )
-            ),
-            4,
-        ),
+        "mae_ratio": round(float(mean_absolute_error), 4),
+        "level_accuracy": round(float(level_accuracy), 4),
+        "macro_f1": round(float(macro_f1), 4),
     }
 
 

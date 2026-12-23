@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from app.ml.dataset import local_midnight_utc
-from app.services import predictor, slow_times
+from app.services import hints, slow_times
 from tests.conftest import HOTSPOT_ID
 
 TODAY = date(2027, 1, 15)  # a Friday; 14 Jan (Uttarayan) is a public holiday
@@ -38,7 +38,7 @@ def add_day(add_reading: Callable[..., datetime]) -> Callable[..., None]:
 def test_counts_only_days_of_the_same_kind(
     add_day: Callable[..., None], monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(predictor, "today_local", lambda: TODAY)
+    monkeypatch.setattr(hints, "today_local", lambda: TODAY)
     add_day(date(2027, 1, 8), 18, 20)  # Friday, slow evening
     add_day(date(2027, 1, 9), 18, 20)  # Saturday: another kind of day
     add_day(date(2027, 1, 11), 18, 20)  # Monday, slow evening
@@ -50,7 +50,7 @@ def test_counts_only_days_of_the_same_kind(
     windows = slow_times.slow_windows(HOTSPOT_ID, NEXT_MONDAY, TODAY)
     assert [(w["slow_days"], w["days"]) for w in windows] == [(3, 4)]
     # 5:30 pm has slow neighbours on 3 of 4 days, but only a quarter of its readings
-    assert predictor.slow_hint(HOTSPOT_ID, NEXT_MONDAY) == (
+    assert hints.slow_hint(HOTSPOT_ID, NEXT_MONDAY) == (
         "Slow for part of 6–8 pm on 3 of the last 4 weekdays. Allow extra time then."
     )
 
@@ -61,7 +61,7 @@ def test_a_slow_morning_and_a_slow_evening(
     fake_db: object,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(predictor, "today_local", lambda: TODAY)
+    monkeypatch.setattr(hints, "today_local", lambda: TODAY)
     for day in (11, 12, 13):
         add_day(date(2027, 1, day), 18, 20)
         for minutes in (540, 570):  # 9 and 9:30 am
@@ -73,7 +73,7 @@ def test_a_slow_morning_and_a_slow_evening(
                 {"$set": {"congestion_ratio": 0.3}},
             )
     # half an hour either side counts too: a third of the readings around it were slow
-    assert predictor.slow_hint(HOTSPOT_ID, NEXT_MONDAY) == (
+    assert hints.slow_hint(HOTSPOT_ID, NEXT_MONDAY) == (
         "Slow for part of 8:30–10:30 am on each of the last 3 weekdays "
         "and for part of 5:30–8:30 pm on all of them. Allow extra time then."
     )

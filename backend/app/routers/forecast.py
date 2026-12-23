@@ -14,7 +14,7 @@ from app.config import settings
 from app.errors import ApiError
 from app.hotspots import get_hotspot, require_hotspot
 from app.schemas import BestTimeResponse, ForecastResponse
-from app.services import predictor
+from app.services import predictor, trips
 from app.timeutil import today_local
 
 router = APIRouter(prefix="/api/forecast")
@@ -77,7 +77,7 @@ def best_time(
     """The freest and the busiest time to pass 1-3 junctions on one day."""
     hotspot_ids = parse_hotspots(hotspots)
     check_window(start, end)
-    return predictor.best_time(hotspot_ids, parse_date(date_param), start, end)
+    return trips.best_time(hotspot_ids, parse_date(date_param), start, end)
 
 
 @router.get("/{hotspot_id}", response_model=ForecastResponse)

@@ -12,7 +12,7 @@ from fastapi import APIRouter, Query
 from app.config import settings
 from app.levels import LEVEL_THRESHOLDS
 from app.ml import model_store
-from app.ml.train import MODEL_LABELS
+from app.ml.models import MODEL_LABELS
 from app.schemas import AccuracyResponse, ModelResponse
 from app.services import accuracy, predictor, traffic_data
 

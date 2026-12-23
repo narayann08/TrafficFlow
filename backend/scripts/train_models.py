@@ -29,27 +29,20 @@ from pymongo.errors import PyMongoError
 
 from app.config import settings
 from app.ml import model_store
+from app.ml.champion import build_card, model_size_mb, pick_and_refit
 from app.ml.dataset import days_with_data, load_training_data
 from app.ml.evaluate import LEVEL_ORDER
-from app.ml.train import (
-    MODEL_LABELS,
-    build_card,
-    model_size_mb,
-    pick_and_refit,
-    score_on_windows,
-    train_and_compare,
-)
+from app.ml.models import MODEL_LABELS
+from app.ml.train import score_on_windows, train_and_compare
 from app.timeutil import today_local
 from scripts.production import add_production_flag, may_write
 
 logger = logging.getLogger(__name__)
 
-RETRAIN_AFTER = timedelta(
-    days=6, hours=12
-)  # a little under a week: runs can start late
+RETRAIN_AFTER = timedelta(days=6, hours=12)  # just under a week: runs can start late
 MIN_NEW_DAYS = 3
 MAX_TRAINING_DAYS = 180  # keeps training fast and models compact over multi-year runs
-MAX_RETRAIN_TEST_DAYS = 14  # prevents test_from from pinning tuning on stale data forever
+MAX_RETRAIN_TEST_DAYS = 14  # leaves enough older days to learn from
 
 
 def print_table(run: dict, champion: str) -> None:
@@ -168,62 +161,69 @@ def check_last_day(last_day: date | None) -> date:
 
 def weekly_retrain(quick: bool = False, last_day: date | None = None) -> str:
     """Retrain if due. Returns "waiting", "first", "not due", "promoted" or "kept"."""
-    current_model, current_card = model_store.load_champion()
+    champion_model, champion_card = model_store.load_champion()
+    if champion_card is None:
+        return first_training(quick, last_day)
 
-    if current_card is None:
-        data = load_complete_days(last_day)
-        full_days = days_with_data(data)
-        if full_days < settings.min_training_days:
-            print(
-                f"Waiting for data: {full_days} of {settings.min_training_days} days."
-            )
-            return "waiting"
-        run = train_and_compare(data, quick=quick)
-        describe_data(data, run)
-        train_and_save(
-            data, run, pick_and_refit(run, data), save=True, notes="First training"
-        )
-        return "first"
-
-    # due a week after the newest model, promoted or not (else a model that lost
-    # would make the next run retrain again the very next day)
+    # Due a week after the NEWEST model, whether it won or not. Counted from the
+    # champion, a model that lost would be trained again the very next day.
     newest = model_store.list_models()[0]
     age = datetime.now(UTC) - newest["created_at"].replace(tzinfo=UTC)
     if age < RETRAIN_AFTER:
         print(f"Newest model {newest['version']} is {age.days} days old: not due.")
         return "not due"
+    return challenge_champion(champion_model, champion_card, quick, last_day)
 
+
+def first_training(quick: bool, last_day: date | None) -> str:
+    """Nothing is trained yet: train once there are 14 full days. The winner is champion."""
     data = load_complete_days(last_day)
-    # Test on the days since the champion was trained (capped to the newest 14 days
-    # so repeated non-promotions don't freeze tuning on stale history forever).
-    since_champion = date.fromisoformat(
-        current_card["training_data"]["to"]
-    ) + timedelta(days=1)
-    max_day = max(data["local_date"]) if not data.empty else since_champion
-    test_from = max(
-        since_champion, max_day - timedelta(days=MAX_RETRAIN_TEST_DAYS - 1)
-    )
+    full_days = days_with_data(data)
+    if full_days < settings.min_training_days:
+        print(f"Waiting for data: {full_days} of {settings.min_training_days} days.")
+        return "waiting"
+    run = train_and_compare(data, quick=quick)
+    describe_data(data, run)
+    picked = pick_and_refit(run, data)
+    train_and_save(data, run, picked, save=True, notes="First training")
+    return "first"
+
+
+def challenge_champion(
+    champion_model: object, champion_card: dict, quick: bool, last_day: date | None
+) -> str:
+    """Train again, and replace the champion only if the new pick is at least as good.
+
+    Both are tested on the days since the champion was trained: neither has seen them.
+    """
+    data = load_complete_days(last_day)
+    trained_to = date.fromisoformat(champion_card["training_data"]["to"])
+    test_from = trained_to + timedelta(days=1)
+    if not data.empty:
+        # at most the newest 14 days, or a champion that keeps winning would leave
+        # less and less room to learn from
+        newest_day = max(data["local_date"])
+        earliest = newest_day - timedelta(days=MAX_RETRAIN_TEST_DAYS - 1)
+        test_from = max(test_from, earliest)
     new_days = days_with_data(data, since=test_from)
     if new_days < MIN_NEW_DAYS:
-        print(
-            f"Only {new_days} new days since {test_from}; keeping the current champion."
-        )
+        print(f"Only {new_days} new days since {test_from}; keeping the champion.")
         return "kept"
 
     run = train_and_compare(data, quick=quick, test_from=test_from)
     describe_data(data, run)
     picked = pick_and_refit(run, data)
-    name = picked[0]
-    new_mae = run["results"][name]["mae_ratio"]
-    if current_card["model_name"] == "baseline":
-        # the website refits a baseline champion daily, like the baseline in this run
-        old_mae = run["results"]["baseline"]["mae_ratio"]
+    new_error = run["results"][picked[0]]["mae_ratio"]
+    if champion_card["model_name"] == "baseline":
+        # the website works a baseline champion out again every day, like this run did
+        old_error = run["results"]["baseline"]["mae_ratio"]
     else:
-        old_mae = score_on_windows(current_model, run)["mae_ratio"]
-    promoted = new_mae <= old_mae
+        old_error = score_on_windows(champion_model, run)["mae_ratio"]
+
+    promoted = new_error <= old_error
     note = (
         f"Weekly retrain: {'promoted' if promoted else 'not promoted'} "
-        f"({new_mae:.3f} vs current {old_mae:.3f} on {run['test_days']} new days)"
+        f"({new_error:.3f} vs current {old_error:.3f} on {run['test_days']} new days)"
     )
     print(note)
     train_and_save(data, run, picked, save=True, notes=note, make_champion=promoted)

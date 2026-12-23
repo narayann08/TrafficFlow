@@ -2,7 +2,7 @@
 slow_times.py: the hours of a day that were often slow at a junction on earlier days
 of the same kind (weekday, Saturday, Sunday or holiday).
 
-Who calls this:  services/predictor.py (one of the notes under a forecast).
+Who calls this:  services/hints.py (one of the notes under a forecast).
 Why it exists:   a forecast is an average. A road that is jammed on three evenings out
                  of seven averages out to "Moderate", so the forecast alone misses about
                  half of the slow half hours. Counting the earlier days says what the
@@ -21,6 +21,7 @@ from app.levels import ratio_to_level
 from app.ml.baseline import day_types
 from app.ml.dataset import READINGS, local_midnight_utc
 from app.services import days
+from app.timeutil import to_local_times
 
 HISTORY_DAYS = 28  # like the baseline: recent weeks only
 MIN_DAYS = 3  # fewer days of the same kind: say nothing
@@ -52,13 +53,14 @@ def slow_slots_by_day(hotspot_id: str, today: date) -> pd.DataFrame:
     rows = pd.DataFrame(list(cursor), columns=["slot_time", "congestion_ratio"])
     if rows.empty:
         return pd.DataFrame(columns=range(SLOTS_PER_DAY), dtype=float)
-    local = pd.to_datetime(rows["slot_time"], utc=True).dt.tz_convert(settings.timezone)
+    local = to_local_times(rows["slot_time"])
     rows["day"] = local.dt.date
     rows["slot"] = (
         local.dt.hour * 60 + local.dt.minute
     ) // settings.collect_interval_min
     rows["slow"] = [
-        float(ratio_to_level(ratio) in SLOW_LEVELS) for ratio in rows["congestion_ratio"]
+        float(ratio_to_level(ratio) in SLOW_LEVELS)
+        for ratio in rows["congestion_ratio"]
     ]
     table = rows.pivot_table(index="day", columns="slot", values="slow", aggfunc="max")
     return table.reindex(columns=range(SLOTS_PER_DAY))
@@ -71,13 +73,17 @@ def kind_of_day(local_date: date) -> str:
     )
 
 
+def slow_share_around(table: pd.DataFrame, slot: int) -> float:
+    """How often it was slow in this half hour or the ones next to it, 0..1."""
+    around = table[[slot - 1, slot, slot + 1]].to_numpy(dtype=float)
+    around = around[~np.isnan(around)]  # half hours without a reading don't count
+    return float(around.mean()) if around.size else 0.0
+
+
 def slow_windows(hotspot_id: str, local_date: date, today: date) -> list[dict]:
     """Up to 2 windows of the day that were often slow on earlier days of the same kind.
 
-    Each is {"first_slot", "slots_long", "slow_days", "days"}, in time order. A half
-    hour belongs to a window when at least a third of the readings within half an hour
-    of it were slow; `slow_days` counts the days with a slow reading inside the window,
-    and has to be at least half of them.
+    Each is {"first_slot", "slots_long", "slow_days", "days"}, in time order.
     """
     table = slow_slots_by_day(hotspot_id, today)
     kind = kind_of_day(local_date)
@@ -85,24 +91,22 @@ def slow_windows(hotspot_id: str, local_date: date, today: date) -> list[dict]:
     if len(table) < MIN_DAYS:
         return []
 
-    values = table.to_numpy(dtype=float)
+    # 1. Find the often slow half hours, and join neighbours into windows.
+    first, last = FROM_HOUR * SLOTS_PER_DAY // 24, TO_HOUR * SLOTS_PER_DAY // 24
+    shares = {slot: slow_share_around(table, slot) for slot in range(first, last)}
     runs: list[list[int]] = []
-    shares: dict[int, float] = {}
-    first = FROM_HOUR * SLOTS_PER_DAY // 24
-    last = TO_HOUR * SLOTS_PER_DAY // 24
-    for slot in range(first, last):
-        around = values[:, slot - 1 : slot + 2]
-        around = around[~np.isnan(around)]
-        shares[slot] = float(around.mean()) if around.size else 0.0
-        if shares[slot] < SLOW_SHARE:
+    for slot, share in shares.items():
+        if share < SLOW_SHARE:
             continue
         if runs and runs[-1][-1] == slot - 1:
             runs[-1].append(slot)
         else:
             runs.append([slot])
+    runs.sort(key=lambda run: -sum(shares[slot] for slot in run))  # the slowest first
 
+    # 2. Keep a window only if at least half of the days were slow somewhere inside it.
     windows = []
-    for run in sorted(runs, key=lambda run: -sum(shares[slot] for slot in run)):
+    for run in runs:
         inside = table[run]
         measured = int(inside.notna().any(axis=1).sum())
         slow_days = int((inside == 1).any(axis=1).sum())

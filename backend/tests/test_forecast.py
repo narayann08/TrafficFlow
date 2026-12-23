@@ -17,8 +17,8 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.ml.dataset import local_midnight_utc
 from app.routers import admin
-from app.services import predictor, trips, weather
-from app.timeutil import today_local
+from app.services import hints, predictor, trips, weather
+from app.timeutil import slot_ranges, time_range, today_local
 from tests.conftest import HOTSPOT_ID
 
 
@@ -89,18 +89,18 @@ def test_hints_mention_rain_and_holidays(
     )
     monkeypatch.setattr(weather, "get_hourly_forecast", lambda: rainy_hours)
     monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
-    hints = predictor.forecast_day(HOTSPOT_ID, republic_day)["hints"]
-    assert hints[0] == "Public holiday (Republic Day). Traffic is usually lighter."
-    assert hints[1] == "Rain expected 3:30–5:30 pm. Roads usually slow down in rain."
-    assert len(hints) == 2
+    notes = predictor.forecast_day(HOTSPOT_ID, republic_day)["hints"]
+    assert notes[0] == "Public holiday (Republic Day). Traffic is usually lighter."
+    assert notes[1] == "Rain expected 3:30–5:30 pm. Roads usually slow down in rain."
+    assert len(notes) == 2
 
 
 def test_a_holiday_with_an_event_is_not_called_lighter(
     loaded: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
-    hints = predictor.forecast_day(HOTSPOT_ID, date(2026, 12, 25))["hints"]
-    assert hints[0] == (
+    notes = predictor.forecast_day(HOTSPOT_ID, date(2026, 12, 25))["hints"]
+    assert notes[0] == (
         "Special day: Christmas and Kankaria Carnival. "
         "Traffic can differ from a normal day."
     )
@@ -126,15 +126,15 @@ def test_hints_say_when_history_is_thin(
     monkeypatch.setitem(predictor._state, "model", baseline)
 
     sunday = date(2027, 1, 3)
-    hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
-    assert hints[0] == (
+    notes = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
+    assert notes[0] == (
         "Earlier Sundays or holidays haven't been recorded for 12 am–6 pm yet, "
         "so those hours use all days."
     )
 
     saturday = date(2027, 1, 2)
-    hints = predictor.forecast_day(HOTSPOT_ID, saturday)["hints"]
-    assert hints[0] == "Based on only 1 Saturday so far, so this forecast is rough."
+    notes = predictor.forecast_day(HOTSPOT_ID, saturday)["hints"]
+    assert notes[0] == "Based on only 1 Saturday so far, so this forecast is rough."
 
     weekday = date(2027, 1, 4)  # five weekdays seen: no note
     assert predictor.forecast_day(HOTSPOT_ID, weekday)["hints"] == []
@@ -153,9 +153,9 @@ def test_hints_say_when_history_is_thin(
             },
         },
     )
-    hints = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
+    notes = predictor.forecast_day(HOTSPOT_ID, sunday)["hints"]
     assert (
-        hints[0]
+        notes[0]
         == "Based on only 2 Sundays or holidays so far, so this forecast is rough."
     )
 
@@ -163,16 +163,16 @@ def test_hints_say_when_history_is_thin(
 def test_rain_hint_leaves_out_dry_hours() -> None:
     slots = [{"local_time": t} for t in ("06:00", "06:30", "07:00", "17:00", "17:30")]
     features = pd.DataFrame({"rain_mm": [1.0, 1.0, 0.0, 0.0, 2.0]})
-    assert predictor.rain_hint(features, slots) == (
+    assert hints.rain_hint(features, slots) == (
         "Rain expected 6–7 am and 5:30–6 pm. Roads usually slow down in rain."
     )
 
 
 def test_slot_ranges_group_neighbouring_half_hours() -> None:
-    assert predictor.slot_ranges(["00:00", "00:30", "06:00"]) == (
+    assert slot_ranges(["00:00", "00:30", "06:00"]) == (
         "12–1 am and 6–6:30 am"
     )
-    assert predictor.slot_ranges(["01:00", "03:00", "05:00"]) == (
+    assert slot_ranges(["01:00", "03:00", "05:00"]) == (
         "1–1:30 am and 3–3:30 am and other hours"
     )
 
@@ -182,7 +182,7 @@ def test_free_day_says_so() -> None:
         {"local_time": f"{i // 2:02d}:{30 * (i % 2):02d}", "predicted_ratio": 0.9}
         for i in range(48)
     ]
-    assert predictor.busiest_window(slots) is None
+    assert hints.busiest_window(slots) is None
 
 
 def fake_days(monkeypatch: pytest.MonkeyPatch, **ratios: list[float]) -> None:
@@ -205,7 +205,7 @@ def test_best_time_gives_the_trip_in_minutes(
     loaded: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake_days(monkeypatch, a=[1.0, 0.5, 0.5], b=[1.0, 0.5, 0.5])
-    result = predictor.best_time(["a", "b"], today_local(), "08:30", "09:30")
+    result = trips.best_time(["a", "b"], today_local(), "08:30", "09:30")
     assert result["distance_km"] == 10
     assert result["empty_minutes"] == [0, 19.6]  # 10 km at 30.6 km/h
     # at half the empty-road speed the same road takes twice as long
@@ -222,7 +222,7 @@ def test_best_time_counts_a_jam_when_you_reach_it(
 ) -> None:
     # b is jammed at 08:30 only, and you reach it about 24 minutes after a
     fake_days(monkeypatch, a=[0.8, 0.8, 0.8], b=[0.8, 0.2, 0.8])
-    result = predictor.best_time(["a", "b"], today_local(), "08:00", "09:00")
+    result = trips.best_time(["a", "b"], today_local(), "08:00", "09:00")
     assert result["worst"]["local_time"] == "08:00"
     assert result["best"]["local_time"] == "08:30"
     # the worst trip also takes longer, so minutes and percentages never disagree
@@ -235,7 +235,7 @@ def test_best_time_at_one_junction_has_no_trip(
     loaded: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     fake_days(monkeypatch, a=[0.9, 0.6, 0.7])
-    result = predictor.best_time(["a"], today_local(), "08:00", "09:30")
+    result = trips.best_time(["a"], today_local(), "08:00", "09:30")
     assert (result["distance_km"], result["empty_minutes"]) == (0, [0])
     assert [o["average_ratio"] for o in result["options"]] == [0.9, 0.7, 0.6]
     assert result["best"]["arrival_minutes"] == [0]
@@ -466,7 +466,8 @@ def test_model_endpoint_shows_the_card(
 def test_model_endpoint_serves_a_card_from_training(
     client: TestClient, loaded: None, fake_db: object
 ) -> None:
-    from app.ml.train import build_card, pick_and_refit, train_and_compare
+    from app.ml.champion import build_card, pick_and_refit
+    from app.ml.train import train_and_compare
     from tests.ml_data import make_rows
 
     rows = make_rows(date(2026, 12, 14), 9)
@@ -508,7 +509,7 @@ def test_reload_needs_the_token(
 
 
 def test_time_range_reads_like_people_say_times() -> None:
-    assert predictor.time_range("17:00", 4) == "5–7 pm"
-    assert predictor.time_range("11:00", 4) == "11 am–1 pm"
-    assert predictor.time_range("22:00", 4) == "10 pm–midnight"
-    assert predictor.time_range("12:30", 1) == "12:30–1 pm"
+    assert time_range("17:00", 4) == "5–7 pm"
+    assert time_range("11:00", 4) == "11 am–1 pm"
+    assert time_range("22:00", 4) == "10 pm–midnight"
+    assert time_range("12:30", 1) == "12:30–1 pm"
