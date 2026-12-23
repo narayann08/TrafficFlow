@@ -86,9 +86,13 @@ def test_command_line(
     monkeypatch.setattr(backup, "BACKUPS", tmp_path)
     monkeypatch.setattr(sys, "argv", ["backup"])
     assert backup.main() == 0
-    [folder] = tmp_path.iterdir()
+    [folder] = [path for path in tmp_path.iterdir() if path.is_dir()]
+    assert "OK      4 documents" in (tmp_path / backup.LOG).read_text("utf-8")
     assert folder.name.startswith(f"{settings.mongodb_db}-{datetime.now():%Y-%m-%d}")
     assert "4 documents saved" in capsys.readouterr().out
+
+    monkeypatch.setattr(sys, "argv", ["backup", "--database", "typo"])
+    assert backup.main() == 1  # an empty backup must not look like a good one
 
     monkeypatch.setattr(sys, "argv", ["backup", "--restore", str(folder)])
     assert backup.main() == 1  # where to?
@@ -98,3 +102,32 @@ def test_command_line(
     assert backup.main() == 0
     assert db.get_db().client["restored"]["tile_readings"].count_documents({}) == 3
     assert backup.main() == 1  # a second time: it has data now
+
+
+def test_keep_removes_only_the_oldest_finished_backups(
+    full_db: mongomock.Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(backup, "BACKUPS", tmp_path)
+    for day in (1, 2, 3):
+        backup.make_backup(full_db, tmp_path / f"{full_db.name}-2027-01-0{day}-2000")
+    (tmp_path / f"{full_db.name}-2027-01-01-2100").mkdir()  # one that never finished
+    (tmp_path / "other-2027-01-01-2000").mkdir()
+
+    assert backup.remove_old_backups(full_db.name, keep=2) == [
+        f"{full_db.name}-2027-01-01-2000"
+    ]
+    assert len(list(tmp_path.iterdir())) == 4
+    assert backup.remove_old_backups(full_db.name, keep=2) == []
+
+
+def test_a_failed_backup_is_written_down(
+    full_db: mongomock.Database, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def full_disk(database: mongomock.Database, folder: Path) -> dict:
+        raise OSError("No space left on device")
+
+    monkeypatch.setattr(backup, "BACKUPS", tmp_path)
+    monkeypatch.setattr(backup, "make_backup", full_disk)
+    monkeypatch.setattr(sys, "argv", ["backup", "--keep", "30"])
+    assert backup.main() == 1
+    assert "FAILED  No space left" in (tmp_path / backup.LOG).read_text("utf-8")
