@@ -90,6 +90,16 @@ def test_health_reports_down_instead_of_crashing(
     assert "data" not in response.json()
 
 
+def test_health_says_down_when_no_database_is_configured(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(db, "_database", None)
+    monkeypatch.setattr(db.settings, "mongodb_uri", "")
+    response = TestClient(app).get("/api/health")
+    assert response.status_code == 503
+    assert response.json()["status"] == "down"
+
+
 def test_server_starts_when_mongodb_is_down(monkeypatch: pytest.MonkeyPatch) -> None:
     from pymongo.errors import ServerSelectionTimeoutError
 

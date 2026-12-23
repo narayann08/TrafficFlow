@@ -20,11 +20,11 @@ from app.timeutil import today_local
 router = APIRouter(prefix="/api/forecast")
 
 MAX_ROUTE_HOTSPOTS = 3
-HHMM = re.compile(r"^([01]\d|2[0-3]):([0-5]\d)$")
+HHMM = re.compile(r"([01][0-9]|2[0-3]):([0-5][0-9])")
 
 
 def _on_slot_boundary(value: str) -> bool:
-    match = HHMM.match(value)
+    match = HHMM.fullmatch(value)
     return match is not None and int(match.group(2)) % settings.collect_interval_min == 0
 
 

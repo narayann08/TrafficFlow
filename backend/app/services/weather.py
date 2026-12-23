@@ -23,6 +23,7 @@ CURRENT_FIELDS = (
     "temperature_2m,precipitation,rain,weather_code,cloud_cover,wind_speed_10m,is_day"
 )
 REQUEST_TIMEOUT_S = 10
+FORECAST_TIMEOUT_S = 5  # a visitor is waiting for this one, so it is also asked only once
 RETRY_WAIT_S = 1.5
 RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
 
@@ -31,16 +32,16 @@ class WeatherError(Exception):
     """An Open-Meteo request failed."""
 
 
-def _get_json(params: dict) -> dict:
-    """GET Open-Meteo JSON with one retry on network/429/5xx errors."""
+def _get_json(
+    params: dict, attempts: int = 2, timeout_s: float = REQUEST_TIMEOUT_S
+) -> dict:
+    """GET Open-Meteo JSON; tries again on network/429/5xx errors if attempts allow."""
     last_error = ""
-    for attempt in (1, 2):
-        if attempt > 1:
+    for attempt in range(attempts):
+        if attempt > 0:
             time.sleep(RETRY_WAIT_S)
         try:
-            response = requests.get(
-                WEATHER_URL, params=params, timeout=REQUEST_TIMEOUT_S
-            )
+            response = requests.get(WEATHER_URL, params=params, timeout=timeout_s)
         except requests.RequestException as error:
             last_error = f"Could not reach Open-Meteo ({type(error).__name__})"
             continue
@@ -102,7 +103,9 @@ def _download_hourly_forecast() -> pd.DataFrame:
             "past_days": 1,  # an IST day starts at 18:30 UTC the day before
             "forecast_days": 8,
             "timezone": "UTC",
-        }
+        },
+        attempts=1,
+        timeout_s=FORECAST_TIMEOUT_S,
     )
     try:
         hourly = body["hourly"]

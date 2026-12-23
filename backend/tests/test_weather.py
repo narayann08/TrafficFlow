@@ -96,7 +96,7 @@ def test_hourly_forecast_uses_precipitation_and_8_days_and_caches(
 ) -> None:
     calls: list[dict] = []
 
-    def fake_get(url: str, params: dict, timeout: int) -> FakeResponse:
+    def fake_get(url: str, params: dict, timeout: float) -> FakeResponse:
         calls.append(params)
         return FakeResponse(
             200,
@@ -148,7 +148,15 @@ def test_hourly_forecast_keeps_previous_cache_when_refresh_fails(
 def test_hourly_forecast_returns_empty_when_uncached_and_down(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    monkeypatch.setattr(requests, "get", lambda *args, **kwargs: FakeResponse(500))
+    waits = []
+
+    def slow_and_down(url: str, params: dict, timeout: float) -> FakeResponse:
+        waits.append(timeout)
+        return FakeResponse(500)
+
+    monkeypatch.setattr(requests, "get", slow_and_down)
     result = weather.get_hourly_forecast()
+    # a visitor waits for this: one short try, not two long ones
+    assert waits == [weather.FORECAST_TIMEOUT_S]
     assert result.empty
     assert list(result.columns) == weather.FORECAST_COLUMNS

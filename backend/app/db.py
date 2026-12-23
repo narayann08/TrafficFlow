@@ -114,8 +114,7 @@ def ping() -> bool:
     try:
         get_db().command("ping")
         return True
-    except (
-        PyMongoError
-    ) as error:  # every pymongo failure (bad URI, DNS, timeout, auth) -> just "no"
+    except (PyMongoError, RuntimeError) as error:
+        # every pymongo failure (bad URI, DNS, timeout, auth) or no URI at all: just "no"
         logger.warning("MongoDB ping failed: %s", type(error).__name__)
         return False
