@@ -40,6 +40,7 @@ from app.ml.train import (
     train_and_compare,
 )
 from app.timeutil import today_local
+from scripts.production import add_production_flag, may_write
 
 logger = logging.getLogger(__name__)
 
@@ -244,7 +245,10 @@ def main() -> int:
         type=date.fromisoformat,
         help="newest IST day to train on, YYYY-MM-DD (default: yesterday)",
     )
+    add_production_flag(parser)
     args = parser.parse_args()
+    if not args.dry_run and not may_write(args):
+        return 1
     logging.basicConfig(
         level=settings.log_level, format="%(levelname)s %(name)s: %(message)s"
     )

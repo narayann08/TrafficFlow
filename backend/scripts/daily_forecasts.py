@@ -23,6 +23,7 @@ from app.config import settings
 from app.db import create_indexes
 from app.services import accuracy
 from app.timeutil import today_local
+from scripts.production import add_production_flag, may_write
 
 logger = logging.getLogger(__name__)
 BACKFILL_DAYS = 7  # also catch up recent unscored days after a >24 h outage
@@ -64,7 +65,10 @@ def main() -> int:
     parser.add_argument(
         "--snapshot", type=date.fromisoformat, help="save forecasts for this IST date"
     )
+    add_production_flag(parser)
     args = parser.parse_args()
+    if not may_write(args):
+        return 1
     logging.basicConfig(
         level=settings.log_level, format="%(levelname)s %(name)s: %(message)s"
     )

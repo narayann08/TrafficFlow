@@ -20,6 +20,7 @@ from app.config import settings
 from app.db import create_indexes
 from app.services.collector import run_collection
 from app.services.tile_collector import run_tile_collection
+from scripts.production import add_production_flag, may_write
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,10 @@ def main() -> int:
         choices=["manual", "github-actions", "admin-endpoint"],
         help="who started this run (stored in collection_runs)",
     )
+    add_production_flag(parser)
     args = parser.parse_args()
+    if not may_write(args):
+        return 1
     setup_logging()
 
     try:

@@ -13,6 +13,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app import db
+from app.config import settings
 from app.main import app
 from app.protection import limiter
 from app.services import slow_times
@@ -25,6 +26,12 @@ def current_slot() -> datetime:
     """The start of the current 30-minute slot (UTC), like the collector would use."""
     now = datetime.now(UTC).replace(second=0, microsecond=0)
     return now.replace(minute=now.minute // 30 * 30)
+
+
+@pytest.fixture(autouse=True)
+def not_the_live_database(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests give the same answers whatever backend/.env on this PC points at."""
+    monkeypatch.setattr(settings, "mongodb_db", "test")
 
 
 @pytest.fixture

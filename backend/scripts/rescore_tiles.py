@@ -9,20 +9,25 @@ Why it exists:   old and new readings must use the same rule, or charts and mode
 """
 
 import argparse
+import sys
 from collections import Counter
 
 from pymongo import UpdateOne
 
 from app.db import get_db
 from app.services.tile_collector import score_roads
+from scripts.production import add_production_flag, may_write
 
 BATCH_SIZE = 500
 
 
-def main() -> None:
+def main() -> int:
     parser = argparse.ArgumentParser(description="Score the saved tile readings again.")
     parser.add_argument("--write", action="store_true", help="save the new scores")
+    add_production_flag(parser)
     args = parser.parse_args()
+    if args.write and not may_write(args):
+        return 1
 
     collection = get_db()["tile_readings"]
     operations, before, after, total = [], Counter(), Counter(), 0
@@ -45,7 +50,8 @@ def main() -> None:
         for start in range(0, len(operations), BATCH_SIZE):
             collection.bulk_write(operations[start : start + BATCH_SIZE])
         print(f"saved {len(operations)}")
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

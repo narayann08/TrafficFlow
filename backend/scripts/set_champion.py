@@ -14,6 +14,7 @@ import argparse
 import sys
 
 from app.ml import model_store
+from scripts.production import add_production_flag, may_write
 
 
 def print_models() -> None:
@@ -44,10 +45,13 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="List models or choose the champion.")
     parser.add_argument("version", nargs="?", help="the version to make champion")
     parser.add_argument("--list", action="store_true", help="list trained models")
+    add_production_flag(parser)
     args = parser.parse_args()
     if args.list or not args.version:
         print_models()
         return 0
+    if not may_write(args):
+        return 1
     try:
         model_store.set_champion(args.version)
     except ValueError as error:
