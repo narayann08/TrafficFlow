@@ -64,7 +64,8 @@ export function JunctionPicker({
       if (isOpen && options[activeIndex]) add(options[activeIndex].id)
     } else if (event.key === "Escape") {
       setIsOpen(false)
-    } else if (event.key === "Backspace" && query === "" && chosen.length > 0) {
+    } else if (event.key === "Backspace" && query === "" && chosen.length > 0 && !event.repeat) {
+      // not while the key is held to clear the search text
       onChange(chosen.slice(0, -1))
     }
   }
@@ -82,11 +83,11 @@ export function JunctionPicker({
       {chosen.length > 0 && (
         <ol className="space-y-2" aria-label="Your route, in order">
           {chosen.map((id, index) => (
-            <li key={id} className="flex h-10 items-center gap-2 rounded-[8px] bg-muted pr-1 pl-3 text-sm">
+            <li key={id} className="flex min-h-10 items-center gap-2 rounded-[8px] bg-muted pr-1 pl-3 text-sm">
               <span className="grid size-5 shrink-0 place-items-center rounded-full bg-card text-[11px] font-semibold text-soft" aria-hidden>
                 {index + 1}
               </span>
-              <span className="min-w-0 flex-1 truncate font-semibold sm:flex-none">{byId.get(id)?.name}</span>
+              <span className="min-w-0 flex-1 py-1 leading-[18px] font-semibold sm:flex-none">{byId.get(id)?.name}</span>
               <span className="hidden min-w-0 flex-1 truncate text-[12px] text-muted-foreground sm:block">{byId.get(id)?.area}</span>
               <span className="ml-auto flex shrink-0 items-center">
                 {chosen.length > 1 && (
@@ -95,7 +96,7 @@ export function JunctionPicker({
                       type="button"
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
-                      className="grid size-7 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-35"
+                      className="grid size-7 place-items-center pointer-coarse:size-10 rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-35"
                       aria-label={`Move ${byId.get(id)?.name} earlier`}
                     >
                       <ArrowUp className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -104,7 +105,7 @@ export function JunctionPicker({
                       type="button"
                       disabled={index === chosen.length - 1}
                       onClick={() => move(index, 1)}
-                      className="grid size-7 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-35"
+                      className="grid size-7 place-items-center pointer-coarse:size-10 rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground disabled:opacity-35"
                       aria-label={`Move ${byId.get(id)?.name} later`}
                     >
                       <ArrowDown className="size-3.5" strokeWidth={1.75} aria-hidden />
@@ -114,7 +115,7 @@ export function JunctionPicker({
                 <button
                   type="button"
                   onClick={() => onChange(chosen.filter((other) => other !== id))}
-                  className="grid size-8 place-items-center rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
+                  className="grid size-8 place-items-center pointer-coarse:size-10 rounded-[6px] text-muted-foreground transition-colors hover:bg-card hover:text-foreground"
                   aria-label={`Remove ${byId.get(id)?.name}`}
                 >
                   <X className="size-4" strokeWidth={1.75} aria-hidden />
@@ -155,6 +156,7 @@ export function JunctionPicker({
               ref={listRef}
               id={listId}
               role="listbox"
+              tabIndex={-1} // a scrolling list is a Tab stop of its own, but this one closes when the field loses focus
               // Prevents clicking the dropdown scrollbar from blurring the input and closing the list.
               onMouseDown={(event) => event.preventDefault()}
               className="animate-pop absolute inset-x-0 top-full z-20 mt-2 max-h-72 overflow-y-auto rounded-[12px] border border-border bg-card p-1 shadow-[var(--shadow-float)]"
@@ -185,7 +187,7 @@ export function JunctionPicker({
           )}
         </div>
       ) : (
-        <p className="text-[13px] text-muted-foreground">That&apos;s the most, remove one to change the route.</p>
+        <p className="text-[13px] text-muted-foreground">That&apos;s the most. Remove one to change the route.</p>
       )}
     </div>
   )

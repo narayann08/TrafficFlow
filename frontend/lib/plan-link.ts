@@ -39,7 +39,7 @@ export function readPlanLink(search: string): SharedPlan | null {
     TIME.test(from) &&
     END_TIME.test(to) &&
     to > from &&
-    (date === null || DATE.test(date))
+    (date === null || (DATE.test(date) && !Number.isNaN(Date.parse(date))))
   return isValid ? { ids, date, from, to } : null
 }
 

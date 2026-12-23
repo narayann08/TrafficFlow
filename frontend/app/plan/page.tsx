@@ -28,7 +28,7 @@ import { usePlanChoice } from "@/hooks/use-plan-choice"
 import { useStarred } from "@/hooks/use-starred"
 import { useTodayIst } from "@/hooks/use-today-ist"
 import { ApiError } from "@/lib/api"
-import { addDays, FORECAST_DAYS, nextSlotTime } from "@/lib/dates"
+import { addDays, FORECAST_DAYS, formatLongDate, nextSlotTime } from "@/lib/dates"
 import { clock } from "@/lib/format"
 import { daysBetween, readPlanLink } from "@/lib/plan-link"
 import { levelOf, routeNow } from "@/lib/levels"
@@ -134,6 +134,11 @@ function liveRoute(hotspots: LiveHotspot[], ids: string[], emptyMinutes: number[
   return { local_time: fresh[0].local_time, average_ratio: ratio, level: levelOf(ratio), arrival_minutes: minutes.map(Math.round) }
 }
 
+/** The answer starts in the upper part of the screen, so there is no need to scroll to it. */
+function isInView(top: number): boolean {
+  return top >= 0 && top < window.innerHeight * 0.6
+}
+
 function Result({
   ids,
   date,
@@ -162,13 +167,13 @@ function Result({
     if (!isReady || revealOnReady === 0 || revealed.current === revealOnReady) return
     revealed.current = revealOnReady
     const box = anchor.current?.getBoundingClientRect()
-    if (!box || window.matchMedia("(min-width: 1024px)").matches || box.top < window.innerHeight * 0.6) return
+    if (!box || window.matchMedia("(min-width: 1024px)").matches || isInView(box.top)) return
     const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches
     anchor.current?.scrollIntoView({ behavior: smooth ? "smooth" : "auto", block: "start" })
   }, [isReady, revealOnReady])
 
   if (error instanceof ApiError && error.status === 409) return <CollectingDataCard />
-  if (isLoading || (stale && !error)) return <LoadingCard lines={8} />
+  if ((isLoading || stale) && !error) return <LoadingCard lines={8} />
   // an error only replaces the answer when there is none for this plan; a failed refresh keeps it
   if (!data || stale) return <ErrorCard error={error} onRetry={() => mutate()} />
   return (
@@ -196,8 +201,9 @@ export default function PlanPage() {
   const appliedShared = useRef(false)
   const [pickedOffset, setDayOffset] = useState<number | null>(null)
   const sharedOffset = shared?.date && today ? daysBetween(today, shared.date) : 0
-  // a link to a day that has passed, or is too far ahead, opens on today
-  const dayOffset = pickedOffset ?? (sharedOffset >= 0 && sharedOffset < FORECAST_DAYS ? sharedOffset : 0)
+  // a link to a day that has passed, or is too far ahead, opens on today and says so
+  const canForecastShared = sharedOffset >= 0 && sharedOffset < FORECAST_DAYS
+  const dayOffset = pickedOffset ?? (canForecastShared ? sharedOffset : 0)
   const live = useLive()
   const junctions = useMemo(
     () => [...(live.data?.hotspots ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
@@ -211,8 +217,16 @@ export default function PlanPage() {
     if (validIds.length > 0) {
       setChoice({ ids: validIds, from: shared.from, to: shared.to })
     }
-    window.history.replaceState(null, "", "/plan")
   }, [shared, junctions.length, known, setChoice])
+  /** After every change by the visitor. The shared link stays in the address until then, so a reload keeps its day. */
+  function onChanged() {
+    setChanges((count) => count + 1)
+    if (window.location.search) window.history.replaceState(null, "", "/plan")
+  }
+  function pickDay(offset: number) {
+    setDayOffset(offset)
+    onChanged()
+  }
   const ids = choice.ids.filter((id) => known.has(id))
   // today, the window can't start before the next half hour
   const earliestToday = dayOffset === 0 && now ? nextSlotTime(now) : null
@@ -239,29 +253,31 @@ export default function PlanPage() {
             choice={{ ...choice, ids }}
             onChange={(next) => {
               setChoice(next)
-              setChanges((count) => count + 1)
+              onChanged()
             }}
             today={today}
             dayOffset={dayOffset}
-            onDayChange={(offset) => {
-              setDayOffset(offset)
-              setChanges((count) => count + 1)
-            }}
+            onDayChange={pickDay}
             startsLater={from !== choice.from && !hasPassed ? from : null}
             hasPassed={hasPassed}
             earliestToday={earliestToday}
           />
           <div className="lg:sticky lg:top-20">
+            {shared?.date && !canForecastShared && pickedOffset === null && (
+              <p className="mb-4 text-sm leading-6 text-warning">
+                The plan you were sent is for {formatLongDate(shared.date)}, which can&apos;t be forecast now. This is the same trip today.
+              </p>
+            )}
             {ids.length === 0 ? (
               <GettingStarted
                 junctions={junctions}
                 onStart={(startIds) => {
                   setChoice({ ...choice, ids: startIds })
-                  setChanges((count) => count + 1)
+                  onChanged()
                 }}
               />
             ) : hasPassed && now ? (
-              <WindowPassed now={now} to={choice.to} onTomorrow={() => setDayOffset(1)} />
+              <WindowPassed now={now} to={choice.to} onTomorrow={() => pickDay(1)} />
             ) : (
               <Result
                 ids={ids}
