@@ -7,7 +7,7 @@
 import { cn } from "@/lib/utils"
 
 // Bright lamp colours, so the lamps look lit.
-const LAMPS = [
+export const LAMPS = [
   { cy: 8, color: "#ef4444" },
   { cy: 16, color: "#facc15" },
   { cy: 24, color: "#4ade80" },

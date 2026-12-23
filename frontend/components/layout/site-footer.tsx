@@ -1,53 +1,89 @@
 /**
- * site-footer.tsx: the REQUIRED data attributions + disclaimer
- * (TomTom terms, Open-Meteo CC BY 4.0, OpenStreetMap ODbL).
+ * site-footer.tsx: the foot of every page. What the site is, links to its parts, and
+ * the REQUIRED data credits (TomTom terms, Open-Meteo CC BY 4.0, OpenStreetMap ODbL)
+ * with the safety note. Under them stands the name in big letters, with a road
+ * winding through it (components/layout/road-wordmark.tsx).
  */
 
 import Link from "next/link"
 import { Logo } from "@/components/brand/logo"
+import { RoadWordmark } from "@/components/layout/road-wordmark"
 
-function ExternalLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <a className="link font-normal" href={href} target="_blank" rel="noreferrer">
-      {children}
+const GROUPS = [
+  {
+    title: "Traffic",
+    links: [
+      { href: "/#live-map", name: "Live map" },
+      { href: "/plan", name: "Plan a trip" },
+      { href: "/#levels", name: "What the levels mean" },
+      { href: "/#questions", name: "Questions" },
+    ],
+  },
+  {
+    title: "How it works",
+    links: [
+      { href: "/model#reading", name: "How a reading is made" },
+      { href: "/model#updates", name: "How often it updates" },
+      { href: "/model#forecasts", name: "The forecasts" },
+      { href: "/model#check", name: "Were we right?" },
+      { href: "/model#limitations", name: "Limits" },
+    ],
+  },
+  {
+    title: "Data",
+    links: [
+      { href: "https://www.tomtom.com", name: "Traffic data © TomTom" },
+      { href: "https://open-meteo.com", name: "Weather data by Open-Meteo.com" },
+      { href: "https://creativecommons.org/licenses/by/4.0/", name: "Weather licence, CC BY 4.0" },
+      { href: "https://www.openstreetmap.org/copyright", name: "Map © OpenStreetMap contributors" },
+    ],
+  },
+]
+
+const LINK = "inline-block rounded-[4px] py-1 leading-5 text-muted-foreground transition-colors hover:text-foreground"
+
+function FooterLink({ href, name }: { href: string; name: string }) {
+  return href.startsWith("/") ? (
+    <Link href={href} className={LINK}>
+      {name}
+    </Link>
+  ) : (
+    <a href={href} target="_blank" rel="noreferrer" className={LINK}>
+      {name}
     </a>
   )
 }
 
-const PAGES = [
-  { href: "/", label: "Live" },
-  { href: "/plan", label: "Plan" },
-  { href: "/model", label: "How it works" },
-]
-
 export function SiteFooter() {
   return (
-    <footer className="mt-16 border-t border-border">
-      <div className="shell grid gap-8 py-12 text-[13px] leading-5 text-muted-foreground md:grid-cols-[1fr_auto_minmax(0,380px)] md:gap-16">
-        <div className="space-y-3">
+    <footer className="mt-16 overflow-hidden border-t border-border bg-card text-[14px]">
+      <div className="shell grid gap-x-14 gap-y-12 pt-14 pb-12 lg:grid-cols-[minmax(0,1fr)_auto] lg:pt-16 lg:pb-16">
+        <div className="max-w-[40ch] space-y-4 leading-6">
           <Logo />
-          <p className="max-w-xs">Live congestion at 40 Ahmedabad junctions, read every 30&nbsp;minutes. All times are Indian time.</p>
-        </div>
-        <nav aria-label="Footer">
-          <ul className="grid gap-1">
-            {PAGES.map((page) => (
-              <li key={page.href}>
-                <Link href={page.href} className="inline-block py-1 transition-colors hover:text-foreground">
-                  {page.label}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="space-y-3">
-          <p>
-            Traffic data © <ExternalLink href="https://www.tomtom.com">TomTom</ExternalLink>. Weather data by{" "}
-            <ExternalLink href="https://open-meteo.com">Open-Meteo.com</ExternalLink> (
-            <ExternalLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</ExternalLink>). Map ©{" "}
-            <ExternalLink href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</ExternalLink>.
+          <p className="text-muted-foreground">
+            Live congestion at 40 Ahmedabad junctions, read every 30&nbsp;minutes. All times are Indian time.
           </p>
-          <p className="font-semibold text-foreground">Forecasts are estimates. Don&apos;t use this app while driving.</p>
+          <p className="font-semibold">Forecasts are estimates. Don&apos;t use this app while driving.</p>
+          <p className="text-[13px] text-muted-foreground">© 2026 TrafficFlow</p>
         </div>
+        <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 sm:gap-x-10 lg:gap-x-16">
+          {GROUPS.map((group) => (
+            // on phones the credits are too long for half the width
+            <div key={group.title} className="last:col-span-2 sm:last:col-span-1">
+              <p className="pb-2 font-semibold">{group.title}</p>
+              <ul className="space-y-1">
+                {group.links.map((link) => (
+                  <li key={link.href}>
+                    <FooterLink {...link} />
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </nav>
+      </div>
+      <div className="shell">
+        <RoadWordmark />
       </div>
     </footer>
   )

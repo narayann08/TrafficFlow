@@ -154,6 +154,17 @@ test("the line under the top bar shows only once the page is scrolled", async ({
   await expect(bar).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)")
 })
 
+test("the footer credits the data and its links reach their parts", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/model")
+  const footer = page.getByRole("contentinfo")
+  for (const credit of ["© TomTom", "Open-Meteo.com", "CC BY 4.0", "© OpenStreetMap contributors"]) await expect(footer).toContainText(credit)
+  await footer.getByRole("link", { name: "What the levels mean" }).click()
+  await expect(page.locator("#levels")).toBeInViewport()
+  await footer.getByRole("link", { name: "Were we right?" }).click()
+  await expect(page.locator("#check")).toBeInViewport()
+})
+
 test("every page carries the security headers, and old links still work", async ({ page, request }) => {
   await fakeApi(page)
   const headers = (await request.get("/")).headers()
