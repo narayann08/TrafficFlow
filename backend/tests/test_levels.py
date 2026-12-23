@@ -21,6 +21,12 @@ def test_levels_follow_thresholds() -> None:
     assert ratio_to_level(0.95, road_closure=True) == "heavy"
 
 
+def test_the_level_belongs_to_the_number_that_is_shown() -> None:
+    # 0.5996 is saved and sent as 0.6, so it must not get the level below 0.6
+    assert ratio_to_level(0.5996) == "normal"
+    assert ratio_to_level(0.5994) == "high"  # sent as 0.599
+
+
 def test_ratio_is_clipped_to_one() -> None:
     # faster than "free flow" still counts as 1.0
     assert congestion_ratio(60, 50) == 1.0

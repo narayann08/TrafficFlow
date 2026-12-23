@@ -31,6 +31,9 @@ def ratio_to_level(ratio: float, road_closure: bool = False) -> str:
     """Turn a congestion ratio into one of: low, normal, high, heavy."""
     if road_closure:
         return "heavy"
+    # ratios are saved and sent with 3 decimals: judge that number, or 0.5996 would be
+    # sent as 0.6 with the level below 0.6
+    ratio = round(ratio, 3)
     for minimum_ratio, level in LEVEL_THRESHOLDS:
         if ratio >= minimum_ratio:
             return level
