@@ -19,16 +19,15 @@ from tests.conftest import current_slot
 def test_hotspot_table_counts_fill_rate_and_levels() -> None:
     readings = pd.DataFrame(
         [
-            {"hotspot_id": "a", "confidence": 0.9, "level": "low"},
-            {"hotspot_id": "a", "confidence": 0.3, "level": "high"},
-            {"hotspot_id": "a", "confidence": 0.8, "level": "low"},
-            {"hotspot_id": "a", "confidence": 0.7, "level": "heavy"},
+            {"hotspot_id": "a", "level": "low"},
+            {"hotspot_id": "a", "level": "high"},
+            {"hotspot_id": "a", "level": "low"},
+            {"hotspot_id": "a", "level": "heavy"},
         ]
     )
     table = hotspot_table(readings, ["a", "b"], expected=8).set_index("hotspot")
     assert table.loc["a", "filled"] == 4
     assert table.loc["a", "pct"] == 50.0
-    assert table.loc["a", "low_conf"] == 25.0
     assert table.loc["a", "low"] == 50.0
     assert table.loc["b", "filled"] == 0  # a hotspot with no data still shows up
 

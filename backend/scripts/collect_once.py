@@ -4,9 +4,9 @@ collect_once.py: runs ONE collection and prints a one-line summary.
 Who calls this:  GitHub Actions every 30 min (.github/workflows/collect.yml),
                  or you, by hand: python -m scripts.collect_once   (run from backend/)
 Why it exists:   a tiny entry point whose exit code tells GitHub if the run worked.
-                 Exit 1 (red run + email) only if MongoDB is unreachable, or if one
-                 of the two methods saved nothing. Partial failures are logged in
-                 collection_runs and tile_runs.
+                 Exit 1 (red run + email) only if MongoDB is unreachable or no junction
+                 was measured. Partial failures are logged in collection_runs and
+                 tile_runs.
 """
 
 import argparse
@@ -34,14 +34,12 @@ def setup_logging() -> None:
 
 
 def format_summary(summary: dict) -> str:
-    """Example: Slot 2027-01-20T12:30Z: 10/10 hotspots, weather ok, 10 TomTom requests, 6.2 s"""
+    """Example: Slot 2027-01-20T12:30Z: weather ok, 1.2 s (and the points, when they are on)"""
     total = summary["hotspots_ok"] + summary["hotspots_failed"]
     slot = summary["slot_time"].strftime("%Y-%m-%dT%H:%MZ")
     weather = "weather ok" if summary["weather_ok"] else "weather FAILED"
-    return (
-        f"Slot {slot}: {summary['hotspots_ok']}/{total} hotspots, {weather}, "
-        f"{summary['tomtom_requests']} TomTom requests, {summary['duration_s']} s"
-    )
+    points = f"{summary['hotspots_ok']}/{total} point readings, " if total else ""
+    return f"Slot {slot}: {points}{weather}, {summary['duration_s']} s"
 
 
 def collect_tiles(slot_time: datetime) -> bool:
@@ -80,8 +78,8 @@ def main() -> int:
 
     print(format_summary(summary))
     tiles_ok = collect_tiles(summary["slot_time"])
-    if summary["hotspots_ok"] == 0:
-        logger.error("Every hotspot failed; see collection_runs.errors")
+    if summary["hotspots_failed"] and not summary["hotspots_ok"]:
+        logger.error("Every point reading failed; see collection_runs.errors")
         return 1
     if not tiles_ok:
         logger.error("No junction was measured with tiles; see tile_runs.errors")

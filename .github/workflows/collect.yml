@@ -2,9 +2,9 @@
 # and saves it to the PRODUCTION database (MONGODB_DB secret = trafficflow).
 # After that, once a day: scores yesterday's forecasts and saves today's
 # (tracked accuracy), and starts train.yml (which trains only when due).
-# A red run (= email) means MongoDB was unreachable, one of the two methods
-# (per point, tiles) saved nothing, a forecast step failed, or the website's data
-# is over 2 hours old or one junction has big gaps (scripts/data_report.py).
+# A red run (= email) means MongoDB was unreachable, no junction was measured, a
+# forecast step failed, or the website's data is over 2 hours old or one junction
+# has big gaps (scripts/data_report.py).
 #
 # WHO TRIGGERS THIS: cron-job.org, at :07 and :37 (UTC), by calling the GitHub
 # workflow_dispatch API. GitHub's own cron below has never fired for this repo, so it

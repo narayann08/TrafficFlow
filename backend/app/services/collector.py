@@ -1,6 +1,7 @@
 """
-collector.py: runs ONE data collection: asks TomTom about every active hotspot,
-asks Open-Meteo about the weather, and saves everything to MongoDB.
+collector.py: starts ONE data collection: saves the weather and a log of the run, and,
+only when COLLECT_POINT_READINGS is on, the old per-point readings of 10 junctions.
+What the website shows is saved right after this by tile_collector.py.
 
 Who calls this:  scripts/collect_once.py (GitHub Actions, every 30 min)
                  routers/admin.py (POST /api/admin/collect, fallback)
@@ -99,13 +100,15 @@ def save_weather(database: Database, slot_time: datetime) -> bool:
 
 
 def run_collection(trigger: str) -> dict:
-    """Collect every active hotspot + weather for the current slot. Returns a run summary."""
+    """Collect the weather (and point readings, if on) for this slot. Returns a run summary."""
     started_at = datetime.now(UTC)
     slot_time = round_down_to_slot(started_at, settings.collect_interval_min)
     database = get_db()
     tomtom.reset_request_count()  # count only this run's requests (retries included)
 
-    hotspot_count, errors = save_hotspots(database, slot_time)
+    hotspot_count, errors = 0, []
+    if settings.collect_point_readings:
+        hotspot_count, errors = save_hotspots(database, slot_time)
     weather_ok = save_weather(database, slot_time)
 
     finished_at = datetime.now(UTC)
@@ -123,10 +126,5 @@ def run_collection(trigger: str) -> dict:
     }
     # insert a copy: insert_one adds an _id we don't want to return
     database["collection_runs"].insert_one(dict(summary))
-    logger.info(
-        "Collected %d/%d hotspots for slot %s",
-        summary["hotspots_ok"],
-        hotspot_count,
-        slot_time.isoformat(),
-    )
+    logger.info("Collection run saved for slot %s", slot_time.isoformat())
     return summary

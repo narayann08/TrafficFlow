@@ -4,6 +4,8 @@ junction, for the slots that have both.
 
 Who calls this:  you, by hand: python -m scripts.compare_methods --days 5
 Why it exists:   to check, with real rush hours, what the tile method sees that points miss.
+                 Point readings stopped on 23 Dec 2026; for new ones, collect with
+                 COLLECT_POINT_READINGS=true.
 """
 
 import argparse

@@ -296,16 +296,6 @@ def test_missing_tile_skips_the_junction(
 def test_broken_tile_step_keeps_the_rest_but_fails_the_run(
     fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    flow = {
-        "current_speed_kmph": 20,
-        "free_flow_speed_kmph": 40,
-        "current_travel_time_s": 20,
-        "free_flow_travel_time_s": 10,
-        "confidence": 1,
-        "road_closure": False,
-        "frc": "FRC1",
-    }
-    monkeypatch.setattr(tomtom, "fetch_flow", lambda lat, lon: flow)
     monkeypatch.setattr(weather, "fetch_current_weather", dict)
 
     def crash(slot_time: datetime) -> None:
@@ -314,7 +304,8 @@ def test_broken_tile_step_keeps_the_rest_but_fails_the_run(
     monkeypatch.setattr(collect_once, "run_tile_collection", crash)
     monkeypatch.setattr(sys, "argv", ["collect_once"])
     assert collect_once.main() == 1  # red run, so we get an email
-    assert fake_db["readings"].count_documents({}) == len(load_hotspots())
+    assert fake_db["collection_runs"].count_documents({}) == 1
+    assert fake_db["weather"].count_documents({}) == 1
 
 
 def test_compare_methods_prints_both(

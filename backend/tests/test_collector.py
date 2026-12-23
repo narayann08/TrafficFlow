@@ -18,6 +18,7 @@ from fastapi.testclient import TestClient
 from pymongo.errors import DuplicateKeyError, ServerSelectionTimeoutError
 
 from app import db
+from app.config import Settings
 from app.hotspots import load_point_hotspots as load_hotspots
 from app.main import app
 from app.routers import admin
@@ -38,6 +39,7 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> mongomock.Database:
     monkeypatch.setattr(tomtom, "fetch_flow", lambda lat, lon: dict(SAMPLE_FLOW))
     monkeypatch.setattr(weather, "fetch_current_weather", lambda: dict(SAMPLE_WEATHER))
     monkeypatch.setattr(flow_tiles, "fetch_tile", lambda tile: [])
+    monkeypatch.setattr(collector.settings, "collect_point_readings", True)
     return database
 
 
@@ -67,6 +69,30 @@ def test_two_runs_in_one_slot_give_no_duplicates(fake_db: mongomock.Database) ->
     assert fake_db["readings"].count_documents({}) == hotspot_count
     assert fake_db["weather"].count_documents({}) == 1
     assert fake_db["collection_runs"].count_documents({}) == 2
+
+
+def test_point_readings_are_off_unless_asked_for(
+    fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert Settings.model_fields["collect_point_readings"].default is False
+    monkeypatch.setattr(collector.settings, "collect_point_readings", False)
+
+    def no_request(lat: float, lon: float) -> dict:
+        raise AssertionError("TomTom must not be asked about single points")
+
+    monkeypatch.setattr(tomtom, "fetch_flow", no_request)
+    tiles = {
+        "junctions_ok": 40,
+        "junctions_total": 40,
+        "tiles_fetched": 7,
+        "errors": [],
+    }
+    monkeypatch.setattr(collect_once, "run_tile_collection", lambda slot: tiles)
+    assert run_script(monkeypatch) == 0  # nothing asked, so nothing failed
+    assert fake_db["readings"].count_documents({}) == 0
+    assert fake_db["weather"].count_documents({}) == 1  # the weather still counts
+    run = fake_db["collection_runs"].find_one()
+    assert (run["hotspots_ok"], run["hotspots_failed"]) == (0, 0)
 
 
 def test_unique_index_rejects_duplicate_readings(fake_db: mongomock.Database) -> None:
