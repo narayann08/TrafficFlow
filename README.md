@@ -108,6 +108,8 @@ uvicorn app.main:app --reload --port 8000
 
 Verify: open `http://localhost:8000/api/health` and interactive Swagger docs at `http://localhost:8000/docs`.
 
+A new database is empty, so the website says "No readings yet". Save the first readings with `python -m scripts.collect_once`, and run it again whenever you want new ones. Forecasts begin after 3 days of readings.
+
 Run backend checks (no database or API secrets required):
 
 ```powershell
