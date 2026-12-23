@@ -189,6 +189,7 @@ export function VerificationCard() {
   const accuracy = useAccuracy(30)
   const daysScored = accuracy.data?.summary.days_scored ?? 0
   const levelRight = accuracy.data?.summary.avg_level_accuracy
+  const rushRight = accuracy.data?.summary.avg_rush_level_accuracy
   const daysCollected = model.data?.days_collected ?? 0
   const minDays = model.data?.min_training_days ?? 14
   const steps = ["Forecast", "Real reading", "Graded"]
@@ -217,7 +218,10 @@ export function VerificationCard() {
           <div className="flex items-baseline justify-between gap-3">
             <div>
               <p className="text-[11px] text-muted-foreground">Last {daysScored} {daysScored === 1 ? "day" : "days"} checked</p>
-              <p className="figure readout mt-1 text-[24px]">{Math.round(levelRight * 100)}% right</p>
+              <p className="figure readout mt-1 text-[24px]">{Math.round((rushRight ?? levelRight) * 100)}% right</p>
+              {rushRight != null && (
+                <p className="mt-1.5 text-[11px] text-muted-foreground">in rush hours, {Math.round(levelRight * 100)}% over the whole day</p>
+              )}
             </div>
             <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--level-low)]">
               <CheckCircle2 className="size-3.5" strokeWidth={1.75} aria-hidden />

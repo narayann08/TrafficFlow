@@ -147,6 +147,58 @@ def test_score_counts_only_slots_with_a_forecast_and_a_reading(
     assert accuracy.has_score(DAY)
 
 
+def test_rush_hours_are_scored_on_their_own(
+    fake_db: mongomock.Database,
+    add_reading: Callable[..., datetime],
+    client: TestClient,
+) -> None:
+    start = local_midnight_utc(DAY)
+    early = start - timedelta(hours=1)
+    # hour of the day -> real ratio; every forecast says 0.9 (free flow)
+    reality = {2: 0.95, 3: 0.95, 9: 0.95, 11: 0.95, 18: 0.5}
+    for hour, ratio in reality.items():
+        slot = start + timedelta(hours=hour)
+        save_snapshot(fake_db, slot, predicted=0.9, baseline=0.5, made_at=early)
+        add_reading(slot_time=slot, ratio=ratio)
+
+    score = accuracy.score_day(DAY)
+    assert score["level_accuracy"] == 0.8  # 4 of 5
+    assert score["rush_n_slots"] == 2  # 9 am and 6 pm; 11 am is already past the rush
+    assert score["rush_level_accuracy"] == 0.5
+    assert score["rush_baseline_level_accuracy"] == 0.5
+
+    # a day scored before rush hours were kept apart doesn't pull the average down
+    fake_db[accuracy.SCORES].insert_one(
+        {
+            "date": "2027-01-19",
+            "model_version": None,
+            "method": "baseline",
+            "n_slots": 100,
+            "mae_ratio": 0.05,
+            "level_accuracy": 0.9,
+            "baseline_mae_ratio": 0.05,
+            "baseline_level_accuracy": 0.9,
+        }
+    )
+    body = client.get("/api/model/accuracy").json()
+    assert body["summary"]["avg_rush_level_accuracy"] == 0.5
+    assert body["days"][0]["rush_level_accuracy"] is None
+    assert body["days"][1]["rush_n_slots"] == 2
+
+
+def test_a_day_without_rush_hour_readings_has_no_rush_score(
+    fake_db: mongomock.Database, add_reading: Callable[..., datetime]
+) -> None:
+    start = local_midnight_utc(DAY)
+    early = start - timedelta(hours=1)
+    save_snapshot(fake_db, start, predicted=0.9, baseline=0.9, made_at=early)
+    add_reading(slot_time=start, ratio=0.95)
+    score = accuracy.score_day(DAY)
+    assert score["rush_n_slots"] == 0
+    assert score["rush_level_accuracy"] is None
+    assert accuracy.get_recent_scores(30)["summary"]["avg_rush_level_accuracy"] is None
+
+
 def test_forecast_saved_late_skips_slots_already_started(
     fake_db: mongomock.Database, add_reading: Callable[..., datetime]
 ) -> None:

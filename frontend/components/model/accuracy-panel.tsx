@@ -30,6 +30,7 @@ function DayTooltip({ active, payload }: { active?: boolean; payload?: { payload
   return (
     <ChartTooltip title={shortDate(day.date)}>
       <TooltipRow label="Level right" value={formatShare(day.level_accuracy)} />
+      {day.rush_level_accuracy != null && <TooltipRow label="In rush hours" value={formatShare(day.rush_level_accuracy)} />}
       {day.method === "model" && <TooltipRow label="Baseline" value={formatShare(day.baseline_level_accuracy)} />}
       <TooltipRow label="Average error" value={formatPoints(day.mae_ratio)} />
       <TooltipRow label="Half hours checked" value={day.n_slots.toLocaleString("en-IN")} />
@@ -100,18 +101,34 @@ export function AccuracyPanel() {
     body = (
       <div className="space-y-5">
         <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <Stat label="Days checked" value={String(summary.days_scored)} sub={`${(summary.slots_checked ?? 0).toLocaleString("en-IN")} half hours`} />
           <Stat
-            label="Level right"
+            label="Level right, rush hours"
+            value={summary.avg_rush_level_accuracy == null ? "–" : formatShare(summary.avg_rush_level_accuracy)}
+            sub={
+              byModel && summary.avg_rush_baseline_level_accuracy != null
+                ? `Baseline: ${formatShare(summary.avg_rush_baseline_level_accuracy)}`
+                : "8–11 am and 5–9 pm"
+            }
+          />
+          <Stat
+            label="Level right, day and night"
             value={summary.avg_level_accuracy == null ? "–" : formatShare(summary.avg_level_accuracy)}
-            sub={byModel && summary.avg_baseline_level_accuracy != null ? `Baseline: ${formatShare(summary.avg_baseline_level_accuracy)}` : undefined}
+            sub={
+              byModel && summary.avg_baseline_level_accuracy != null
+                ? `Baseline: ${formatShare(summary.avg_baseline_level_accuracy)}`
+                : "Empty nights are easy to get right"
+            }
           />
           <Stat
             label="Average error"
             value={summary.avg_mae_ratio == null ? "–" : formatPoints(summary.avg_mae_ratio)}
-            sub={byModel && summary.avg_baseline_mae_ratio != null ? `Baseline: ${formatPoints(summary.avg_baseline_mae_ratio)}` : undefined}
+            sub={byModel && summary.avg_baseline_mae_ratio != null ? `Baseline: ${formatPoints(summary.avg_baseline_mae_ratio)}` : "Forecast against real reading"}
           />
         </div>
+        <p className="text-[12px] text-muted-foreground">
+          {summary.days_scored} {summary.days_scored === 1 ? "day" : "days"} checked, {(summary.slots_checked ?? 0).toLocaleString("en-IN")} half hours in all.
+          {byModel && " Rush hours are 8–11 am and 5–9 pm."}
+        </p>
         {data.days.length < MIN_DAYS_FOR_CHART ? (
           <p className="text-[13px] leading-5 text-muted-foreground">
             A chart of the daily scores appears once {MIN_DAYS_FOR_CHART} days have been checked.

@@ -28,6 +28,10 @@ logger = logging.getLogger(__name__)
 
 SNAPSHOTS = "forecast_snapshots"
 SCORES = "forecast_scores"
+# IST hours when people need the forecast most: 8-11 am and 5-9 pm. Nights are nearly
+# always free flow, so the all-day figure alone makes the forecasts look better than
+# they are at the hours that matter.
+RUSH_HOURS = (8, 9, 10, 17, 18, 19, 20)
 
 
 def snapshot_day(local_date: date) -> int:
@@ -111,6 +115,18 @@ def accuracy_numbers(rows: pd.DataFrame, include_baseline: bool = True) -> dict:
     return numbers
 
 
+def rush_hour_numbers(rows: pd.DataFrame) -> dict:
+    """Level accuracy in the rush hours only (None when no rush-hour slot was scored)."""
+    local_times = rows["slot_time"].dt.tz_convert(settings.timezone)
+    rush = rows[local_times.dt.hour.isin(RUSH_HOURS)]
+    numbers = accuracy_numbers(rush) if len(rush) else {}
+    return {
+        "rush_n_slots": len(rush),
+        "rush_level_accuracy": numbers.get("level_accuracy"),
+        "rush_baseline_level_accuracy": numbers.get("baseline_level_accuracy"),
+    }
+
+
 def _utc_times(values: pd.Series) -> pd.Series:
     return pd.to_datetime(values, utc=True).dt.as_unit("us")
 
@@ -151,6 +167,7 @@ def score_day(local_date: date) -> dict | None:
         "model_version": both["model_version"].iloc[0],
         "method": both["method"].iloc[0],
         **accuracy_numbers(both),
+        **rush_hour_numbers(both),
         "per_hotspot": [
             {
                 "hotspot_id": hotspot_id,
@@ -163,9 +180,11 @@ def score_day(local_date: date) -> dict | None:
     return score
 
 
-def _weighted_mean(scores: list[dict], field: str) -> float | None:
+def _weighted_mean(
+    scores: list[dict], field: str, weight: str = "n_slots"
+) -> float | None:
     """Slot-weighted average of `field` across daily scores (None if absent on all days)."""
-    pairs = [(s[field], s["n_slots"]) for s in scores if s.get(field) is not None]
+    pairs = [(s[field], s[weight]) for s in scores if s.get(field) is not None]
     total_slots = sum(weight for _, weight in pairs)
     if not total_slots:
         return None
@@ -189,6 +208,10 @@ def get_recent_scores(days: int) -> dict:
         }
     avg_f1 = _weighted_mean(scores, "macro_f1")
     avg_baseline_f1 = _weighted_mean(scores, "baseline_macro_f1")
+    rush = _weighted_mean(scores, "rush_level_accuracy", "rush_n_slots")
+    rush_baseline = _weighted_mean(
+        scores, "rush_baseline_level_accuracy", "rush_n_slots"
+    )
     return {
         "days": scores,
         "summary": {
@@ -197,6 +220,10 @@ def get_recent_scores(days: int) -> dict:
             "avg_level_accuracy": round(_weighted_mean(scores, "level_accuracy") or 0, 3),
             "avg_baseline_level_accuracy": round(
                 _weighted_mean(scores, "baseline_level_accuracy") or 0, 3
+            ),
+            "avg_rush_level_accuracy": round(rush, 3) if rush is not None else None,
+            "avg_rush_baseline_level_accuracy": (
+                round(rush_baseline, 3) if rush_baseline is not None else None
             ),
             "avg_mae_ratio": round(_weighted_mean(scores, "mae_ratio") or 0, 4),
             "avg_baseline_mae_ratio": round(

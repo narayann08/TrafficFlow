@@ -244,6 +244,9 @@ export interface AccuracyDay {
   baseline_mae_ratio: number
   baseline_level_accuracy: number
   baseline_macro_f1?: number | null
+  rush_n_slots?: number // 8-11 am and 5-9 pm (0 on days scored before this existed)
+  rush_level_accuracy?: number | null
+  rush_baseline_level_accuracy?: number | null
 }
 
 export interface AccuracySummary {
@@ -251,6 +254,8 @@ export interface AccuracySummary {
   slots_checked?: number
   avg_level_accuracy?: number | null
   avg_baseline_level_accuracy?: number | null
+  avg_rush_level_accuracy?: number | null
+  avg_rush_baseline_level_accuracy?: number | null
   avg_mae_ratio?: number | null
   avg_baseline_mae_ratio?: number | null
   avg_macro_f1?: number | null

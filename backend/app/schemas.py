@@ -259,6 +259,9 @@ class AccuracyDay(BaseModel):
     baseline_mae_ratio: float
     baseline_level_accuracy: float
     baseline_macro_f1: float | None = None
+    rush_n_slots: int = 0  # 8-11 am and 5-9 pm IST (0 on days scored before this existed)
+    rush_level_accuracy: float | None = None
+    rush_baseline_level_accuracy: float | None = None
 
 
 class AccuracySummary(BaseModel):
@@ -266,6 +269,8 @@ class AccuracySummary(BaseModel):
     slots_checked: int = 0
     avg_level_accuracy: float | None = None
     avg_baseline_level_accuracy: float | None = None
+    avg_rush_level_accuracy: float | None = None
+    avg_rush_baseline_level_accuracy: float | None = None
     avg_mae_ratio: float | None = None
     avg_baseline_mae_ratio: float | None = None
     avg_macro_f1: float | None = None
