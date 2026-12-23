@@ -1,11 +1,15 @@
 """
-levels.py: turns raw speeds into a congestion ratio and one of four levels
-(low, normal, high, heavy).
+levels.py: turns a congestion ratio into one of four levels.
 
-Who calls this:  services/collector.py (every reading), later the API and ML code.
-Why it exists:   one single definition of "how bad is the traffic", so the
-                 collector, the API and the models can never disagree.
-                 Thresholds come from docs/reference/ml-design.md §2.
+Who calls this:  the collector, the API services and the ML code.
+Why it exists:   one single definition of "how bad is the traffic", so they can
+                 never disagree.
+
+    ratio          level     on the website
+    0.80 and up    low       Free flow
+    0.60 to 0.80   normal    Moderate
+    0.40 to 0.60   high      Slow
+    under 0.40     heavy     Jammed
 """
 
 LEVEL_THRESHOLDS = [  # (minimum ratio, level): checked from top to bottom

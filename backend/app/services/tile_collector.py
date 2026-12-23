@@ -3,10 +3,13 @@ tile_collector.py: measures every junction with traffic tiles and saves one docu
 per junction and slot to `tile_readings`, which is what the website shows.
 
 Who calls this:  scripts/collect_once.py, after the per-point collection is saved
-Why it exists:   tiles see the jam at the junction itself, which the per-point
-                 readings (collector.py) average away over a road of many km.
+Why it exists:   tiles see the jam at the junction itself, which TomTom's per-point
+                 answers average away over a road of many km.
                  The road pieces are stored too, so another score can be tried later
                  without collecting again.
+
+One run: download the map tiles (one tile covers many junctions) -> for each junction,
+find the roads within 250 m -> work out one ratio from them -> save it.
 """
 
 import logging
@@ -20,9 +23,7 @@ from app.services.tomtom import TomTomError
 
 logger = logging.getLogger(__name__)
 
-MAX_FAILED_TILES = (
-    3  # then TomTom is probably down: stop instead of waiting for each tile
-)
+MAX_FAILED_TILES = 3  # then TomTom is probably down: stop trying
 
 
 def load_junctions() -> list[dict]:
@@ -87,16 +88,16 @@ def run_tile_collection(slot_time: datetime) -> dict:
     database = get_db()
     saved = 0
     for junction in junctions:
-        if (
-            not flow_tiles.tiles_around(junction["lat"], junction["lon"])
-            <= tiles.keys()
-        ):
+        needed = flow_tiles.tiles_around(junction["lat"], junction["lon"])
+        if not needed <= tiles.keys():
             continue  # a tile is missing: half a junction would give a wrong score
         roads = flow_tiles.roads_near(junction["lat"], junction["lon"], tiles)
         if not roads:
             errors.append(f"{junction['id']}: no main road found")
             continue
         reading = make_tile_reading(junction, slot_time, roads)
+        # upsert = insert, or overwrite if this junction already has a reading for this
+        # half hour. So running twice never saves anything twice.
         database["tile_readings"].update_one(
             {"hotspot_id": junction["id"], "slot_time": slot_time},
             {"$set": reading},

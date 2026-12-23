@@ -1,8 +1,9 @@
 """
-tomtom.py: our "traffic provider": asks TomTom how fast traffic moves at a point.
+tomtom.py: asks TomTom how fast traffic moves at ONE point. Only used by the switched-off
+point_collector.py; the traffic on the website comes from flow_tiles.py.
 
-Why a separate module: if we ever switch provider, only this file changes.
-The rest of the app only uses fetch_flow(lat, lon).
+Why a separate module: the rest of the app only uses fetch_flow(lat, lon) and never
+sees TomTom's own field names.
 Temporary problems (timeouts, 429, 5xx) are retried; every attempt is counted
 so collection_runs.tomtom_requests shows the real quota use.
 """

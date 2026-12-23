@@ -2,10 +2,13 @@
 flow_tiles.py: measures traffic on the roads right around a junction, using
 TomTom's traffic map tiles (one tile covers many junctions at once).
 
-Who calls this:  services/tile_collector.py, and services/collector.py to check closures
-Why it exists:   the per-point API (tomtom.py) averages a road that can be 17 km
-                 long, which hides jams at the junction itself. Tiles split roads into
+Who calls this:  services/tile_collector.py
+Why it exists:   TomTom's per-point answers average a road that can be 17 km long,
+                 which hides jams at the junction itself. Tiles split roads into
                  pieces, so we keep only the metres inside a small circle.
+
+The part to understand is travel_time_ratio() at the end: it turns the pieces of road
+into the one number everything else is built on. The rest is map geometry.
 """
 
 import logging
@@ -126,22 +129,10 @@ def parse_tile(content: bytes) -> list[dict]:
         extent = layer["extent"]
         for feature in layer["features"]:
             properties = feature["properties"]
-            if properties.get("road_type") not in MAIN_ROADS:
-                continue
             level = properties.get("traffic_level")
-            if (
-                isinstance(level, bool)
-                or not isinstance(level, int | float)
-                or not math.isfinite(level)
-            ):
-                continue
-            geometry = feature["geometry"]
-            geom_type = geometry.get("type")
-            if geom_type == "LineString":
-                parts = [geometry["coordinates"]]
-            elif geom_type == "MultiLineString":
-                parts = geometry["coordinates"]
-            else:
+            parts = line_parts(feature["geometry"])
+            is_main_road = properties.get("road_type") in MAIN_ROADS
+            if not is_main_road or not is_number(level) or not parts:
                 continue
             lines.append(
                 {
@@ -155,6 +146,22 @@ def parse_tile(content: bytes) -> list[dict]:
                 }
             )
     return lines
+
+
+def is_number(value: object) -> bool:
+    """A real, finite number (Python counts True and False as numbers; we don't)."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return False
+    return math.isfinite(value)
+
+
+def line_parts(geometry: dict) -> list:
+    """The line(s) of a road as lists of points. Empty for anything that isn't a line."""
+    if geometry.get("type") == "LineString":
+        return [geometry["coordinates"]]
+    if geometry.get("type") == "MultiLineString":
+        return geometry["coordinates"]
+    return []
 
 
 def metres_inside(start: Point, end: Point, centre: Point, width_m: float) -> float:
@@ -213,9 +220,15 @@ def closure_is_nearby(lat: float, lon: float) -> bool:
 
 
 def travel_time_ratio(roads: list[dict]) -> float | None:
-    """Time to drive the open roads when empty / time it takes now (0.5 = twice as long).
+    """THE number of this project: time to drive these roads when empty / time it takes now.
 
-    Why not the average speed: a jam costs more time than a fast road wins back.
+    0.5 means the drive takes twice as long. Example: 300 m at 90% of the empty-road
+    speed and 200 m at 40%.
+        empty:  300 + 200              = 500
+        now:    300 / 0.9 + 200 / 0.4  = 833
+        ratio:  500 / 833              = 0.60
+    A plain average of the speeds would say 0.70. It is too kind: a jam costs more
+    time than a fast road wins back. (Dividing like this is a harmonic mean.)
     """
     open_roads = [road for road in roads if not road["closed"]]
     time_empty = sum(road["metres"] for road in open_roads)

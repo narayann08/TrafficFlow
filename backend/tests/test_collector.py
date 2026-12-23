@@ -22,7 +22,7 @@ from app.config import Settings
 from app.hotspots import load_point_hotspots as load_hotspots
 from app.main import app
 from app.routers import admin
-from app.services import collector, flow_tiles, tomtom, weather
+from app.services import collector, flow_tiles, point_collector, tomtom, weather
 from scripts import collect_once
 
 SAMPLE_FILE = Path(__file__).parent / "fixtures" / "tomtom_flow_sample.json"
@@ -53,7 +53,7 @@ def test_round_down_to_slot() -> None:
 
 
 def test_make_reading_adds_ratio_and_level() -> None:
-    reading = collector.make_reading("paldi-cross-roads", SLOT, SAMPLE_FLOW)
+    reading = point_collector.make_reading("paldi-cross-roads", SLOT, SAMPLE_FLOW)
     assert reading["congestion_ratio"] == 0.429  # 18 / 42
     assert reading["level"] == "high"
     assert reading["slot_time"] == SLOT
