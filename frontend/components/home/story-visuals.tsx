@@ -225,7 +225,7 @@ export function VerificationCard() {
             </div>
             <span className="inline-flex items-center gap-1 text-[12px] font-medium text-[var(--level-low)]">
               <CheckCircle2 className="size-3.5" strokeWidth={1.75} aria-hidden />
-              {model.data?.champion?.label ?? "Baseline"}
+              {model.data?.method === "model" && model.data.champion ? model.data.champion.label : "Baseline"}
             </span>
           </div>
         ) : (

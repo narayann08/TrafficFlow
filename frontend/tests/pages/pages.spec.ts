@@ -130,7 +130,8 @@ test("how it works says it plainly when no trained model beat the average", asyn
   const forecasts = page.locator("#forecasts")
   await expect(forecasts).toContainText("In use: Baseline (historical average)")
   await expect(forecasts).toContainText("No machine learning model beat the plain average by enough")
-  await expect(forecasts).toContainText("Compared on 9 days of readings")
+  await expect(forecasts).toContainText("Compared on 9 full days of readings")
+  await expect(forecasts.getByRole("listitem")).toHaveText([/^Time of day/]) // no bar for rain, which it doesn't use
   await expect(forecasts.getByRole("row", { name: /Gradient Boosting/ })).toContainText("3 of 5")
   await expect(forecasts.getByRole("row", { name: /Jammed/ })).toContainText("0%")
 })

@@ -36,6 +36,7 @@ const FEATURE_NAMES: Record<string, string> = {
 }
 
 const MAX_FEATURES = 8
+const MIN_SHARE_OF_LARGEST = 0.01 // an input below this would be an empty bar
 const SHORT_DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short", year: "numeric" })
 
 function formatIsoDate(isoDate: string): string {
@@ -131,15 +132,17 @@ function ComparisonTable({ data }: { data: ModelResponse }) {
   )
 }
 
-/** Inputs merged by plain name (the two time-of-day cycle inputs become one bar). */
+/** Inputs merged by plain name (the two time-of-day cycle inputs become one bar), without those that hardly matter. */
 function topInputs(items: FeatureImportance[]): { name: string; importance: number }[] {
   const merged = new Map<string, number>()
   for (const item of items) {
     const name = FEATURE_NAMES[item.feature] ?? item.feature
     merged.set(name, (merged.get(name) ?? 0) + Math.max(0, item.importance))
   }
+  const largest = Math.max(...merged.values(), 0)
   return [...merged.entries()]
     .map(([name, importance]) => ({ name, importance }))
+    .filter((input) => input.importance > largest * MIN_SHARE_OF_LARGEST)
     .sort((a, b) => b.importance - a.importance)
     .slice(0, MAX_FEATURES)
 }
@@ -238,11 +241,11 @@ export function ModelCard() {
           </p>
         )}
         <p className="mt-1 text-[13px] text-muted-foreground">
-          {isAverage ? "Compared" : "Trained"} on {training.days} days of readings ({formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.rows.toLocaleString("en-IN")} half
+          {isAverage ? "Compared" : "Trained"} on {training.days} full days of readings ({formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.rows.toLocaleString("en-IN")} half
           hours at {training.hotspots} junctions).{" "}
           {training.test_windows > 1
-            ? `All four models were tested on the newest ${training.test_days} days, in ${training.test_windows} windows one after another; for each window they learned only from the days before it. The winner must beat the baseline by at least 5% on average and in most windows.`
-            : `All four models learned from the first ${training.train_days} days and were tested on the newest ${training.test_days}, which none of them had seen. The winner must beat the baseline by at least 5%.`}
+            ? `All four models were tested on the newest ${training.test_days} days, in ${training.test_windows} windows one after another; for each window they learned only from the days before it. To be used, a model must beat the baseline by at least 5% on average and in most windows.`
+            : `All four models learned from the first ${training.train_days} days and were tested on the newest ${training.test_days}, which none of them had seen. To be used, a model must beat the baseline by at least 5%.`}
         </p>
         <ComparisonTable data={data} />
         <p className="text-[12px] leading-5 text-muted-foreground">

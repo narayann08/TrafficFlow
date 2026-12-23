@@ -133,7 +133,10 @@ const trainedModel: ModelResponse = {
     { name: "baseline", label: "Baseline (historical average)", mae_ratio: 0.047, vs_baseline_pct: 0, windows_beaten: null },
     { name: "gradient_boosting", label: "Gradient Boosting", mae_ratio: 0.046, vs_baseline_pct: 2.3, windows_beaten: 3 },
   ].map((score) => ({ ...score, mae_ratio_std: 0.01, level_accuracy: 0.82, macro_f1: 0.5, per_window: [] })),
-  feature_importance: [{ feature: "minute_of_day", importance: 0.1 }],
+  feature_importance: [
+    { feature: "minute_of_day", importance: 0.1 },
+    { feature: "rain_mm", importance: 0 },
+  ],
   confusion_matrix: [
     [90, 10, 0, 0],
     [20, 70, 10, 0],
