@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import test from "node:test"
 import { addDays, dayChipLabel, nextSlotTime } from "../lib/dates.ts"
 import { clock, clockRange, formatPercent } from "../lib/format.ts"
-import { levelMaxRatio, levelOf, routeRatio } from "../lib/levels.ts"
+import { levelMaxRatio, levelOf, routeNow } from "../lib/levels.ts"
 import { areaCentres, junctionsOnTheWay } from "../lib/route-guess.ts"
 import { matchesSearch } from "../lib/search.ts"
 import { describeWeather } from "../lib/weather.ts"
@@ -20,11 +20,12 @@ test("levels match backend thresholds exactly", () => {
   assert.equal(levelMaxRatio("heavy"), 0.4)
 })
 
-test("a route figure matches the backend: a jam counts for the time it adds", () => {
-  assert.equal(routeRatio([0.2, 0.95, 0.95]).toFixed(2), "0.42")
-  assert.equal(routeRatio([0.7]).toFixed(3), "0.700")
-  assert.equal(routeRatio([1, 1]), 1)
-  assert.ok(routeRatio([0, 1]) > 0)
+test("a route's time matches the backend: a leg is as slow as its two ends", () => {
+  assert.deepEqual(routeNow([1, 0.5], [0, 10]), { minutes: [0, 15], ratio: 10 / 15 })
+  assert.deepEqual(routeNow([1, 1, 1], [0, 10, 15]), { minutes: [0, 10, 15], ratio: 1 })
+  assert.deepEqual(routeNow([0.7], [0]), { minutes: [0], ratio: 0.7 }) // one junction: no trip
+  assert.ok(routeNow([0.95, 0.2, 0.95], [0, 10, 20]).ratio < 0.4) // a jam can't hide
+  assert.ok(Number.isFinite(routeNow([0, 0], [0, 10]).minutes[1]))
 })
 
 test("format helpers keep 12-hour clock and floor percentages", () => {

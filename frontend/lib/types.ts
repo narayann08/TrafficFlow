@@ -164,14 +164,16 @@ export interface ForecastResponse extends ModelStatus {
 
 export interface BestTimeOption {
   local_time: string // start of a 30-minute slot, IST
-  average_ratio: number // over the chosen junctions
+  average_ratio: number // the route's time on empty roads / its time when leaving now
   level: Level
+  arrival_minutes: number[] // until each junction; the last one is the whole trip (estimated)
 }
 
 export interface BestTimeResponse extends ModelStatus {
   date: string
   hotspots: string[] // in route order
-  arrival_minutes: number[] // when each junction is reached, after the first (estimated)
+  distance_km: number // by road, from the first junction to the last
+  empty_minutes: number[] // until each junction on empty roads
   options: BestTimeOption[] // best (freest) first
   best: BestTimeOption
   worst: BestTimeOption

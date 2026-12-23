@@ -17,7 +17,7 @@ from fastapi.testclient import TestClient
 from app.config import settings
 from app.ml.dataset import local_midnight_utc
 from app.routers import admin
-from app.services import predictor, weather
+from app.services import predictor, trips, weather
 from app.timeutil import today_local
 from tests.conftest import HOTSPOT_ID
 
@@ -185,84 +185,60 @@ def test_free_day_says_so() -> None:
     assert predictor.busiest_window(slots) is None
 
 
-def test_best_time_averages_the_route(
-    loaded: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def fake_day(hotspot_id: str, local_date: date) -> dict:
-        ratio = {"a": 0.9, "b": 0.5}[hotspot_id]
-        slots = [
-            {"local_time": "08:00", "predicted_ratio": ratio},
-            {"local_time": "08:30", "predicted_ratio": ratio - 0.4},
-            {"local_time": "09:00", "predicted_ratio": ratio + 0.05},
-        ]
-        return {"slots": slots}
+def fake_days(monkeypatch: pytest.MonkeyPatch, **ratios: list[float]) -> None:
+    """Forecasts of three half hours from 08:00, and 10 km between any two junctions."""
 
-    monkeypatch.setattr(predictor, "forecast_day", fake_day)
-    result = predictor.best_time(["a", "b"], today_local(), "08:00", "09:00")
-    assert [o["local_time"] for o in result["options"]] == ["08:00", "08:30"]
-    # Harmonic travel-time mean: 2 / (1/0.9 + 1/0.5) = 0.643, 2 / (1/0.5 + 1/0.1) = 0.167
-    assert result["best"] == {
-        "local_time": "08:00",
-        "average_ratio": 0.643,
-        "level": "normal",
-    }
-    assert result["worst"]["average_ratio"] == 0.167
-    assert result["worst"]["level"] == "heavy"
-
-
-def test_route_travel_ratio_penalizes_bottlenecks() -> None:
-    # A jammed junction (0.20) on a 3-junction route should read slow (~0.42),
-    # not moderate (0.70 arithmetic mean).
-    assert predictor.route_travel_ratio([0.20, 0.95, 0.95]) == pytest.approx(
-        0.422, abs=0.002
-    )
-    assert predictor.route_travel_ratio([0.65, 0.65, 0.65]) > (
-        predictor.route_travel_ratio([0.20, 0.95, 0.95])
-    )
-
-
-def test_arrival_minutes_follow_the_route(monkeypatch: pytest.MonkeyPatch) -> None:
-    places = {
-        "a": {"lat": 23.0, "lon": 72.5},
-        "b": {"lat": 23.0 + 10 / 111.2, "lon": 72.5},  # 10 km north of a
-        "c": None,  # unknown: adds no time
-    }
-    monkeypatch.setattr(predictor, "get_hotspot", places.get)
-    # 10 km x 1.3 detour at 20 km/h = 39 min
-    assert predictor.arrival_minutes(["a"]) == [0]
-    assert predictor.arrival_minutes(["a", "b"]) == [0, 39]
-    assert predictor.arrival_minutes(["a", "b", "c"]) == [0, 39, 39]
-
-
-def test_ratio_after_reads_between_slots() -> None:
-    slots = [{"predicted_ratio": r} for r in (0.8, 0.4, 0.6)]
-    assert predictor.ratio_after(slots, 0, 0) == 0.8
-    assert predictor.ratio_after(slots, 0, 15) == pytest.approx(0.6)  # halfway to 0.4
-    assert predictor.ratio_after(slots, 1, 30) == pytest.approx(0.6)
-    assert predictor.ratio_after(slots, 2, 45) == 0.6  # past the end: the last value
-
-
-def test_best_time_counts_a_later_junction_when_you_reach_it(
-    loaded: None, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    def fake_day(hotspot_id: str, local_date: date) -> dict:
-        # b is jammed at 08:30 only; a is the same all morning
-        ratios = {"a": [0.8, 0.8, 0.8], "b": [0.8, 0.2, 0.8]}[hotspot_id]
-        times = ["08:00", "08:30", "09:00"]
+    def day(hotspot_id: str, local_date: date) -> dict:
+        times = ("08:00", "08:30", "09:00")
         return {
             "slots": [
                 {"local_time": t, "predicted_ratio": r}
-                for t, r in zip(times, ratios, strict=True)
+                for t, r in zip(times, ratios[hotspot_id], strict=True)
             ]
         }
 
-    monkeypatch.setattr(predictor, "forecast_day", fake_day)
-    monkeypatch.setattr(predictor, "arrival_minutes", lambda ids: [0, 30])
+    monkeypatch.setattr(predictor, "forecast_day", day)
+    monkeypatch.setattr(trips, "road_km", lambda a, b: 10.0)
+
+
+def test_best_time_gives_the_trip_in_minutes(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_days(monkeypatch, a=[1.0, 0.5, 0.5], b=[1.0, 0.5, 0.5])
+    result = predictor.best_time(["a", "b"], today_local(), "08:30", "09:30")
+    assert result["distance_km"] == 10
+    assert result["empty_minutes"] == [0, 19.6]  # 10 km at 30.6 km/h
+    # at half the empty-road speed the same road takes twice as long
+    assert result["best"] == {
+        "local_time": "08:30",
+        "average_ratio": 0.5,
+        "level": "high",
+        "arrival_minutes": [0, 39],
+    }
+
+
+def test_best_time_counts_a_jam_when_you_reach_it(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # b is jammed at 08:30 only, and you reach it about 24 minutes after a
+    fake_days(monkeypatch, a=[0.8, 0.8, 0.8], b=[0.8, 0.2, 0.8])
     result = predictor.best_time(["a", "b"], today_local(), "08:00", "09:00")
-    # leaving at 08:00 reaches b at 08:30, in its jam; leaving at 08:30 reaches it at 09:00
     assert result["worst"]["local_time"] == "08:00"
     assert result["best"]["local_time"] == "08:30"
-    assert result["arrival_minutes"] == [0, 30]
+    # the worst trip also takes longer, so minutes and percentages never disagree
+    assert (
+        result["worst"]["arrival_minutes"][-1] > result["best"]["arrival_minutes"][-1]
+    )
+
+
+def test_best_time_at_one_junction_has_no_trip(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_days(monkeypatch, a=[0.9, 0.6, 0.7])
+    result = predictor.best_time(["a"], today_local(), "08:00", "09:30")
+    assert (result["distance_km"], result["empty_minutes"]) == (0, [0])
+    assert [o["average_ratio"] for o in result["options"]] == [0.9, 0.7, 0.6]
+    assert result["best"]["arrival_minutes"] == [0]
 
 
 def test_forecast_endpoint(client: TestClient, loaded: None) -> None:

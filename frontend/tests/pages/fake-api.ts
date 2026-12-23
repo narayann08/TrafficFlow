@@ -222,9 +222,14 @@ function forecast(id: string, date: string): ForecastResponse {
 function bestTime(ids: string[], date: string, from: string, to: string): BestTimeResponse {
   const options: BestTimeOption[] = Array.from({ length: 48 }, (_, slot) => slot)
     .filter((slot) => time(slot) >= from && time(slot) < to)
-    .map((slot) => ({ local_time: time(slot), average_ratio: usualRatio(slot), level: levelOf(usualRatio(slot)) }))
+    .map((slot) => ({
+      local_time: time(slot),
+      average_ratio: usualRatio(slot),
+      level: levelOf(usualRatio(slot)),
+      arrival_minutes: ids.map((_, index) => Math.round((index * 10) / usualRatio(slot))),
+    }))
     .sort((a, b) => b.average_ratio - a.average_ratio)
-  return { ...STATUS, date, hotspots: ids, arrival_minutes: ids.map((_, index) => index * 9), options, best: options[0], worst: options[options.length - 1] }
+  return { ...STATUS, date, hotspots: ids, distance_km: (ids.length - 1) * 5.1, empty_minutes: ids.map((_, index) => index * 10), options, best: options[0], worst: options[options.length - 1] }
 }
 
 /** The answer for one API address, or null if the API has no such page. */

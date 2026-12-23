@@ -116,9 +116,13 @@ test("a shared plan opens with its answer, without junctions that don't exist", 
   await expect(route.getByRole("listitem")).toHaveCount(2)
   await expect(page.getByRole("heading", { name: "Leave at 5 pm" })).toBeVisible()
   await expect(page.getByRole("main")).toContainText("Avoid 7:30 pm")
+  // two junctions make a trip, with its time and distance; one doesn't
+  await expect(page.getByRole("main")).toContainText(/your route should take about \d+\s?min|quickest: about \d+\s?min/)
+  await expect(page.getByRole("table")).toContainText("From Paldi Cross Roads to Airport Circle, 5.1")
 
   await route.getByRole("button", { name: "Remove Paldi Cross Roads" }).click()
   await expect(route.getByRole("listitem")).toHaveCount(1)
+  await expect(page.getByRole("table")).toContainText("Speed at this junction")
 })
 
 test("how it works shows the rush hours' accuracy, not only the flattering one", async ({ page }) => {

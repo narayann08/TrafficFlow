@@ -9,6 +9,7 @@
  * percentage as everywhere else on the site. Then, for windows longer than 2 hours,
  * every half hour as a bar of that speed (taller is freer), the best one in the
  * accent colour. Last, for a route, when each junction is reached, as a small timeline.
+ * A route of two or three junctions also gets its trip time in minutes, everywhere above.
  */
 
 import { Check, Link2, TriangleAlert } from "lucide-react"
@@ -51,6 +52,11 @@ function isWorthWaiting(sooner: BestTimeOption, later: BestTimeOption): boolean 
   return slowdown(sooner.average_ratio) - slowdown(later.average_ratio) >= WORTH_WAITING
 }
 
+/** "about 17 min": the whole trip, from the first junction to the last. */
+function aboutMinutes(option: BestTimeOption): string {
+  return `about ${option.arrival_minutes[option.arrival_minutes.length - 1]}\u00a0min`
+}
+
 /** The end of a half hour: "21:30" -> "22:00", "23:30" -> "24:00". */
 function slotEnd(time: string): string {
   const [hours, minutes] = time.split(":").map(Number)
@@ -90,6 +96,7 @@ function OptionTooltip({ active, payload }: { active?: boolean; payload?: { payl
   if (!active || !option) return null
   return (
     <ChartTooltip title={`Leave at ${clock(option.local_time)}`}>
+      {option.arrival_minutes.length > 1 && <TooltipRow label="Trip" value={aboutMinutes(option)} />}
       <TooltipRow label="Speed vs empty road" value={formatPercent(option.average_ratio)} />
       <LevelTag level={option.level} className="pt-0.5 text-[12px]" />
     </ChartTooltip>
@@ -109,6 +116,9 @@ function Row({ label, option, isBest, time }: { label: string; option: BestTimeO
       <td className="hidden py-3 pr-4 sm:table-cell">
         <LevelTag level={option.level} />
       </td>
+      {option.arrival_minutes.length > 1 && (
+        <td className="readout py-3 pr-3 text-right font-semibold sm:pr-6">{option.arrival_minutes[option.arrival_minutes.length - 1]}&nbsp;min</td>
+      )}
       <td className="readout py-3 text-right font-semibold">{formatPercent(option.average_ratio)}</td>
     </tr>
   )
@@ -156,14 +166,14 @@ function ShareLink({ plan }: { plan: SharedPlan }) {
 
 /**
  * The route as a timeline: each junction with the minutes after leaving the first
- * that you'd reach it, which is when its forecast is read. The minutes are an
- * estimate from the distance at city speeds.
+ * that you'd reach it, which is when its forecast is read.
  */
-function RouteTimeline({ names, minutes }: { names: string[]; minutes: number[] }) {
+function RouteTimeline({ names, option }: { names: string[]; option: BestTimeOption }) {
+  const minutes = option.arrival_minutes
   if (minutes.length !== names.length) return null
   return (
     <div className="space-y-2">
-      <p className="text-[13px] text-soft">Each junction is counted when you&apos;d reach it</p>
+      <p className="text-[13px] text-soft">Leaving at {clock(option.local_time)}, each junction is counted when you&apos;d reach it</p>
       <ol className="flex flex-wrap items-start gap-y-3 text-[13px]">
         {names.map((name, index) => (
           <li key={`${name}-${index}`} className="flex items-start">
@@ -233,13 +243,13 @@ export function BestTimeResult({
   /** The route's junction names, in order. */
   names: string[]
 }) {
+  const isRoute = junctionCount > 1
   const inTimeOrder = [...data.options].sort((a, b) => a.local_time.localeCompare(b.local_time))
   if (inTimeOrder.length === 0) return null
   const windowText = clockRange(inTimeOrder[0].local_time, slotEnd(inTimeOrder[inTimeOrder.length - 1].local_time))
   // A later time is only worth waiting for when it is clearly freer.
   const isFlat = !isWorthWaiting(data.worst, data.best)
-  const subject = junctionCount > 1 ? "your route" : "this junction"
-  const where = junctionCount > 1 ? "on your route" : "at this junction"
+  const where = isRoute ? "on your route" : "at this junction"
   const soonest = inTimeOrder[0]
   // the soonest half hour is as good as the best one: no reason to wait
   const goNow = !isFlat && soonest.local_time !== data.best.local_time && !isWorthWaiting(soonest, data.best)
@@ -251,20 +261,28 @@ export function BestTimeResult({
   const nowIsSlower = liveNow ? isWorthWaiting(liveNow, data.best) : null
 
   // The answer in words: the sign says when to leave and when not to; the table below has the figures.
-  const avoid = `Avoid ${clock(data.worst.local_time)}, the busiest half hour.`
+  const avoid = `Avoid ${clock(data.worst.local_time)}, the busiest half hour${isRoute ? `: ${aboutMinutes(data.worst)}` : ""}.`
   const answer: { title: string; detail: string; option: BestTimeOption } = isFlat
     ? {
         title: "Any time works",
-        detail: `Traffic ${where} should stay about the same all through this window, so there's no better time to wait for.`,
+        detail: isRoute
+          ? `Your route should take ${aboutMinutes(soonest)} all through this window, so there's no better time to wait for.`
+          : "Traffic at this junction should stay about the same all through this window, so there's no better time to wait for.",
         option: soonest,
       }
     : goNow
       ? {
           title: isToday ? "Leave when you're ready" : `Leave at ${clock(soonest.local_time)}`,
-          detail: `${isToday ? `Leaving at ${clock(soonest.local_time)}` : "That"} is almost as free as the best time, so there's no need to wait. ${avoid}`,
+          detail: isRoute
+            ? `Leaving at ${clock(soonest.local_time)}, your route should take ${aboutMinutes(soonest)}, almost as little as at the best time. ${avoid}`
+            : `${isToday ? `Leaving at ${clock(soonest.local_time)}` : "That"} is almost as free as the best time, so there's no need to wait. ${avoid}`,
           option: soonest,
         }
-      : { title: `Leave at ${clock(data.best.local_time)}`, detail: `That's when ${subject} should be freest. ${avoid}`, option: data.best }
+      : {
+          title: `Leave at ${clock(data.best.local_time)}`,
+          detail: `${isRoute ? `That's when your route should be quickest: ${aboutMinutes(data.best)}.` : "That's when this junction should be freest."} ${avoid}`,
+          option: data.best,
+        }
 
   return (
     <section className="panel overflow-hidden" aria-live="polite">
@@ -272,7 +290,12 @@ export function BestTimeResult({
       <div className="space-y-6 p-5 sm:p-6">
         {liveNow && (
           <p className="text-[15px] leading-6 text-soft">
-            {nowIsSlower ? (
+            {nowIsSlower && isRoute ? (
+              <>
+                Right now your route takes <span className="font-semibold text-foreground">{aboutMinutes(liveNow)}</span>. At{" "}
+                {clock(data.best.local_time)} it should take {aboutMinutes(data.best)}.
+              </>
+            ) : nowIsSlower ? (
               <>
                 Right now traffic {where} moves at{" "}
                 <span className="font-semibold text-foreground">{formatPercent(liveNow.average_ratio)} of empty-road speed</span>. At{" "}
@@ -292,13 +315,16 @@ export function BestTimeResult({
 
         <table className="w-full text-sm">
           <caption className="pb-2 text-left text-[13px] leading-5 text-soft">
-            Speed {where}, compared with empty roads
+            {isRoute
+              ? `From ${names[0]} to ${names[names.length - 1]}, ${data.distance_km}\u00a0km: how long it takes, and the speed compared with empty roads`
+              : "Speed at this junction, compared with empty roads"}
           </caption>
           <thead className="sr-only">
             <tr>
               <th>When</th>
               <th>Leave at</th>
               <th>Level</th>
+              {isRoute && <th>Trip time</th>}
               <th>Speed vs empty road</th>
             </tr>
           </thead>
@@ -352,9 +378,14 @@ export function BestTimeResult({
             </div>
           </div>
         )}
-        {junctionCount > 1 && <RouteTimeline names={names} minutes={data.arrival_minutes} />}
+        {isRoute && <RouteTimeline names={names} option={answer.option} />}
         <ShareLink plan={share} />
-        <p className="text-[12px] leading-5 text-muted-foreground">{methodNote(data)}</p>
+        <p className="text-[12px] leading-5 text-muted-foreground">
+          {isRoute
+            ? "Trip times are estimates by car between your first and last junction, not from door to door."
+            : "Add the next junction on your way to see how long the trip takes."}{" "}
+          {methodNote(data)}
+        </p>
       </div>
     </section>
   )

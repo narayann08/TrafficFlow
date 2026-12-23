@@ -173,14 +173,16 @@ class ForecastResponse(ModelStatus):
 
 class BestTimeOption(BaseModel):
     local_time: str
-    average_ratio: float
+    average_ratio: float  # the route's empty-road time / its time when leaving now
     level: Level
+    arrival_minutes: list[int]  # until each junction; the last one is the trip
 
 
 class BestTimeResponse(ModelStatus):
     date: str
     hotspots: list[str]  # in route order
-    arrival_minutes: list[int]  # when each junction is reached, after the first
+    distance_km: float  # by road, from the first junction to the last
+    empty_minutes: list[float]  # until each junction on empty roads
     options: list[BestTimeOption]  # best (freest) first
     best: BestTimeOption
     worst: BestTimeOption

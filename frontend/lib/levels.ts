@@ -63,10 +63,17 @@ export function tint(color: string, percent: number): string {
 const MIN_ROUTE_RATIO = 0.05
 
 /**
- * One figure for a route: a jammed junction counts for the time it adds, so it can't
- * hide behind freer ones. The same rule as route_travel_ratio() in the backend's predictor.py.
+ * How long a route takes at one moment's readings, and its speed against empty roads.
+ * `emptyMinutes` is when each junction is reached on empty roads. A leg is as slow as its
+ * two ends, so a jam counts for the time it adds. The same sum as drive() in the backend's trips.py.
  */
-export function routeRatio(ratios: number[]): number {
-  const slowdown = ratios.reduce((sum, ratio) => sum + 1 / Math.max(ratio, MIN_ROUTE_RATIO), 0)
-  return Math.min(ratios.length / slowdown, 1)
+export function routeNow(ratios: number[], emptyMinutes: number[]): { minutes: number[]; ratio: number } {
+  const slowness = ratios.map((ratio) => 1 / Math.max(ratio, MIN_ROUTE_RATIO))
+  const minutes = [0]
+  for (let index = 1; index < ratios.length; index++) {
+    const leg = emptyMinutes[index] - emptyMinutes[index - 1]
+    minutes.push(minutes[index - 1] + (leg * (slowness[index - 1] + slowness[index])) / 2)
+  }
+  const total = minutes[minutes.length - 1]
+  return { minutes, ratio: total === 0 ? ratios[0] : Math.min(emptyMinutes[ratios.length - 1] / total, 1) }
 }

@@ -31,7 +31,7 @@ import { ApiError } from "@/lib/api"
 import { addDays, FORECAST_DAYS, nextSlotTime } from "@/lib/dates"
 import { clock } from "@/lib/format"
 import { daysBetween, readPlanLink } from "@/lib/plan-link"
-import { levelOf, routeRatio } from "@/lib/levels"
+import { levelOf, routeNow } from "@/lib/levels"
 import type { BestTimeOption, LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
@@ -55,7 +55,7 @@ const HOW_IT_WORKS = [
   { title: "Choose a day and when you could leave", text: "Any day from today to six days ahead, and the earliest and latest you could set off." },
   {
     title: "Every half hour is compared",
-    text: "For each half hour you could leave, each junction's forecast is read at the time you would reach it, and a jam counts for the time it adds. The freest half hour is your time to leave; the slowest is the one to avoid.",
+    text: "For each half hour you could leave, each junction's forecast is read at the time you would reach it, and a jam counts for the time it adds. You get the time to leave, the one to avoid and, for two or three junctions, how long the trip takes.",
   },
 ]
 
@@ -126,11 +126,12 @@ function GettingStarted({ junctions, onStart }: { junctions: LiveHotspot[]; onSt
 }
 
 /** The latest fresh readings of the chosen junctions, combined like the forecast: "right now". */
-function liveRoute(hotspots: LiveHotspot[], ids: string[]): BestTimeOption | null {
-  const fresh = hotspots.filter((hotspot) => ids.includes(hotspot.id) && !hotspot.is_stale)
+function liveRoute(hotspots: LiveHotspot[], ids: string[], emptyMinutes: number[]): BestTimeOption | null {
+  const inOrder = ids.map((id) => hotspots.find((hotspot) => hotspot.id === id))
+  const fresh = inOrder.filter((hotspot) => hotspot !== undefined && !hotspot.is_stale) as LiveHotspot[]
   if (fresh.length !== ids.length) return null // a missing junction would skew the figure
-  const ratio = routeRatio(fresh.map((hotspot) => hotspot.congestion_ratio))
-  return { local_time: fresh[0].local_time, average_ratio: ratio, level: levelOf(ratio) }
+  const { minutes, ratio } = routeNow(fresh.map((hotspot) => hotspot.congestion_ratio), emptyMinutes)
+  return { local_time: fresh[0].local_time, average_ratio: ratio, level: levelOf(ratio), arrival_minutes: minutes.map(Math.round) }
 }
 
 function Result({
@@ -178,7 +179,7 @@ function Result({
         isToday={isToday}
         share={{ ids, date, from, to }}
         names={ids.map((id) => hotspots.find((hotspot) => hotspot.id === id)?.name ?? id)}
-        liveNow={isToday ? liveRoute(hotspots, ids) : null}
+        liveNow={isToday ? liveRoute(hotspots, ids, data.empty_minutes) : null}
       />
     </div>
   )

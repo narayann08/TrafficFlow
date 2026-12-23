@@ -17,7 +17,7 @@ A new champion is picked up within 10 minutes, without restarting the server.
 import logging
 import threading
 from datetime import UTC, date, datetime, timedelta
-from itertools import pairwise
+from itertools import accumulate, pairwise
 
 import numpy as np
 import pandas as pd
@@ -25,7 +25,6 @@ import pandas as pd
 from app.config import settings
 from app.db import get_db
 from app.errors import ApiError
-from app.hotspots import get_hotspot
 from app.levels import ratio_to_level
 from app.ml import model_store
 from app.ml.baseline import (
@@ -43,7 +42,7 @@ from app.ml.dataset import (
 )
 from app.ml.features import RAIN_THRESHOLD_MM, build_features
 from app.ml.train import MODEL_LABELS
-from app.services import days, slow_times, weather
+from app.services import days, slow_times, trips, weather
 from app.timeutil import to_local_hhmm, today_local
 
 logger = logging.getLogger(__name__)
@@ -477,84 +476,26 @@ def make_hints(
     return notes[:MAX_HINTS]
 
 
-# Reaching the later junctions of a route takes time: they are counted when you get there.
-ROAD_DETOUR = 1.3  # roads are about this much longer than the straight line
-CITY_SPEED_KMH = 20  # a typical Ahmedabad driving speed, to turn distance into minutes
-EARTH_RADIUS_KM = 6371
-MIN_ROUTE_RATIO = 0.05  # matches flow_tiles.MIN_RATIO so harmonic travel time stays finite
-
-
-def route_travel_ratio(ratios: list[float]) -> float:
-    """Harmonic travel-time ratio across junctions: jams count for the time they add.
-
-    Matches flow_tiles.travel_time_ratio(): [0.20, 0.95, 0.95] -> 0.42 (slow),
-    instead of hiding a jammed bottleneck inside an arithmetic average of 0.70.
-    """
-    slowdown = sum(1.0 / max(ratio, MIN_ROUTE_RATIO) for ratio in ratios)
-    return min(len(ratios) / slowdown, 1.0)
-
-
-def straight_km(a: dict, b: dict) -> float:
-    """Straight-line distance between two junctions (haversine)."""
-    lat1, lon1, lat2, lon2 = map(np.radians, (a["lat"], a["lon"], b["lat"], b["lon"]))
-    h = (
-        np.sin((lat2 - lat1) / 2) ** 2
-        + np.cos(lat1) * np.cos(lat2) * np.sin((lon2 - lon1) / 2) ** 2
-    )
-    return float(2 * EARTH_RADIUS_KM * np.arcsin(np.sqrt(h)))
-
-
-def arrival_minutes(hotspot_ids: list[str]) -> list[int]:
-    """Minutes after leaving the first junction that you reach each one, in route order.
-
-    A rough estimate: the straight line, made longer for the roads' detours, at a
-    typical city speed. A junction without coordinates adds no time.
-    """
-    junctions = [get_hotspot(hotspot_id) for hotspot_id in hotspot_ids]
-    minutes, total = [0], 0.0
-    for before, after in pairwise(junctions):
-        if before and after:
-            total += straight_km(before, after) * ROAD_DETOUR / CITY_SPEED_KMH * 60
-        minutes.append(round(total))
-    return minutes
-
-
-def ratio_after(slots: list[dict], index: int, minutes: int) -> float:
-    """The forecast `minutes` after slot `index`, between the two slots around it.
-
-    Past the last slot of the day it keeps the last value."""
-    position = index + minutes / settings.collect_interval_min
-    low = min(int(position), len(slots) - 1)
-    high = min(low + 1, len(slots) - 1)
-    share = position - int(position) if low < len(slots) - 1 else 0.0
-    return (1 - share) * slots[low]["predicted_ratio"] + share * slots[high][
-        "predicted_ratio"
-    ]
-
-
 def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) -> dict:
     """The freest and busiest time to leave on a route of 1-3 junctions, in a window.
 
     For each slot you could leave in, each junction's forecast is read at the time
-    you would reach it (see arrival_minutes), and combined by harmonic travel time
-    so one jammed bottleneck is not hidden by freer junctions.
+    you would reach it, and a jam counts for the time it adds (see trips.drive).
     """
-    per_hotspot = [forecast_day(h, local_date)["slots"] for h in hotspot_ids]
-    arrivals = arrival_minutes(hotspot_ids)
+    forecasts = [forecast_day(h, local_date)["slots"] for h in hotspot_ids]
+    km = [trips.road_km(a, b) for a, b in pairwise(hotspot_ids)]
+    legs = [trips.empty_minutes(leg) for leg in km]
     options = []
-    for index, slot in enumerate(per_hotspot[0]):
+    for index, slot in enumerate(forecasts[0]):
         local_time = slot["local_time"]
         if start <= local_time < end:  # "HH:MM" strings compare correctly
-            ratios = [
-                ratio_after(slots, index, minutes)
-                for slots, minutes in zip(per_hotspot, arrivals, strict=True)
-            ]
-            combined = route_travel_ratio(ratios)
+            minutes, ratio = trips.drive(legs, forecasts, index)
             options.append(
                 {
                     "local_time": local_time,
-                    "average_ratio": round(combined, 3),
-                    "level": ratio_to_level(combined),
+                    "average_ratio": round(ratio, 3),
+                    "level": ratio_to_level(ratio),
+                    "arrival_minutes": [round(m) for m in minutes],
                 }
             )
     # best (freest) first; sorted() keeps time order for equal averages
@@ -562,7 +503,8 @@ def best_time(hotspot_ids: list[str], local_date: date, start: str, end: str) ->
     return {
         "date": local_date.isoformat(),
         "hotspots": hotspot_ids,
-        "arrival_minutes": arrivals,
+        "distance_km": round(sum(km), 1),
+        "empty_minutes": [round(m, 1) for m in accumulate(legs, initial=0.0)],
         **status(),
         "options": ranked,
         "best": ranked[0],
