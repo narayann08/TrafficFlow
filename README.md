@@ -18,7 +18,7 @@ Every number on the website comes from a real reading, or is labelled as a forec
 
 - **Live city view (`/`):** Interactive Leaflet map + ranked junction list you can search in English or Gujarati, live weather, starred commute junctions stored locally on your device, and today's city-wide traffic curve against a usual day for the same weekday.
 - **Junction detail (`/hotspots/[id]`):** Live congestion vs. usual for this weekday and hour, 250 m measured-roads map, slowest-quarter road metric, 24-hour and 7-day history charts, 7-day forecast chart with busiest window and contextual hints, and a 7×24 typical-week heatmap.
-- **Trip planner (`/plan`):** Pick up to 3 junctions in route order (or fill them in from start/end areas), choose a day (today + 6 days) and departure window, and get the freest half hour to leave. Each junction is counted when you would reach it, and a jammed one weighs as much as the time it costs. Plans have links you can share.
+- **Trip planner (`/plan`):** Pick up to 3 junctions in route order (or fill them in from start/end areas), choose a day (today + 6 days) and departure window, and get the freest half hour to leave, with the trip's time in minutes for two or three junctions. Each junction is counted when you would reach it, and a jammed one weighs as much as the time it costs. Plans have links you can share.
 - **How it works & tracked accuracy (`/model`):** Live data collection counts, walk-forward comparison across four models (Baseline, KNN, Random Forest, Gradient Boosting), what the forecast relies on most, how often each level was predicted right, and nightly "Were we right?" accuracy tracking.
 
 ---
@@ -61,6 +61,7 @@ flowchart LR
   - **Slow (`high`):** 40% – 59%
   - **Jammed (`heavy`):** < 40%
 - **Honest ML gate:** Four models (`Baseline`, `KNN`, `Random Forest`, `HistGradientBoostingRegressor` with L1 loss and native categoricals) are tuned with date-grouped expanding CV and evaluated across walk-forward unseen test windows. An ML model only becomes champion if it beats the historical-average baseline by **≥ 5% MAE** on average **and** wins more than half of the test windows. Whenever none does, the forecast is the historical average itself (`method: "baseline"`), worked out again every day from the last 4 weeks. Automatic training starts at 14 full days of readings.
+- **Trip times:** The road distance between two junctions (OpenStreetMap, measured with OSRM) at 30.6 km/h, slowed by the forecast at both ends at the time you pass them. 30.6 km/h is Ahmedabad's empty-road speed, worked out from the rush-hour figures in TomTom's Traffic Index for 2025. They are estimates by car, from the first junction to the last.
 - **Tracked accuracy:** Forecasts for every junction are snapshotted once per IST day and scored the next day against collected readings (`forecast_scores`), shown publicly on `/model`.
 
 ---
@@ -149,6 +150,7 @@ npm run test:pages   # builds the site, then tests it in your installed Chrome w
 | Compare all 4 ML models (read-only) | `python -m scripts.train_models --dry-run` |
 | Train & save champion (weekly rule) | `python -m scripts.train_models --weekly` |
 | Snapshot today & score yesterday | `python -m scripts.daily_forecasts` |
+| Measure the road distances again, after changing the junctions | `python -m scripts.road_distances --write` |
 | Back up the whole database (private folder) | `python -m scripts.backup` |
 | List or roll back model versions | `python -m scripts.set_champion --list` |
 
@@ -165,9 +167,10 @@ TrafficFlow/
 │   │   ├── main.py, config.py, db.py, errors.py, levels.py, hotspots.py, protection.py, schemas.py, timeutil.py
 │   │   ├── routers/        # health, hotspots, traffic, forecast, model, admin
 │   │   ├── services/       # collector, tile_collector, flow_tiles, tomtom, weather, days,
-│   │   │                   # traffic_data, slow_times, predictor, accuracy
+│   │   │                   # traffic_data, slow_times, predictor, trips, accuracy
 │   │   └── ml/             # dataset, features, baseline, evaluate, train, model_store
-│   ├── data/               # tile_junctions.json (40 junctions), special_days.csv, hotspots.json (10 for comparing methods)
+│   ├── data/               # tile_junctions.json (40 junctions), road_distances.json, special_days.csv,
+│   │                       # hotspots.json (10 for comparing methods)
 │   ├── scripts/            # CLI entry points for GitHub Actions & maintenance
 │   ├── tests/              # pytest suite (mongomock + fixtures, zero external calls)
 │   ├── pyproject.toml
@@ -201,7 +204,7 @@ TrafficFlow/
 
 - **Traffic data:** © [TomTom](https://www.tomtom.com). Raw readings are stored privately for non-commercial evaluation/training and are never redistributed or committed to git. *(Before public or commercial operation, obtain written permission under TomTom's Terms or swap the provider in `backend/app/services/tomtom.py` / `flow_tiles.py`.)*
 - **Weather:** Weather data by [Open-Meteo.com](https://open-meteo.com) ([CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)).
-- **Base map:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL).
+- **Base map and road distances:** © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). The distances were measured with [OSRM](https://project-osrm.org); `backend/data/road_distances.json` is under the ODbL, not this repo's MIT License.
 - **Disclaimer:** Forecasts are statistical estimates based on historical patterns, holidays, and weather forecasts. Accidents, sudden roadworks, and unscheduled events cannot be predicted. **Do not use this app while driving.**
 
 ---
