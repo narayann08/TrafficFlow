@@ -7,6 +7,7 @@
 
 import dynamic from "next/dynamic"
 import type { JunctionMapProps } from "@/components/map/junction-map-inner"
+import { PanelErrorBoundary } from "@/components/states/panel-error-boundary"
 import { cn } from "@/lib/utils"
 
 const JunctionMapInner = dynamic(() => import("./junction-map-inner"), {
@@ -18,8 +19,10 @@ export function JunctionMap({ className, ...props }: JunctionMapProps & { classN
   return (
     <figure className={cn("panel flex flex-col overflow-hidden p-0", className)}>
       {/* `relative z-0` keeps Leaflet's high z-index panes below the header. Beside a taller panel it fills the height. */}
-      <div className="relative z-0 min-h-64 w-full flex-1" role="img" aria-label={`Map of ${props.name} with the 250 metre area its readings cover`}>
-        <JunctionMapInner key={`${props.lat},${props.lon}`} {...props} />
+      <div className="relative z-0 min-h-64 w-full flex-1" role="region" aria-label={`Map of ${props.name} with the 250 metre area its readings cover`}>
+        <PanelErrorBoundary title="The junction map could not load">
+          <JunctionMapInner key={`${props.lat},${props.lon}`} {...props} />
+        </PanelErrorBoundary>
       </div>
       <figcaption className="border-t border-border px-4 py-2.5 text-[12px] leading-5 text-muted-foreground">
         Readings cover the main roads inside the circle, 250&nbsp;m around the junction.

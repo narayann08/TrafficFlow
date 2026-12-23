@@ -7,6 +7,7 @@
 
 import dynamic from "next/dynamic"
 import type { TrafficMapProps } from "@/components/map/traffic-map-inner"
+import { PanelErrorBoundary } from "@/components/states/panel-error-boundary"
 
 const TrafficMapInner = dynamic(() => import("./traffic-map-inner"), {
   ssr: false,
@@ -17,7 +18,9 @@ export function TrafficMap(props: TrafficMapProps) {
   // `relative z-0` keeps Leaflet's high z-index panes below the header and panels.
   return (
     <div className="relative z-0 h-full w-full">
-      <TrafficMapInner {...props} />
+      <PanelErrorBoundary title="The live map could not load">
+        <TrafficMapInner {...props} />
+      </PanelErrorBoundary>
     </div>
   )
 }
