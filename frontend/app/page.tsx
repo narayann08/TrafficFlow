@@ -1,11 +1,11 @@
 "use client"
 
 /**
- * page.tsx (/): the home page, which is also the live view. Ahmedabad drawn at this
- * hour, with the city's state as the headline and the live map tool standing in
- * the scene; then the visitor's starred junctions, what TrafficFlow is, the four
- * steps behind it, what the percentages mean, common questions, and a closing sign
- * pointing to the planner.
+ * page.tsx (/): the home page, which is also the live view. The visitor's starred
+ * junctions, when there are any; then Ahmedabad drawn at this hour, with the city's
+ * state as the headline and the live map tool standing in the scene; what TrafficFlow
+ * is, the four steps behind it, what the percentages mean, common questions, and a
+ * closing sign pointing to the planner.
  * Data: GET /api/traffic/live (useLive); sections fetch the rest themselves.
  */
 
@@ -80,8 +80,11 @@ export default function LivePage() {
   // one gap between every section after the hero, and the same before the footer (its own mt-16 plus pb)
   return (
     <div className="flex flex-col gap-20 lg:gap-28 lg:pb-8">
-      <HomeHero live={data} />
-      <YourJunctions hotspots={data.hotspots} />
+      {/* starred junctions come first: they are what a returning visitor opened the page for */}
+      <div className="flex flex-col gap-6 sm:gap-8">
+        <YourJunctions hotspots={data.hotspots} />
+        <HomeHero live={data} />
+      </div>
       <WhatItIs hotspots={data.hotspots} />
       <WhatTrafficFlowDoes live={data} />
       <LevelScale hotspots={data.hotspots} />
