@@ -5,7 +5,7 @@
  */
 
 import { expect, test, type Page } from "@playwright/test"
-import { fakeApi, NOTE } from "./fake-api"
+import { fakeApi, NOTE, NOW } from "./fake-api"
 
 const PAGES = ["/", "/plan", "/model", "/hotspots/paldi-cross-roads"]
 const PHONE = { width: 375, height: 740 }
@@ -135,6 +135,44 @@ test("a shared plan opens with its answer, without junctions that don't exist", 
   await expect(page.getByRole("table")).toContainText("Speed at this junction")
 })
 
+test("a shared plan keeps its day after a reload, and says so when that day is over", async ({ page }) => {
+  await fakeApi(page)
+  const link = (date: string) => `/plan?junctions=paldi-cross-roads&date=${date}&from=17:00&to=20:00`
+  await page.goto(link("2026-12-24"))
+  await expect(page.getByRole("heading", { name: "Leave at 5 pm" })).toBeVisible()
+  await page.reload()
+  await expect(page.getByRole("radio", { name: "Tomorrow" })).toBeChecked()
+  await expect(page.getByRole("heading", { name: "Leave at 5 pm" })).toBeVisible()
+  // the visitor's own change makes it their plan, so the link leaves the address
+  await page.getByRole("radio", { name: "Today" }).click()
+  await expect(page).toHaveURL(/\/plan$/)
+
+  await page.goto(link("2026-12-20"))
+  await expect(page.getByRole("main")).toContainText("The plan you were sent is for Sunday, 20 December, which can't be forecast now")
+  await expect(page.getByRole("radio", { name: "Today" })).toBeChecked()
+})
+
+test("on a phone, the planner's one-click start brings the answer into view", async ({ page }) => {
+  await fakeApi(page)
+  await page.setViewportSize(PHONE)
+  await page.goto("/plan")
+  await page.getByRole("button", { name: /^Try / }).click()
+  await expect(page.getByRole("heading", { name: /^Leave at/ })).toBeInViewport()
+})
+
+test("a link to a part of a page lands there, also when the data comes later", async ({ page }) => {
+  const server = await fakeApi(page)
+  server.delayMs = 500
+  for (const link of ["/#live-map", "/#questions", "/model#check", "/model#sources"]) {
+    await page.goto("about:blank") // else the next link of the same page would not load it again
+    await page.goto(link)
+    await expect(page.locator("[aria-busy=true]")).toHaveCount(0)
+    const part = page.locator(link.slice(link.indexOf("#")))
+    await expect.poll(async () => Math.round((await part.boundingBox())?.y ?? -1), { message: link }).toBeGreaterThanOrEqual(56) // under the top bar
+    expect((await part.boundingBox())?.y, link).toBeLessThan(110)
+  }
+})
+
 test("how it works shows the rush hours' accuracy, not only the flattering one", async ({ page }) => {
   await fakeApi(page)
   await page.goto("/model")
@@ -151,7 +189,7 @@ test("how it works says it plainly when no trained model beat the average", asyn
   const forecasts = page.locator("#forecasts")
   await expect(forecasts).toContainText("In use: Baseline (historical average)")
   await expect(forecasts).toContainText("No machine learning model beat the plain average by enough")
-  await expect(forecasts).toContainText("Compared on 9 full days of readings")
+  await expect(forecasts).toContainText("Compared on the readings of 13 Dec 2026 to 22 Dec 2026, 9 of them full days")
   await expect(forecasts.getByRole("listitem")).toHaveText([/^Time of day/]) // no bar for rain, which it doesn't use
   await expect(forecasts.getByRole("row", { name: /Gradient Boosting/ })).toContainText("3 of 5")
   await expect(forecasts.getByRole("row", { name: /Jammed/ })).toContainText("0%")
@@ -166,6 +204,19 @@ test("when the server is down the page says so, and recovers on retry", async ({
   server.isDown = false
   await page.getByRole("button", { name: /retry|try again/i }).click()
   await expect(page.getByRole("heading", { level: 1 })).toContainText("Ahmedabad is")
+})
+
+test("after a long outage the page comes back by itself within a minute", async ({ page }) => {
+  await page.clock.install({ time: NOW })
+  const server = await fakeApi(page)
+  server.isDown = true
+  await page.goto("/")
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("retries on its own every minute")
+  for (let minute = 0; minute < 10; minute++) await page.clock.runFor(60_000)
+  server.isDown = false
+  await page.clock.runFor(61_000)
+  await expect(page.getByRole("heading", { level: 1 })).toContainText("Ahmedabad is")
+  await expect(page.getByRole("banner")).toContainText("2:38 pm reading")
 })
 
 test("the phone menu opens and leads to the planner", async ({ page }) => {

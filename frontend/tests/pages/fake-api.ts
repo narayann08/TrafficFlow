@@ -266,10 +266,11 @@ const json = (route: Route, status: number, body: object) =>
 /**
  * Fixes the clock and answers every API request. Requests to other sites (the map)
  * are refused, so the tests need no internet. `server.isDown = true` turns the API off,
- * `server.isTrained = true` answers as after the first training.
+ * `server.isTrained = true` answers as after the first training, and `server.delayMs`
+ * makes every answer slow.
  */
-export async function fakeApi(page: Page): Promise<{ isDown: boolean; isTrained: boolean }> {
-  const server = { isDown: false, isTrained: false }
+export async function fakeApi(page: Page): Promise<{ isDown: boolean; isTrained: boolean; delayMs: number }> {
+  const server = { isDown: false, isTrained: false, delayMs: 0 }
   await page.clock.setFixedTime(NOW)
   await page.route(
     (url) => url.hostname !== "localhost",
@@ -277,8 +278,9 @@ export async function fakeApi(page: Page): Promise<{ isDown: boolean; isTrained:
   )
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
-    (route) => {
+    async (route) => {
       if (server.isDown) return route.abort()
+      if (server.delayMs) await new Promise((resolve) => setTimeout(resolve, server.delayMs))
       const url = new URL(route.request().url())
       const body = server.isTrained && url.pathname === "/api/model" ? trainedModel : answer(url)
       if (body) return json(route, 200, body)

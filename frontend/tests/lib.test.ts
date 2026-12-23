@@ -60,6 +60,16 @@ test("search matches Ahmedabad phrasing and ignores junction filler words", () =
   assert.equal(matchesSearch(j, ""), true)
 })
 
+test("search finds the usual other spellings", () => {
+  const akhbarnagar = { name: "Akhbarnagar Circle", name_gu: "અખબારનગર સર્કલ", area: "132 Ft Ring Rd" }
+  assert.equal(matchesSearch(akhbarnagar, "ring road"), true)
+  assert.equal(matchesSearch(akhbarnagar, "ring rd"), true)
+  const iskcon = { name: "ISKCON Cross Roads", name_gu: "ઇસ્કોન ચાર રસ્તા", area: "SG Highway" }
+  assert.equal(matchesSearch(iskcon, "iscon"), true)
+  assert.equal(matchesSearch(iskcon, "iskcon"), true)
+  assert.equal(matchesSearch(iskcon, "ring road"), false)
+})
+
 test("search finds junctions typed in Gujarati letters", () => {
   const j = { name: "Maninagar Cross Roads", name_gu: "મણીનગર ચાર રસ્તા", area: "Maninagar" }
   assert.equal(matchesSearch(j, "મણિનગર"), true)
