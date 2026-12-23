@@ -495,6 +495,9 @@ const CAR_PAINT = ["#f2f0eb", "#aab1bd", "#2f56c9", "#8d97aa", "#d9d2c2"]
 const SHIRTS = ["#f2f0eb", "#2f56c9", "#c9b48e", "#e6d9bf"]
 const LANE = 1600 // one repeat of a lane, in px; the track holds two
 const WHEEL = "#1b1c20"
+const HEADLIGHT = "#fff6dc"
+
+/* Every vehicle is drawn facing right; a lane going left mirrors it (Vehicle). */
 
 function Wheels({ at, cy, r }: { at: number[]; cy: number; r: number }) {
   return (
@@ -513,10 +516,11 @@ function Wheels({ at, cy, r }: { at: number[]; cy: number; r: number }) {
 function Auto() {
   return (
     <svg viewBox="0 0 40 24" width="40" height="24">
-      <path d="M5 10C5 4 9 2 15 2h16c4 0 6 3 6 7v3H5z" fill="#2a2c33" />
-      <path d="M3 12h35c1.5 0 2 1 2 2.5V18H1v-3c0-2 1-3 2-3z" fill="#efe3c6" />
-      <rect x="9" y="5" width="11" height="7" rx="1" fill="#151619" opacity="0.55" />
-      <rect x="23" y="5" width="9" height="7" rx="1" fill="#151619" opacity="0.55" />
+      <path d="M2 12V7c0-3 2-5 5-5h17c4 0 6 3 9 10z" fill="#2a2c33" />
+      <path d="M2 12h31c3.5 0 6 2 6 4.5V18H1v-5c0-.6.4-1 1-1z" fill="#efe3c6" />
+      <rect x="6" y="5" width="12" height="7" rx="1" fill="#151619" opacity="0.55" />
+      <path d="M21 5h3.5c2 0 3.5 3 5 7H21z" fill="#151619" opacity="0.55" />
+      <rect x="36.5" y="13.5" width="2.5" height="2.5" rx="1" fill={HEADLIGHT} />
       <Wheels at={[8, 33]} cy={19.5} r={3.8} />
     </svg>
   )
@@ -525,9 +529,10 @@ function Auto() {
 function Car({ paint }: { paint: string }) {
   return (
     <svg viewBox="0 0 46 22" width="46" height="22">
-      <path d="M2 13c0-2 1-3 3-3l6-1 5-5.5C17 2.5 18 2 19.5 2H31c2 0 3 .6 4 1.6L40 9c3 .4 5 1.5 5 4v3H2z" fill={paint} />
-      <path d="M17.5 4H25v5H13.5zM27 4h4.5c.8 0 1.5.3 2 .9L37 9H27z" fill="#2c3646" opacity="0.85" />
-      <Wheels at={[11, 36]} cy={17} r={4} />
+      <path d="M44 13c0-2-1-3-3-3l-6-1-5-5.5C29 2.5 28 2 26.5 2H15c-2 0-3 .6-4 1.6L6 9c-3 .4-5 1.5-5 4v3h43z" fill={paint} />
+      <path d="M28.5 4H21v5h11.5zM19 4h-4.5c-.8 0-1.5.3-2 .9L9 9h10z" fill="#2c3646" opacity="0.85" />
+      <rect x="41.5" y="11" width="2.5" height="2" rx="1" fill={HEADLIGHT} />
+      <Wheels at={[10, 35]} cy={17} r={4} />
     </svg>
   )
 }
@@ -620,19 +625,20 @@ function Lane({ placed, direction, seconds, className }: { placed: Placed[]; dir
 }
 
 /**
- * The riverfront road: one lane each way. `ratio` (the city's speed against an
+ * The riverfront road: one lane each way, keeping left as in India, so the traffic
+ * nearest to us goes left and the far lane goes right. `ratio` (the city's speed against an
  * empty road) sets how close the vehicles are and, when `moving`, how fast they go:
  * a full lane crosses in 40 s at free flow and up to 2 minutes at a crawl.
  */
 export function Road({ ratio, moving = true, className }: { ratio: number; moving?: boolean; className?: string }) {
-  const toward = useMemo(() => laneLayout(7, ratio), [ratio])
-  const away = useMemo(() => laneLayout(19, ratio), [ratio])
+  const near = useMemo(() => laneLayout(7, ratio), [ratio])
+  const far = useMemo(() => laneLayout(19, ratio), [ratio])
   const seconds = moving ? Math.round(40 / clamp(ratio, 0.33, 1)) : null
   return (
     <div className={cn("relative h-12 overflow-hidden bg-[var(--scene-road)] sm:h-[60px]", className)} aria-hidden>
       <span className="road-dashes absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2" />
-      <Lane placed={away} direction="left" seconds={seconds && Math.round(seconds * 1.1)} className="top-[2px] origin-top-left scale-[0.7] sm:scale-[0.86]" />
-      <Lane placed={toward} direction="right" seconds={seconds} className="bottom-[2px] origin-bottom-left scale-[0.8] sm:bottom-[3px] sm:scale-100" />
+      <Lane placed={far} direction="right" seconds={seconds && Math.round(seconds * 1.1)} className="top-[2px] origin-top-left scale-[0.7] sm:scale-[0.86]" />
+      <Lane placed={near} direction="left" seconds={seconds} className="bottom-[2px] origin-bottom-left scale-[0.8] sm:bottom-[3px] sm:scale-100" />
     </div>
   )
 }
