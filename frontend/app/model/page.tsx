@@ -7,12 +7,19 @@
  * comes from, with licences; and the limits of the readings and of the forecasts.
  */
 
+import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { AccuracyPanel } from "@/components/model/accuracy-panel"
 import { CollectionFacts } from "@/components/model/collection-facts"
 import { ModelCard } from "@/components/model/model-card"
+
+export const metadata: Metadata = {
+  title: "How it works",
+  description:
+    "How TrafficFlow measures Ahmedabad junctions every 30 minutes, trains and compares four forecast models, and scores accuracy against real readings every night.",
+}
 
 const STEPS = [
   {

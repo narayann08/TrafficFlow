@@ -15,15 +15,28 @@ import "./globals.css"
 // One family for everything; changing figures use its tabular digits.
 const overpass = Overpass({ subsets: ["latin"], variable: "--font-overpass" })
 
-const FAVICON_SVG =
-  'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect x="8" y="1" width="16" height="30" rx="5" fill="%2317171a"/><circle cx="16" cy="8" r="3.5" fill="%23ef4444"/><circle cx="16" cy="16" r="3.5" fill="%23facc15"/><circle cx="16" cy="24" r="3.5" fill="%234ade80"/></svg>'
+const DESCRIPTION =
+  "Live congestion at 40 busy Ahmedabad junctions from real TomTom readings, typical-week patterns, 7-day forecasts, and a best-time-to-leave planner."
 
 export const metadata: Metadata = {
-  title: "TrafficFlow | Live traffic in Ahmedabad",
-  description:
-    "Live congestion at busy Ahmedabad junctions from real TomTom readings, with history and typical-week patterns.",
-  keywords: ["traffic", "Ahmedabad", "congestion", "live traffic"],
-  icons: { icon: FAVICON_SVG },
+  title: {
+    default: "TrafficFlow | Live traffic & forecasts in Ahmedabad",
+    template: "%s | TrafficFlow",
+  },
+  description: DESCRIPTION,
+  keywords: ["traffic", "Ahmedabad", "congestion", "live traffic", "traffic forecast", "trip planner"],
+  openGraph: {
+    type: "website",
+    locale: "en_IN",
+    siteName: "TrafficFlow",
+    title: "TrafficFlow — Live traffic & forecasts in Ahmedabad",
+    description: DESCRIPTION,
+  },
+  twitter: {
+    card: "summary",
+    title: "TrafficFlow — Live traffic & forecasts in Ahmedabad",
+    description: DESCRIPTION,
+  },
 }
 
 export const viewport: Viewport = {
