@@ -123,6 +123,18 @@ test("how it works shows the rush hours' accuracy, not only the flattering one",
   await expect(panel).toContainText("85%")
 })
 
+test("how it works says it plainly when no trained model beat the average", async ({ page }) => {
+  const server = await fakeApi(page)
+  server.isTrained = true
+  await page.goto("/model")
+  const forecasts = page.locator("#forecasts")
+  await expect(forecasts).toContainText("In use: Baseline (historical average)")
+  await expect(forecasts).toContainText("No machine learning model beat the plain average by enough")
+  await expect(forecasts).toContainText("Compared on 9 days of readings")
+  await expect(forecasts.getByRole("row", { name: /Gradient Boosting/ })).toContainText("3 of 5")
+  await expect(forecasts.getByRole("row", { name: /Jammed/ })).toContainText("0%")
+})
+
 test("when the server is down the page says so, and recovers on retry", async ({ page }) => {
   const server = await fakeApi(page)
   server.isDown = true

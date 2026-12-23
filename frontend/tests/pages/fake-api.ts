@@ -117,6 +117,31 @@ const model: ModelResponse = {
   level_thresholds: { low: 0.8, normal: 0.6, high: 0.4, heavy: 0 },
 }
 
+/** After a training that the plain average won. */
+const trainedModel: ModelResponse = {
+  ...model,
+  status: "ready",
+  champion: {
+    version: "2026-12-23-baseline",
+    name: "baseline",
+    label: "Baseline (historical average)",
+    created_at: "2026-12-23T08:00:00Z",
+    training_data: { from: "2026-12-13", to: "2026-12-22", days: 9, train_days: 5, test_days: 5, test_windows: 5, rows: 17680, hotspots: 40 },
+    notes: "",
+  },
+  comparison: [
+    { name: "baseline", label: "Baseline (historical average)", mae_ratio: 0.047, vs_baseline_pct: 0, windows_beaten: null },
+    { name: "gradient_boosting", label: "Gradient Boosting", mae_ratio: 0.046, vs_baseline_pct: 2.3, windows_beaten: 3 },
+  ].map((score) => ({ ...score, mae_ratio_std: 0.01, level_accuracy: 0.82, macro_f1: 0.5, per_window: [] })),
+  feature_importance: [{ feature: "minute_of_day", importance: 0.1 }],
+  confusion_matrix: [
+    [90, 10, 0, 0],
+    [20, 70, 10, 0],
+    [5, 50, 45, 0],
+    [1, 2, 7, 0],
+  ],
+}
+
 const accuracy: AccuracyResponse = {
   days: ["2026-12-21", "2026-12-22"].map((date) => ({
     date,
@@ -232,10 +257,11 @@ const json = (route: Route, status: number, body: object) =>
 
 /**
  * Fixes the clock and answers every API request. Requests to other sites (the map)
- * are refused, so the tests need no internet. `server.isDown = true` turns the API off.
+ * are refused, so the tests need no internet. `server.isDown = true` turns the API off,
+ * `server.isTrained = true` answers as after the first training.
  */
-export async function fakeApi(page: Page): Promise<{ isDown: boolean }> {
-  const server = { isDown: false }
+export async function fakeApi(page: Page): Promise<{ isDown: boolean; isTrained: boolean }> {
+  const server = { isDown: false, isTrained: false }
   await page.clock.setFixedTime(NOW)
   await page.route(
     (url) => url.hostname !== "localhost",
@@ -246,7 +272,8 @@ export async function fakeApi(page: Page): Promise<{ isDown: boolean }> {
     (url) => url.pathname.startsWith("/api/"),
     (route) => {
       if (server.isDown) return route.abort()
-      const body = answer(new URL(route.request().url()))
+      const url = new URL(route.request().url())
+      const body = server.isTrained && url.pathname === "/api/model" ? trainedModel : answer(url)
       if (body) return json(route, 200, body)
       return json(route, 404, { error: { code: "NOT_FOUND", message: "Unknown junction." } })
     },

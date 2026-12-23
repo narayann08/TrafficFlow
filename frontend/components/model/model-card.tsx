@@ -220,15 +220,25 @@ export function ModelCard() {
 
   const { champion } = data
   const training = champion.training_data
+  // when the plain average wins, the API learns it again every day (predictor.py), so "trained on" would be wrong
+  const isAverage = champion.name === "baseline"
   return (
     <div className="space-y-5">
       <section className="panel space-y-5 p-5 sm:p-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="font-semibold">In use: {champion.label}</h3>
-          <p className="mt-1 text-[13px] text-muted-foreground">Trained {formatIstDay(champion.created_at)}</p>
+          <p className="mt-1 text-[13px] text-muted-foreground">
+            {isAverage ? "Models compared" : "Trained"} {formatIstDay(champion.created_at)}
+          </p>
         </div>
+        {isAverage && (
+          <p className="max-w-3xl text-sm leading-6 text-soft">
+            No machine learning model beat the plain average by enough, so forecasts are that average: the same half hour on similar days
+            over the past 4 weeks, worked out again every day. The models try again about once a week, with more days to learn from.
+          </p>
+        )}
         <p className="mt-1 text-[13px] text-muted-foreground">
-          Trained on {training.days} days of readings ({formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.rows.toLocaleString("en-IN")} half
+          {isAverage ? "Compared" : "Trained"} on {training.days} days of readings ({formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.rows.toLocaleString("en-IN")} half
           hours at {training.hotspots} junctions).{" "}
           {training.test_windows > 1
             ? `All four models were tested on the newest ${training.test_days} days, in ${training.test_windows} windows one after another; for each window they learned only from the days before it. The winner must beat the baseline by at least 5% on average and in most windows.`
@@ -244,7 +254,7 @@ export function ModelCard() {
         {data.feature_importance.length > 0 && (
           <section className="panel space-y-4 p-5 sm:p-6">
             <div>
-              <h3 className="font-semibold">What the model relies on most</h3>
+              <h3 className="font-semibold">What the forecast relies on most</h3>
               <p className="mt-1 text-[13px] text-muted-foreground">How much worse it gets when each input is scrambled.</p>
             </div>
             <Importance items={data.feature_importance} />
