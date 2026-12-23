@@ -33,7 +33,7 @@ REQUEST_TIMEOUT_S = 8
 EARTH_CIRCUMFERENCE_M = 40_075_016.7
 RADIUS_M = 250  # roads further than this from the junction do not count
 STEP_M = 5  # roads are measured in steps of about this length
-SLOWEST_SHARE = 0.25  # slowest_average() looks at the slowest quarter of the road
+SLOWEST_SHARE = 0.25  # of the road, for slowest_quarter_ratio()
 MIN_RATIO = 0.05  # a standstill counts as this, so the travel time stays finite
 MAIN_ROADS = {
     "Motorway",
@@ -240,16 +240,13 @@ def travel_time_ratio(roads: list[dict]) -> float | None:
     return round(min(time_empty / time_now, 1.0), 3)
 
 
-def slowest_average(roads: list[dict], share: float = SLOWEST_SHARE) -> float | None:
-    """Average ratio of the slowest `share` of the open road. share=1 averages all of it."""
+def slowest_quarter_ratio(roads: list[dict]) -> float | None:
+    """travel_time_ratio() of only the slowest quarter of the open road."""
     open_roads = sorted((r for r in roads if not r["closed"]), key=lambda r: r["ratio"])
-    wanted_m = sum(road["metres"] for road in open_roads) * share
-    if wanted_m <= 0:
-        return None
-    left_m = wanted_m
-    total = 0.0
+    left_m = sum(road["metres"] for road in open_roads) * SLOWEST_SHARE
+    slowest = []
     for road in open_roads:
         used_m = min(road["metres"], left_m)
-        total += road["ratio"] * used_m
+        slowest.append({**road, "metres": used_m})
         left_m -= used_m
-    return round(total / wanted_m, 3)
+    return travel_time_ratio(slowest)

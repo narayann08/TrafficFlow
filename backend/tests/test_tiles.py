@@ -88,17 +88,24 @@ def test_road_outside_the_tile_is_not_counted_twice() -> None:
     assert metres == pytest.approx(100, abs=5)
 
 
-def test_slowest_average() -> None:
+def test_slowest_quarter_ratio() -> None:
     roads = [
         road(1.0, 750),
         road(0.2, 125),
         road(0.6, 125),
         road(0.0, 900, closed=True),
     ]
-    assert flow_tiles.slowest_average(roads) == 0.4  # slowest 250 m of 1000 m
-    assert flow_tiles.slowest_average(roads, share=1) == 0.85
-    assert flow_tiles.slowest_average([road(0.0, 100, closed=True)]) is None
-    assert flow_tiles.slowest_average([]) is None
+    # the slowest 250 m of 1000 m: 250 / (125 / 0.2 + 125 / 0.6)
+    assert flow_tiles.slowest_quarter_ratio(roads) == 0.3
+    assert flow_tiles.slowest_quarter_ratio([road(0.0, 100, closed=True)]) is None
+    assert flow_tiles.slowest_quarter_ratio([]) is None
+
+
+def test_the_slowest_quarter_is_never_faster_than_the_whole() -> None:
+    # a short standstill: a plain average of the quarter would say 0.72
+    roads = [road(0.9, 950), road(0.0, 50)]
+    slowest = flow_tiles.slowest_quarter_ratio(roads)
+    assert slowest < flow_tiles.travel_time_ratio(roads)
 
 
 def test_travel_time_ratio() -> None:

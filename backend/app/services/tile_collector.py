@@ -62,7 +62,7 @@ def score_roads(roads: list[dict]) -> dict | None:
     return {
         "congestion_ratio": ratio,
         "level": ratio_to_level(ratio),
-        "slowest_ratio": flow_tiles.slowest_average(roads),
+        "slowest_ratio": flow_tiles.slowest_quarter_ratio(roads),
     }
 
 
