@@ -28,6 +28,8 @@ NUMERIC_FEATURES = [  # the number inputs the ML models use
     "time_sin",
     "time_cos",
     "day_of_week",
+    "day_sin",
+    "day_cos",
     "is_weekend",
     "is_holiday",
     "rain_mm",
@@ -60,6 +62,9 @@ def build_features(rows: pd.DataFrame) -> pd.DataFrame:
     features["time_cos"] = np.cos(angle)
 
     features["day_of_week"] = local_time.dt.day_of_week
+    day_angle = 2 * np.pi * features["day_of_week"] / 7
+    features["day_sin"] = np.sin(day_angle)
+    features["day_cos"] = np.cos(day_angle)
     features["is_weekend"] = (features["day_of_week"] >= 5).astype(int)
     features["is_holiday"] = local_date.map(days.is_public_holiday).astype(int)
     features["special_day_type"] = local_date.map(days.special_day_type).astype(str)

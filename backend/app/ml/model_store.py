@@ -7,16 +7,21 @@ and model files don't belong in git. The card (scores, dates) goes to model_regi
 """
 
 import io
+import logging
 from datetime import date
 
 import gridfs
 import joblib
+from gridfs.errors import NoFile
 from pymongo.database import Database
 
 from app.db import get_db
 
+logger = logging.getLogger(__name__)
+
 REGISTRY = "model_registry"
 KEEP_FILES = 8
+JOBLIB_COMPRESS = 3  # cuts model size 3-5x in Atlas GridFS with minimal CPU cost
 
 
 def _bucket(database: Database) -> gridfs.GridFS:
@@ -38,12 +43,18 @@ def save_model(model: object, card: dict) -> str:
     """Store the model file and its card (the card must have a version). Returns the version."""
     database = get_db()
     buffer = io.BytesIO()
-    joblib.dump(model, buffer)
+    joblib.dump(model, buffer, compress=JOBLIB_COMPRESS)
     data = buffer.getvalue()
-    file_id = _bucket(database).put(data, filename=card["version"])
-    database[REGISTRY].insert_one(
-        {**card, "gridfs_id": file_id, "file_size_mb": round(len(data) / 1e6, 2)}
-    )
+    bucket = _bucket(database)
+    file_id = bucket.put(data, filename=card["version"])
+    try:
+        database[REGISTRY].insert_one(
+            {**card, "gridfs_id": file_id, "file_size_mb": round(len(data) / 1e6, 2)}
+        )
+    except Exception:
+        # Don't leave an unreferenced blob behind if writing the card fails.
+        bucket.delete(file_id)
+        raise
     return card["version"]
 
 
@@ -57,23 +68,33 @@ def set_champion(version: str) -> None:
         raise ValueError(
             f"The file of '{version}' was cleaned up; it can't be champion."
         )
+    # Mark the new champion first, then clear others so there is never a moment with zero champions.
+    registry.update_one({"version": version}, {"$set": {"is_champion": True}})
     registry.update_many(
         {"version": {"$ne": version}}, {"$set": {"is_champion": False}}
     )
-    registry.update_one({"version": version}, {"$set": {"is_champion": True}})
 
 
 def champion_card() -> dict | None:
     """The champion's card (without _id), or None if nothing is trained yet."""
-    return get_db()[REGISTRY].find_one({"is_champion": True}, {"_id": 0})
+    return get_db()[REGISTRY].find_one(
+        {"is_champion": True}, {"_id": 0}, sort=[("created_at", -1)]
+    )
 
 
 def load_champion() -> tuple[object | None, dict | None]:
-    """Return (model, card) for the champion, or (None, None) if nothing is trained yet."""
+    """Return (model, card) for the champion, or (None, None) if missing/unavailable."""
     card = champion_card()
     if card is None:
         return None, None
-    stored = _bucket(get_db()).get(card["gridfs_id"]).read()
+    try:
+        stored = _bucket(get_db()).get(card["gridfs_id"]).read()
+    except NoFile:
+        logger.warning(
+            "Champion %s is missing its GridFS file; falling back to baseline.",
+            card.get("version"),
+        )
+        return None, None
     return joblib.load(io.BytesIO(stored)), card
 
 

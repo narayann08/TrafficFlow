@@ -17,6 +17,10 @@ from app.db import get_db
 READINGS = "tile_readings"  # the same readings the website shows
 WEATHER_TOLERANCE = pd.Timedelta("60min")
 MIN_SLOTS_FOR_A_DAY = 24  # a day counts as "a day of data" if half its slots exist
+# Open-Meteo's `current` precipitation is a 15-minute accumulation, while `hourly`
+# forecast precipitation is a 60-minute accumulation: multiply by 4 so training
+# and live forecasting use the same mm/hour scale.
+CURRENT_PRECIP_TO_HOURLY = 4.0
 COLUMNS = [
     "hotspot_id",
     "slot_time",
@@ -71,12 +75,35 @@ def load_training_data(
         list(
             database["weather"].find(
                 weather_query,
-                {"_id": 0, "slot_time": 1, "rain_mm": 1, "temperature_c": 1},
+                {
+                    "_id": 0,
+                    "slot_time": 1,
+                    "precipitation_mm": 1,
+                    "rain_mm": 1,
+                    "temperature_c": 1,
+                },
             )
         )
     )
     if weather.empty:
         weather = pd.DataFrame(columns=["slot_time", "rain_mm", "temperature_c"])
+    else:
+        # Prefer total precipitation (includes convective monsoon showers) over
+        # stratiform rain alone, and scale 15-min current readings to hourly mm/hr.
+        precip = pd.to_numeric(
+            weather["precipitation_mm"]
+            if "precipitation_mm" in weather.columns
+            else pd.Series(index=weather.index, dtype=float),
+            errors="coerce",
+        )
+        rain_only = pd.to_numeric(
+            weather["rain_mm"]
+            if "rain_mm" in weather.columns
+            else pd.Series(index=weather.index, dtype=float),
+            errors="coerce",
+        )
+        weather["rain_mm"] = precip.combine_first(rain_only) * CURRENT_PRECIP_TO_HOURLY
+        weather = weather[["slot_time", "rain_mm", "temperature_c"]]
 
     # the same time unit on both sides, or merge_asof refuses to join them
     readings["slot_time"] = pd.to_datetime(readings["slot_time"], utc=True).dt.as_unit(

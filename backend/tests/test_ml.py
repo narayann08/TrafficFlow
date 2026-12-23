@@ -147,13 +147,18 @@ def test_windows_are_consecutive_and_newest_last() -> None:
     nine_days = make_rows(day(1), 9)  # 14..22 Dec: 5 one-day windows, 4 days to learn
     assert make_windows(nine_days) == [[day(n)] for n in range(5, 10)]
 
-    thirty = make_rows(day(1), 30)  # 3-day windows, the newest 15 days
+    thirty = make_rows(date(2026, 12, 14), 30)  # 2-day windows, the newest 10 days (~33% test)
     windows = make_windows(thirty)
     assert len(windows) == 5
-    assert all(len(window) == 3 for window in windows)
+    assert all(len(window) == 2 for window in windows)
     assert windows[-1][-1] == day(30)
     flat = [d for window in windows for d in window]
-    assert flat == sorted(flat) == [day(n) for n in range(16, 31)]
+    assert flat == sorted(flat) == [day(n) for n in range(21, 31)]
+
+    # partial outage day (only 2 slots) is excluded from test windows when full days exist
+    partial_day = make_rows(day(31), 1).iloc[:2]
+    with_partial = pd.concat([thirty, partial_day], ignore_index=True)
+    assert all(day(31) not in window for window in make_windows(with_partial))
 
     # weekly retrain: exactly the days from test_from, in order
     windows = make_windows(thirty, test_from=day(24))
@@ -285,18 +290,23 @@ def test_dataset_joins_weather_by_time(fake_db: mongomock.Database) -> None:
         ]
     )
     fake_db["weather"].insert_one(
-        {"slot_time": slot, "rain_mm": 1.5, "temperature_c": 20.0}
+        {
+            "slot_time": slot,
+            "precipitation_mm": 0.5,  # 15-min accumulation -> 2.0 mm/hr
+            "rain_mm": 0.25,
+            "temperature_c": 20.0,
+        }
     )
     data = load_training_data()
     assert list(data["congestion_ratio"]) == [0.5, 0.9]
-    assert data.loc[0, "rain_mm"] == 1.5
+    assert data.loc[0, "rain_mm"] == 2.0
     assert np.isnan(data.loc[1, "rain_mm"])  # weather 3 h older: too old to use
     assert data.loc[0, "local_date"] == date(2026, 12, 15)
 
     assert len(load_training_data(first_day=date(2026, 12, 16))) == 0
     assert len(load_training_data(last_day=date(2026, 12, 15))) == 2
 
-    # the first slot of a day joins weather saved just before IST midnight
+    # the first slot of a day joins weather saved just before IST midnight (falls back to rain_mm)
     midnight = datetime(2026, 12, 16, 18, 30, tzinfo=UTC)  # 17 Dec 00:00 IST
     fake_db["tile_readings"].insert_one(
         {"hotspot_id": "a", "slot_time": midnight, "congestion_ratio": 0.8}
@@ -304,7 +314,7 @@ def test_dataset_joins_weather_by_time(fake_db: mongomock.Database) -> None:
     fake_db["weather"].insert_one(
         {
             "slot_time": midnight - timedelta(minutes=20),
-            "rain_mm": 3.0,
+            "rain_mm": 0.75,  # 15-min accumulation -> 3.0 mm/hr
             "temperature_c": 18.0,
         }
     )
@@ -340,3 +350,34 @@ def test_model_store_keeps_one_champion(fake_db: mongomock.Database) -> None:
         model_store.set_champion("2027-01-01-baseline-2")  # its file is gone
     with pytest.raises(ValueError):
         model_store.set_champion("no-such-version")
+
+    # Missing GridFS file degrades cleanly to (None, None) instead of raising NoFile
+    fake_db[model_store.REGISTRY].update_one(
+        {"is_champion": True}, {"$set": {"gridfs_id": "missing-id"}}
+    )
+    assert model_store.load_champion() == (None, None)
+
+
+def test_date_splits_never_split_a_day_across_train_and_val() -> None:
+    from app.ml.train import make_date_splits
+
+    rows = make_rows(date(2026, 12, 14), 10)
+    splits = make_date_splits(rows["local_date"], n_splits=3)
+    assert len(splits) == 3
+    for train_idx, val_idx in splits:
+        train_days = set(rows.loc[train_idx, "local_date"])
+        val_days = set(rows.loc[val_idx, "local_date"])
+        assert train_days.isdisjoint(val_days)
+        assert max(train_days) < min(val_days)
+
+
+def test_unseen_special_day_type_matches_none_baseline() -> None:
+    rows = make_rows(date(2026, 12, 14), 10)
+    run = train_and_compare(rows, quick=True)
+    sample = build_features(rows.iloc[:4]).copy()
+    sample["special_day_type"] = "none"
+    unseen = sample.copy()
+    unseen["special_day_type"] = "eclipse"
+    for name in ("knn", "random_forest"):
+        model = run["fitted"][name][-1]
+        assert np.allclose(model.predict(sample), model.predict(unseen))

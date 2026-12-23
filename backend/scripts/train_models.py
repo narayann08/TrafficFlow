@@ -25,6 +25,7 @@ import sys
 from datetime import UTC, date, datetime, timedelta
 
 import pandas as pd
+from pymongo.errors import PyMongoError
 
 from app.config import settings
 from app.ml import model_store
@@ -46,6 +47,8 @@ RETRAIN_AFTER = timedelta(
     days=6, hours=12
 )  # a little under a week: runs can start late
 MIN_NEW_DAYS = 3
+MAX_TRAINING_DAYS = 180  # keeps training fast and models compact over multi-year runs
+MAX_RETRAIN_TEST_DAYS = 14  # prevents test_from from pinning tuning on stale data forever
 
 
 def print_table(run: dict, champion: str) -> None:
@@ -99,13 +102,19 @@ def print_card(card: dict) -> None:
 def describe_data(data: pd.DataFrame, run: dict) -> None:
     """One line about the training data and one about the test windows."""
     windows = run["windows"]
+    lengths = sorted({len(window) for window in windows})
+    length_label = (
+        f"{lengths[0]} day(s)"
+        if len(lengths) == 1
+        else f"{lengths[0]}-{lengths[-1]} day(s)"
+    )
     print(
         f"Training data: {min(data['local_date'])} -> {max(data['local_date'])} "
         f"({days_with_data(data)} full days, {len(data):,} rows, "
         f"{data['hotspot_id'].nunique()} junctions)"
     )
     print(
-        f"Test windows: {len(windows)} x {len(windows[-1])} day(s), "
+        f"Test windows: {len(windows)} x {length_label}, "
         f"{windows[0][0]} ... {windows[-1][-1]}, walking forward; "
         f"settings tuned on the {run['train_days']} days before them"
     )
@@ -138,8 +147,10 @@ def train_and_save(
 
 
 def load_complete_days(last_day: date | None = None) -> pd.DataFrame:
-    """All readings up to the end of last_day (default: yesterday, IST)."""
-    return load_training_data(last_day=check_last_day(last_day))
+    """Up to MAX_TRAINING_DAYS of complete IST readings ending on last_day (default: yesterday)."""
+    end = check_last_day(last_day)
+    first = end - timedelta(days=MAX_TRAINING_DAYS - 1)
+    return load_training_data(first_day=first, last_day=end)
 
 
 def check_last_day(last_day: date | None) -> date:
@@ -182,9 +193,14 @@ def weekly_retrain(quick: bool = False, last_day: date | None = None) -> str:
         return "not due"
 
     data = load_complete_days(last_day)
-    # Test on the days since the champion was trained: no model has seen them.
-    test_from = date.fromisoformat(current_card["training_data"]["to"]) + timedelta(
-        days=1
+    # Test on the days since the champion was trained (capped to the newest 14 days
+    # so repeated non-promotions don't freeze tuning on stale history forever).
+    since_champion = date.fromisoformat(
+        current_card["training_data"]["to"]
+    ) + timedelta(days=1)
+    max_day = max(data["local_date"]) if not data.empty else since_champion
+    test_from = max(
+        since_champion, max_day - timedelta(days=MAX_RETRAIN_TEST_DAYS - 1)
     )
     new_days = days_with_data(data, since=test_from)
     if new_days < MIN_NEW_DAYS:
@@ -239,27 +255,33 @@ def main() -> int:
         print(error)
         return 1
 
-    if args.weekly:
-        print(f"Result: {weekly_retrain(quick=args.quick, last_day=args.last_day)}")
-        return 0
-
-    data = load_complete_days(args.last_day)
-    full_days = days_with_data(data)
-    if full_days < settings.min_training_days and not args.force:
-        print(
-            f"Only {full_days} of {settings.min_training_days} days of data. "
-            "Wait, or use --force to try anyway (results will be noisy)."
-        )
-        return 1
     try:
-        run = train_and_compare(data, quick=args.quick)
-    except ValueError as error:  # too few days for even one test window
-        print(error)
+        if args.weekly:
+            print(f"Result: {weekly_retrain(quick=args.quick, last_day=args.last_day)}")
+            return 0
+
+        data = load_complete_days(args.last_day)
+        full_days = days_with_data(data)
+        if full_days < settings.min_training_days and not args.force:
+            print(
+                f"Only {full_days} of {settings.min_training_days} days of data. "
+                "Wait, or use --force to try anyway (results will be noisy)."
+            )
+            return 1
+        try:
+            run = train_and_compare(data, quick=args.quick)
+        except ValueError as error:  # too few days for even one test window
+            print(error)
+            return 1
+        describe_data(data, run)
+        picked = pick_and_refit(run, data)
+        train_and_save(
+            data, run, picked, save=not args.dry_run, notes="Trained by hand"
+        )
+        return 0
+    except PyMongoError as error:
+        logger.error("MongoDB error (%s)", type(error).__name__)
         return 1
-    describe_data(data, run)
-    picked = pick_and_refit(run, data)
-    train_and_save(data, run, picked, save=not args.dry_run, notes="Trained by hand")
-    return 0
 
 
 if __name__ == "__main__":

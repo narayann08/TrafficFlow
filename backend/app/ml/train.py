@@ -25,10 +25,10 @@ from sklearn.base import clone
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingRegressor, RandomForestRegressor
 from sklearn.inspection import permutation_importance
-from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
+from sklearn.model_selection import GridSearchCV
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder, StandardScaler
+from sklearn.preprocessing import OneHotEncoder, OrdinalEncoder, StandardScaler
 
 from app.levels import LEVEL_THRESHOLDS
 from app.ml.baseline import BaselineModel, day_types
@@ -39,6 +39,7 @@ from app.ml.features import (
     NUMERIC_FEATURES,
     build_features,
 )
+from app.ml.model_store import JOBLIB_COMPRESS
 from app.services import days
 
 logger = logging.getLogger(__name__)
@@ -53,19 +54,31 @@ MODEL_LABELS = {
 MIN_IMPROVEMENT_PCT = 5.0  # an ML model must beat the baseline by this much
 MAX_WINDOWS = 5  # test windows at most
 MIN_TRAIN_DAYS = 4  # even the first window learns from at least this many days
-DATA_DAYS_PER_TEST_DAY = 10  # each window is 1 test day long per 10 days of data
+DATA_DAYS_PER_TEST_DAY = 15  # keeps test at ~20-33% instead of 50% at 20+ days
 MAX_MODEL_MB = 50  # Render's free server has 512 MB of memory
 TOP_FEATURES = 10
+SPECIAL_DAY_TYPES = ["none", "festival", "match", "procession", "other"]
+# KNN uses Euclidean distance: drop raw linear time/day columns that duplicate the
+# cyclical sin/cos pairs so time-of-day does not overpower hotspot identity.
+KNN_DROPPED_REDUNDANT = {"hour", "minute_of_day", "day_of_week"}
 
 
 def make_windows(data: pd.DataFrame, test_from: date | None = None) -> list[list[date]]:
     """Consecutive test windows (lists of IST days), oldest first, ending at the newest day.
 
-    Without test_from: up to 5 windows at the end, each 1 day long per 10 days of
+    Partial days (< MIN_SLOTS_FOR_A_DAY) are excluded when enough complete days exist
+    so a 2-slot outage day never gets equal weight to a full day.
+    Without test_from: up to 5 windows at the end, each 1 day long per 15 days of
     data, leaving at least 4 days to learn from. With test_from (weekly retrain):
     exactly the days from test_from on, cut into up to 5 consecutive windows.
     """
-    all_days = sorted(data["local_date"].unique())
+    slots_per_day = data.groupby("local_date")["slot_time"].nunique()
+    complete_days = sorted(slots_per_day[slots_per_day >= MIN_SLOTS_FOR_A_DAY].index)
+    all_days = (
+        complete_days
+        if len(complete_days) >= MIN_TRAIN_DAYS + 1
+        else sorted(data["local_date"].unique())
+    )
     if test_from is not None:
         test_days = [day for day in all_days if day >= test_from]
         if not test_days or test_days[0] == all_days[0]:
@@ -87,19 +100,81 @@ def make_windows(data: pd.DataFrame, test_from: date | None = None) -> list[list
     ]
 
 
-def make_preprocessor(numeric: list[str] = NUMERIC_FEATURES) -> ColumnTransformer:
-    """One-hot encode categories, scale numbers (KNN needs scaling; trees don't mind it).
+def make_date_splits(
+    local_dates: pd.Series, n_splits: int = 3
+) -> list[tuple[np.ndarray, np.ndarray]]:
+    """Expanding-window CV splits grouped strictly by IST calendar day.
 
-    Only the listed inputs reach the model; other columns of build_features() are dropped.
+    Row-based TimeSeriesSplit cuts across the 40 junctions of a single timestamp;
+    grouping by date ensures validation folds contain only unseen days.
     """
+    unique_days = sorted(local_dates.unique())
+    actual_splits = min(n_splits, len(unique_days) - 1)
+    if actual_splits < 1:
+        raise ValueError("Need at least 2 distinct days for date-grouped CV.")
+    val_size = max(1, len(unique_days) // (actual_splits + 1))
+    splits = []
+    for fold in range(actual_splits):
+        val_start = len(unique_days) - (actual_splits - fold) * val_size
+        val_end = val_start + val_size
+        train_days = set(unique_days[:val_start])
+        val_days = set(unique_days[val_start:val_end])
+        train_idx = np.flatnonzero(local_dates.isin(train_days).to_numpy())
+        val_idx = np.flatnonzero(local_dates.isin(val_days).to_numpy())
+        if len(train_idx) and len(val_idx):
+            splits.append((train_idx, val_idx))
+    return splits
+
+
+def make_preprocessor(
+    numeric: list[str] = NUMERIC_FEATURES, *, for_knn: bool = False
+) -> ColumnTransformer:
+    """One-hot encode categories, scale numbers.
+
+    `special_day_type` drops "none" so any unseen future event encodes as all zeros
+    (the safe "none" baseline) instead of matching an unrelated seen event.
+    """
+    selected_numeric = (
+        [col for col in numeric if col not in KNN_DROPPED_REDUNDANT]
+        if for_knn and any(col in numeric for col in ("time_sin", "day_sin"))
+        else numeric
+    )
+    return ColumnTransformer(
+        [
+            (
+                "hotspot",
+                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                ["hotspot_id"],
+            ),
+            (
+                "special_day",
+                OneHotEncoder(
+                    categories=[SPECIAL_DAY_TYPES],
+                    drop=["none"],
+                    handle_unknown="ignore",
+                    sparse_output=False,
+                ),
+                ["special_day_type"],
+            ),
+            ("numbers", StandardScaler(), selected_numeric),
+        ]
+    )
+
+
+def make_hgb_preprocessor(numeric: list[str] = NUMERIC_FEATURES) -> ColumnTransformer:
+    """Ordinal-encode categories for HistGradientBoostingRegressor's native categorical splits."""
     return ColumnTransformer(
         [
             (
                 "categories",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                OrdinalEncoder(
+                    handle_unknown="use_encoded_value",
+                    unknown_value=np.nan,
+                    encoded_missing_value=np.nan,
+                ),
                 CATEGORICAL_FEATURES,
             ),
-            ("numbers", StandardScaler(), numeric),
+            ("numbers", "passthrough", numeric),
         ]
     )
 
@@ -109,24 +184,43 @@ def make_candidates(
 ) -> dict[str, tuple[Pipeline, dict]]:
     """Each ML model as (pipeline, small grid of settings to try). quick = tests only."""
 
-    def pipeline(model: object) -> Pipeline:
-        return Pipeline([("prep", make_preprocessor(numeric)), ("model", model)])
+    def ohe_pipeline(model: object, *, for_knn: bool = False) -> Pipeline:
+        return Pipeline(
+            [("prep", make_preprocessor(numeric, for_knn=for_knn)), ("model", model)]
+        )
+
+    hgb_pipeline = Pipeline(
+        [
+            ("prep", make_hgb_preprocessor(numeric)),
+            (
+                "model",
+                HistGradientBoostingRegressor(
+                    categorical_features=[0, 1],
+                    loss="absolute_error",
+                    random_state=42,
+                ),
+            ),
+        ]
+    )
 
     if quick:
         return {
-            "knn": (pipeline(KNeighborsRegressor()), {"model__n_neighbors": [5]}),
+            "knn": (
+                ohe_pipeline(KNeighborsRegressor(), for_knn=True),
+                {"model__n_neighbors": [5]},
+            ),
             "random_forest": (
-                pipeline(RandomForestRegressor(random_state=42)),
+                ohe_pipeline(RandomForestRegressor(random_state=42)),
                 {"model__n_estimators": [10], "model__max_depth": [8]},
             ),
             "gradient_boosting": (
-                pipeline(HistGradientBoostingRegressor(random_state=42)),
+                hgb_pipeline,
                 {"model__max_iter": [50]},
             ),
         }
     return {
         "knn": (
-            pipeline(KNeighborsRegressor()),
+            ohe_pipeline(KNeighborsRegressor(), for_knn=True),
             {
                 "model__n_neighbors": [10, 20, 40],
                 "model__weights": ["uniform", "distance"],
@@ -134,7 +228,7 @@ def make_candidates(
         ),
         "random_forest": (
             # min_samples_leaf and max_depth also keep the saved file small
-            pipeline(RandomForestRegressor(random_state=42)),
+            ohe_pipeline(RandomForestRegressor(random_state=42)),
             {
                 "model__n_estimators": [100],
                 "model__max_depth": [12, 18],
@@ -142,7 +236,7 @@ def make_candidates(
             },
         ),
         "gradient_boosting": (
-            pipeline(HistGradientBoostingRegressor(random_state=42)),
+            hgb_pipeline,
             {
                 "model__learning_rate": [0.05, 0.1],
                 "model__max_iter": [200, 400],
@@ -158,15 +252,20 @@ def predict(model: object, features: pd.DataFrame) -> np.ndarray:
 
 
 def tune(
-    features: pd.DataFrame, target: pd.Series, quick: bool, numeric: list[str]
+    features: pd.DataFrame,
+    target: pd.Series,
+    local_dates: pd.Series,
+    quick: bool,
+    numeric: list[str],
 ) -> dict[str, tuple[Pipeline, dict]]:
     """Best settings per ML model, as (unfitted pipeline with them, the settings)."""
+    cv = make_date_splits(local_dates, n_splits=3)
     tuned = {}
     for name, (pipeline, grid) in make_candidates(quick, numeric).items():
         search = GridSearchCV(
             pipeline,
             grid,
-            cv=TimeSeriesSplit(n_splits=3),  # valid because rows are sorted by time
+            cv=cv,
             scoring="neg_mean_absolute_error",
             n_jobs=-1,
         )
@@ -247,7 +346,11 @@ def train_and_compare(
 
     before_first_window, _ = window_masks(data, windows[0])
     tuned = tune(
-        features[before_first_window], target[before_first_window], quick, numeric
+        features[before_first_window],
+        target[before_first_window],
+        data.loc[before_first_window, "local_date"],
+        quick,
+        numeric,
     )
 
     names = ["baseline", *tuned]
@@ -321,9 +424,9 @@ def refit_on_all(name: str, run: dict, data: pd.DataFrame) -> object:
 
 
 def model_size_mb(model: object) -> float:
-    """Size of the saved (joblib) file in MB."""
+    """Size of the saved (compressed joblib) file in MB."""
     buffer = io.BytesIO()
-    joblib.dump(model, buffer)
+    joblib.dump(model, buffer, compress=JOBLIB_COMPRESS)
     return len(buffer.getvalue()) / 1e6
 
 
