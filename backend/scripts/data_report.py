@@ -69,7 +69,7 @@ def hotspot_table(
 def print_hotspots(table: pd.DataFrame, expected: int) -> None:
     """Print the per-hotspot table."""
     print(
-        f"{'hotspot':<27}{'filled':<9}{'pct':<8}{'low':<5}{'normal':<8}{'high':<6}heavy"
+        f"{'hotspot':<29}{'filled':<9}{'pct':<8}{'low':<5}{'normal':<8}{'high':<6}heavy"
     )
     for row in table.to_dict("records"):
         filled = f"{row['filled']}/{expected}"
@@ -77,7 +77,7 @@ def print_hotspots(table: pd.DataFrame, expected: int) -> None:
         low, normal = f"{row['low']:.0f}%", f"{row['normal']:.0f}%"
         high, heavy = f"{row['high']:.0f}%", f"{row['heavy']:.0f}%"
         print(
-            f"{row['hotspot']:<27}{filled:<9}{pct:<8}{low:<5}{normal:<8}{high:<6}{heavy}"
+            f"{row['hotspot']:<29}{filled:<9}{pct:<8}{low:<5}{normal:<8}{high:<6}{heavy}"
         )
 
 
@@ -200,7 +200,7 @@ def main() -> int:
     print_hotspots(hotspot_table(readings, hotspot_ids, expected), expected)
     weather_filled = len(load_period(database, "weather", start, end))
     print(
-        f"{'weather':<27}{str(weather_filled) + '/' + str(expected):<9}{100 * weather_filled / expected:.1f}%"
+        f"{'weather':<29}{str(weather_filled) + '/' + str(expected):<9}{100 * weather_filled / expected:.1f}%"
     )
     everything = expected * len(hotspot_ids)
     print(

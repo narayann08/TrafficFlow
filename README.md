@@ -62,7 +62,7 @@ New to the code? [backend/README.md](backend/README.md) says how the backend wor
   - **Moderate (`normal`):** 60% – 79%
   - **Slow (`high`):** 40% – 59%
   - **Jammed (`heavy`):** < 40%
-- **Honest ML gate:** Four models (`Baseline`, `KNN`, `Random Forest`, `HistGradientBoostingRegressor` with L1 loss and native categoricals) are tuned with date-grouped expanding CV and evaluated across walk-forward unseen test windows. An ML model only becomes champion if it beats the historical-average baseline by **≥ 5% MAE** on average **and** wins more than half of the test windows. Whenever none does, the forecast is the historical average itself (`method: "baseline"`), worked out again every day from the last 4 weeks. Automatic training starts at 14 full days of readings.
+- **Honest ML gate:** Four models (`Baseline`, `KNN`, `Random Forest`, `HistGradientBoostingRegressor` with L1 loss and native categoricals) are tuned with date-grouped expanding CV and evaluated across walk-forward unseen test windows. An ML model only becomes champion if it beats the historical-average baseline by **≥ 5% MAE** on average **and** wins more than half of the test windows. Whenever none does, the forecast is the historical average itself (`method: "baseline"`), worked out again every day from the last 4 weeks. Automatic training needs at least 14 full days of readings, and then runs about once a week.
 - **Trip times:** The road distance between two junctions (OpenStreetMap, measured with OSRM) at 30.6 km/h, slowed by the forecast at both ends at the time you pass them. 30.6 km/h is Ahmedabad's empty-road speed, worked out from the rush-hour figures in TomTom's Traffic Index for 2025. They are estimates by car, from the first junction to the last.
 - **Tracked accuracy:** Forecasts for every junction are snapshotted once per IST day and scored the next day against collected readings (`forecast_scores`), shown publicly on `/model`.
 
@@ -109,7 +109,7 @@ Copy-Item .env.example .env
 uvicorn app.main:app --reload --port 8000
 ```
 
-Verify: open `http://localhost:8000/api/health` and interactive Swagger docs at `http://localhost:8000/docs`.
+Verify: open `http://localhost:8000/api/health` and interactive Swagger docs at `http://localhost:8000/docs`. If health says `down` or `unreachable`, check `MONGODB_URI` in `backend/.env`.
 
 A new database is empty, so the website says "No readings yet". Save the first readings with `python -m scripts.collect_once`, and run it again whenever you want new ones. Forecasts begin after 3 days of readings.
 
@@ -149,7 +149,7 @@ npm run test:pages   # builds the site, then tests it in your installed Chrome w
 | Check TomTom, Open-Meteo & holidays | `python -m scripts.check_apis` |
 | Run one collection slot | `python -m scripts.collect_once` |
 | Data completeness & staleness report | `python -m scripts.data_report --days 7` |
-| Compare all 4 ML models (read-only) | `python -m scripts.train_models --dry-run` |
+| Compare all 4 ML models (read-only; `--force`: also with under 14 days) | `python -m scripts.train_models --dry-run --force` |
 | Train & save champion (weekly rule) | `python -m scripts.train_models --weekly` |
 | Snapshot today & score yesterday | `python -m scripts.daily_forecasts` |
 | Measure the road distances again, after changing the junctions | `python -m scripts.road_distances --write` |
