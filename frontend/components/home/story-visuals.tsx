@@ -205,12 +205,14 @@ export function VerificationCard() {
       </ol>
 
       <div className="rounded-[8px] border border-border bg-card p-3">
-        {model.isLoading && accuracy.isLoading ? (
+        {model.isLoading || accuracy.isLoading ? (
           <div className="space-y-2.5" aria-busy="true" aria-label="Loading verification status">
             <Skeleton className="h-3.5 w-1/2" />
             <Skeleton className="h-2 w-full" />
             <Skeleton className="h-3 w-3/4" />
           </div>
+        ) : !model.data && !accuracy.data ? (
+          <p className="text-[12px] text-muted-foreground">Verification status is temporarily unavailable.</p>
         ) : daysScored > 0 && levelRight != null ? (
           <div className="flex items-baseline justify-between gap-3">
             <div>
@@ -225,7 +227,9 @@ export function VerificationCard() {
         ) : (
           <div className="space-y-2.5">
             <div className="flex items-baseline justify-between gap-2 text-[12px]">
-              <span className="font-medium text-foreground">Collecting baseline days</span>
+              <span className="font-medium text-foreground">
+                {daysCollected >= minDays ? "Ready for first model check" : "Collecting baseline days"}
+              </span>
               {model.data && <DayProgress.Count days={daysCollected} needed={minDays} />}
             </div>
             <DayProgress days={daysCollected} needed={minDays} />

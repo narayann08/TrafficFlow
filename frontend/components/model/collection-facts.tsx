@@ -42,7 +42,7 @@ export function CollectionFacts() {
           {" "}
           The latest is from <Figure>{formatIstTime(updated)}</Figure>, {formatIstDay(updated)}.
         </>
-      ) : !live.error ? (
+      ) : live.isLoading ? (
         <>
           {" "}
           The latest is from <Figure>{undefined}</Figure>.

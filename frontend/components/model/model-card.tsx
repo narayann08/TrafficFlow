@@ -26,6 +26,8 @@ const FEATURE_NAMES: Record<string, string> = {
   time_sin: "Time of day (cycle)",
   time_cos: "Time of day (cycle)",
   day_of_week: "Day of the week",
+  day_sin: "Day of the week (cycle)",
+  day_cos: "Day of the week (cycle)",
   is_weekend: "Weekend",
   is_holiday: "Public holiday",
   rain_mm: "Rain",

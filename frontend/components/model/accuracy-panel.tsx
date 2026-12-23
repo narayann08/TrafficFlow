@@ -7,7 +7,7 @@
  */
 
 import { CalendarCheck } from "lucide-react"
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
+import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts"
 import { AXIS_PROPS, ChartTooltip, TooltipRow } from "@/components/charts/chart-tooltip"
 import { formatPoints, formatShare } from "@/components/model/model-card"
 import { EmptyCard } from "@/components/states/empty-card"
@@ -89,6 +89,14 @@ export function AccuracyPanel() {
     const yFloor = Math.max(0, Math.min(0.5, Math.floor((minScore - 0.05) * 4) / 4))
     const yTicks = Array.from({ length: Math.round((1 - yFloor) / 0.25) + 1 }, (_, index) => yFloor + index * 0.25)
 
+    // Days where the champion model version changed, for vertical chart markers.
+    const modelChanges = data.days.reduce<string[]>((changes, day, index) => {
+      if (index > 0 && day.model_version && day.model_version !== data.days[index - 1].model_version) {
+        changes.push(day.date)
+      }
+      return changes
+    }, [])
+
     body = (
       <div className="space-y-5">
         <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-3 sm:divide-x sm:divide-y-0">
@@ -114,13 +122,26 @@ export function AccuracyPanel() {
               <LegendLine color="var(--accent)" label="Forecasts in use" />
               {byModel && <LegendLine dashed color="var(--muted-foreground)" label="Baseline (historical average)" />}
             </div>
-            <div className="h-56 w-full sm:h-64">
+            <div
+              className="h-56 w-full sm:h-64"
+              role="img"
+              aria-label={`Daily forecast level accuracy over the last ${summary.days_scored} checked days, averaging ${summary.avg_level_accuracy == null ? "no score" : formatShare(summary.avg_level_accuracy)}.`}
+            >
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={data.days} margin={{ top: 8, right: 12, bottom: 0, left: -8 }}>
                   <CartesianGrid stroke="var(--border)" vertical={false} />
                   <XAxis dataKey="date" tickFormatter={shortDate} minTickGap={20} {...AXIS_PROPS} />
                   <YAxis domain={[yFloor, 1]} ticks={yTicks} tickFormatter={formatShare} width={44} {...AXIS_PROPS} />
                   <Tooltip content={<DayTooltip />} cursor={{ stroke: "var(--border-strong)" }} isAnimationActive={false} />
+                  {modelChanges.map((changeDate) => (
+                    <ReferenceLine
+                      key={changeDate}
+                      x={changeDate}
+                      stroke="var(--border-strong)"
+                      strokeDasharray="3 3"
+                      label={{ value: "New model", position: "insideTopRight", fill: "var(--muted-foreground)", fontSize: 10, fontFamily: "var(--font-sans)" }}
+                    />
+                  ))}
                   {byModel && (
                     <Line
                       dataKey="baseline_level_accuracy"

@@ -240,20 +240,26 @@ export interface AccuracyDay {
   n_slots: number
   mae_ratio: number
   level_accuracy: number
+  macro_f1?: number | null
   baseline_mae_ratio: number
   baseline_level_accuracy: number
+  baseline_macro_f1?: number | null
+}
+
+export interface AccuracySummary {
+  days_scored: number
+  slots_checked?: number
+  avg_level_accuracy?: number | null
+  avg_baseline_level_accuracy?: number | null
+  avg_mae_ratio?: number | null
+  avg_baseline_mae_ratio?: number | null
+  avg_macro_f1?: number | null
+  avg_baseline_macro_f1?: number | null
 }
 
 export interface AccuracyResponse {
   days: AccuracyDay[] // oldest first
-  summary: {
-    days_scored: number
-    slots_checked?: number
-    avg_level_accuracy?: number | null
-    avg_baseline_level_accuracy?: number | null
-    avg_mae_ratio?: number | null
-    avg_baseline_mae_ratio?: number | null
-  }
+  summary: AccuracySummary
   first_check_on?: string | null // before any day is scored: the IST date the first check is due
 }
 
