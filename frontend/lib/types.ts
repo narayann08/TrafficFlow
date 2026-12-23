@@ -11,6 +11,7 @@ export type Level = "low" | "normal" | "high" | "heavy"
 export interface Hotspot {
   id: string
   name: string
+  name_gu: string // the same name in Gujarati letters
   area: string
   lat: number
   lon: number
@@ -58,6 +59,7 @@ export interface HealthResponse {
 export interface LiveHotspot extends LatestReading {
   id: string
   name: string
+  name_gu: string // the same name in Gujarati letters
   area: string
   lat: number
   lon: number

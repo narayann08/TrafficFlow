@@ -49,10 +49,30 @@ test("IST date helpers round up to half-hour slots and add days safely", () => {
 })
 
 test("search matches Ahmedabad phrasing and ignores junction filler words", () => {
-  const j = { name: "Prahlad Nagar Cross Roads", area: "Prahlad Nagar" }
+  const j = { name: "Prahlad Nagar Cross Roads", name_gu: "પ્રહલાદનગર ચાર રસ્તા", area: "Prahlad Nagar" }
   assert.equal(matchesSearch(j, "prahladnagar"), true)
   assert.equal(matchesSearch(j, "prahlad char rasta"), true)
   assert.equal(matchesSearch(j, "paldi"), false)
+  // only junction words: "char rasta" means every cross roads, but no circle
+  assert.equal(matchesSearch(j, "char rasta"), true)
+  assert.equal(matchesSearch(j, "circle"), false)
+  assert.equal(matchesSearch(j, ""), true)
+})
+
+test("search finds junctions typed in Gujarati letters", () => {
+  const j = { name: "Maninagar Cross Roads", name_gu: "મણીનગર ચાર રસ્તા", area: "Maninagar" }
+  assert.equal(matchesSearch(j, "મણિનગર"), true)
+  assert.equal(matchesSearch(j, "મણીનગર"), true) // the other common spelling
+  assert.equal(matchesSearch(j, "મણિનગર ચોકડી"), true)
+  assert.equal(matchesSearch(j, "ચાર રસ્તા"), true) // only the junction word: every junction with it
+  assert.equal(matchesSearch(j, "પાલડી"), false)
+  const station = { name: "Kalupur Railway Station", name_gu: "કાલુપુર રેલ્વે સ્ટેશન", area: "Old city" }
+  assert.equal(matchesSearch(station, "કાલુપુર રેલવે"), true)
+  assert.equal(matchesSearch(station, "ચોકડી"), false)
+  const iskcon = { name: "ISKCON Cross Roads", name_gu: "ઇસ્કોન ચાર રસ્તા", area: "SG Highway" }
+  assert.equal(matchesSearch(iskcon, "ઈસ્કોન"), true)
+  // the vowel signs count: without them this would be the same letters
+  assert.equal(matchesSearch(j, "મણનગર"), false)
 })
 
 test("route-guess picks up to max junctions in travel order", () => {

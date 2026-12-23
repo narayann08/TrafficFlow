@@ -71,7 +71,7 @@ export function PlanForm({
   hasPassed,
   earliestToday,
 }: {
-  junctions: Pick<LiveHotspot, "id" | "name" | "area" | "lat" | "lon">[]
+  junctions: Pick<LiveHotspot, "id" | "name" | "name_gu" | "area" | "lat" | "lon">[]
   choice: PlanChoice
   onChange: (choice: PlanChoice) => void
   today: string

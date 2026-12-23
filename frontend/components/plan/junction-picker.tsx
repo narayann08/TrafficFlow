@@ -13,7 +13,7 @@ import { matchesSearch } from "@/lib/search"
 import type { LiveHotspot } from "@/lib/types"
 import { cn } from "@/lib/utils"
 
-type Junction = Pick<LiveHotspot, "id" | "name" | "area">
+type Junction = Pick<LiveHotspot, "id" | "name" | "name_gu" | "area">
 
 export function JunctionPicker({
   junctions,
