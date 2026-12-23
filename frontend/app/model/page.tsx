@@ -64,7 +64,7 @@ const SOURCES = [
   {
     name: "OpenStreetMap",
     href: "https://www.openstreetmap.org/copyright",
-    what: "The background map.",
+    what: "The background map, and the road distances behind the planner's trip times (measured with OSRM).",
     licence: "© OpenStreetMap contributors, ODbL.",
   },
 ]
@@ -84,6 +84,7 @@ const LIMITS = [
       "Forecasts are averages of what usually happens. Accidents, VIP movements, protests and sudden road work can't be foreseen.",
       "With only a few weeks of data, rare days (festivals, heavy rain) have been seen only a few times, so forecasts for them are less sure.",
       "Weather forecasts can be wrong, and the traffic forecast inherits that.",
+      "Trip times are for a car, from the first junction you pick to the last. They take the road distance at 30.6\u00a0km/h, Ahmedabad's empty-road speed in TomTom's Traffic Index for 2025, and slow it by the forecast at each junction. The way there and the last stretch home aren't counted.",
     ],
   },
 ]
