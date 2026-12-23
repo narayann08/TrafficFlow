@@ -1,14 +1,14 @@
 "use client"
 
 /**
- * site-header.tsx: the logo on the left; the four main links and the data
+ * site-header.tsx: the logo on the left; the three main links and the data
  * status on the right. On phones the links fold into one menu button.
  */
 
 import { Menu, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Logo } from "@/components/brand/logo"
 import { StatusChip } from "@/components/layout/status-chip"
 import { cn } from "@/lib/utils"
@@ -27,13 +27,24 @@ function isActive(pathname: string, href: string): boolean {
 export function SiteHeader() {
   const pathname = usePathname()
   const [openedAtPath, setOpenedAtPath] = useState<string | null>(null)
+  const menuButtonRef = useRef<HTMLButtonElement>(null)
   const isMenuOpen = openedAtPath === pathname
 
   useEffect(() => {
     if (!isMenuOpen) return
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && setOpenedAtPath(null)
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = "hidden"
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setOpenedAtPath(null)
+        menuButtonRef.current?.focus()
+      }
+    }
     window.addEventListener("keydown", onKey)
-    return () => window.removeEventListener("keydown", onKey)
+    return () => {
+      document.body.style.overflow = previousOverflow
+      window.removeEventListener("keydown", onKey)
+    }
   }, [isMenuOpen])
 
   return (
@@ -65,6 +76,7 @@ export function SiteHeader() {
         <div className="ml-auto flex items-center gap-2">
           <StatusChip />
           <button
+            ref={menuButtonRef}
             type="button"
             className="btn btn-ghost btn-icon h-9 w-9 md:hidden"
             aria-expanded={isMenuOpen}

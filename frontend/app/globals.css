@@ -1,5 +1,4 @@
 @import 'tailwindcss';
-@import 'tw-animate-css';
 
 /*
  * TrafficFlow design tokens: a quiet graphite control room. Surfaces, borders
@@ -34,7 +33,7 @@
   --inverse: #17171a; /* tooltips and the map's hover label */
   --inverse-foreground: #f4f4f5;
 
-  --level-low: #15803d;
+  --level-low: #147738;
   --level-normal: #946200;
   --level-high: #c2410c;
   --level-heavy: #b91c1c;

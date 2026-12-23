@@ -96,16 +96,18 @@ export function JunctionScene({ hotspot, latest }: { hotspot?: Hotspot; latest: 
                   </div>
                 </>
               ) : (
-                <div className="space-y-3" aria-hidden>
+                <>
                   <h1 id="junction-heading" className="sr-only">
                     Loading the junction
                   </h1>
-                  <div className="h-9 w-3/5 rounded-[8px] bg-white/20 sm:h-12" />
-                  <div className="h-4 w-28 rounded-[6px] bg-white/15" />
-                  <div className="!mt-8 border-t-2 border-white/85 pt-5">
-                    <div className="h-4 w-1/2 rounded-[6px] bg-white/15" />
+                  <div className="space-y-3" aria-hidden>
+                    <div className="h-9 w-3/5 rounded-[8px] bg-white/20 sm:h-12" />
+                    <div className="h-4 w-28 rounded-[6px] bg-white/15" />
+                    <div className="!mt-8 border-t-2 border-white/85 pt-5">
+                      <div className="h-4 w-1/2 rounded-[6px] bg-white/15" />
+                    </div>
                   </div>
-                </div>
+                </>
               )}
             </div>
             {/* the sign's two posts, down to the road */}

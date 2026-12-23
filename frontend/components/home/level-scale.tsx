@@ -109,7 +109,8 @@ export function LevelScale({ hotspots }: { hotspots: LiveHotspot[] }) {
           {JAMMED_TO_FREE.map((level) => {
             const { minRatio } = LEVELS[level]
             const maxRatio = levelMaxRatio(level)
-            const count = hotspots.filter((hotspot) => hotspot.level === level).length
+            // Exclude stale readings so these counts agree with the live map key above.
+            const count = hotspots.filter((hotspot) => !hotspot.is_stale && hotspot.level === level).length
             return (
               <li key={level} className="min-w-0">
                 <RoadStrip count={STRIP_VEHICLES[level]} seed={JAMMED_TO_FREE.indexOf(level) + 3} className="mb-3 block h-auto w-full" />

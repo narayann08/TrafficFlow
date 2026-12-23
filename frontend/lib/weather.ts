@@ -8,7 +8,8 @@
 const WEATHER_GROUPS: { maxCode: number; description: string }[] = [
   // checked from top to bottom; the first group whose maxCode is >= the code wins
   { maxCode: 0, description: "Clear sky" },
-  { maxCode: 3, description: "Partly cloudy" },
+  { maxCode: 2, description: "Partly cloudy" },
+  { maxCode: 3, description: "Overcast" },
   { maxCode: 48, description: "Fog" },
   { maxCode: 57, description: "Drizzle" },
   { maxCode: 67, description: "Rain" },
@@ -18,8 +19,9 @@ const WEATHER_GROUPS: { maxCode: number; description: string }[] = [
   { maxCode: 99, description: "Thunderstorm" },
 ]
 
-/** WMO code -> "partly cloudy". Unknown codes give "unknown weather". */
+/** WMO code -> "partly cloudy". Unknown or negative codes give "Unknown weather". */
 export function describeWeather(weatherCode: number): string {
+  if (!Number.isFinite(weatherCode) || weatherCode < 0) return "Unknown weather"
   const group = WEATHER_GROUPS.find((candidate) => weatherCode <= candidate.maxCode)
   return group?.description ?? "Unknown weather"
 }

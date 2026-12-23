@@ -75,7 +75,7 @@ export function ForecastLegend({ hasMeasured }: { hasMeasured: boolean }) {
 function busiestBounds(points: Point[], busiest: string | null | undefined): [number, number] | null {
   if (!busiest || points.length < 4) return null
   const first = points[0].time
-  const last = points[points.length - 1].time
+  const dayEnd = points[points.length - 1].time + HOUR_MS / 2
   // Parse "6–8 pm", "11 am–1 pm", "10 pm–midnight", "6:30–8:30 pm" so the band always matches the headline.
   const match = busiest.replace(/\u00a0/g, " ").match(/^(\d{1,2})(?::(\d{2}))?(?: (am|pm))?[–-](\d{1,2}|midnight)(?::(\d{2}))?(?: (am|pm))?$/i)
   if (match) {
@@ -90,7 +90,7 @@ function busiestBounds(points: Point[], busiest: string | null | undefined): [nu
     const startMin = toMinutes(match[1], match[2], startSuffix)
     const endMin = toMinutes(match[4], match[5], endSuffix)
     if (startMin != null && endMin != null && endMin > startMin) {
-      return [Math.max(first, first + startMin * 60_000), Math.min(last, first + endMin * 60_000)]
+      return [Math.max(first, first + startMin * 60_000), Math.min(dayEnd, first + endMin * 60_000)]
     }
   }
   // Fallback: lowest 4-slot window average.
@@ -103,7 +103,7 @@ function busiestBounds(points: Point[], busiest: string | null | undefined): [nu
       bestIndex = index
     }
   }
-  return [points[bestIndex].time, Math.min(last, points[bestIndex].time + 2 * HOUR_MS)]
+  return [points[bestIndex].time, Math.min(dayEnd, points[bestIndex].time + 2 * HOUR_MS)]
 }
 
 export function ForecastChart({ slots, busiest }: { slots: ForecastSlot[]; busiest?: string | null }) {
@@ -118,14 +118,18 @@ export function ForecastChart({ slots, busiest }: { slots: ForecastSlot[]; busie
   }))
   const first = points[0].time
   const last = points[points.length - 1].time
+  const dayEnd = last + HOUR_MS / 2
   const ticks = Array.from({ length: 8 }, (_, index) => first + index * 3 * HOUR_MS)
   const floor = axisFloor(points.flatMap((point) => (point.measured === null ? [point.forecast] : [point.forecast, point.measured])))
-  const showNow = now >= first && now <= last + HOUR_MS / 2
+  const showNow = now >= first && now <= dayEnd
   const nowLabelSide = last > first && (now - first) / (last - first) > 0.8 ? "insideTopLeft" : "insideTopRight"
   const busiestSpan = busiestBounds(points, busiest)
+  const label = busiest
+    ? `Half-hour traffic forecast for the day. Busiest expected window: ${busiest}.`
+    : "Half-hour traffic forecast for the day. Free flow expected all day."
 
   return (
-    <div className="h-64 w-full sm:h-80">
+    <div className="h-64 w-full sm:h-80" role="img" aria-label={label}>
       <ResponsiveContainer width="100%" height="100%" onResize={(_, newHeight) => setHeight(newHeight)}>
         <LineChart data={points} margin={{ top: TOP_PX, right: 6, bottom: 0, left: -4 }}>
           {signalGradient("forecast-signal", TOP_PX, height - AXIS_PX, floor)}
@@ -145,7 +149,7 @@ export function ForecastChart({ slots, busiest }: { slots: ForecastSlot[]; busie
             dataKey="time"
             type="number"
             scale="time"
-            domain={[first, last]}
+            domain={[first, dayEnd]}
             ticks={ticks}
             minTickGap={28}
             tickFormatter={(time: number) => {

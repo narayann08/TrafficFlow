@@ -152,7 +152,11 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
                       onMouseEnter={() => setHovered(cell)}
                       onFocus={() => setHovered(cell)}
                       onBlur={() => setHovered(null)}
-                      onClick={() => setSelected((prev) => (prev?.day_of_week === day && prev?.hour === hour ? null : cell))}
+                      onClick={() => {
+                        const deselecting = selected?.day_of_week === day && selected?.hour === hour
+                        setSelected(deselecting ? null : cell)
+                        if (deselecting) setHovered(null)
+                      }}
                       className={cn(
                         "h-6 rounded-[3px] transition-opacity duration-150 hover:opacity-80 sm:h-7",
                         isWeekendStart && "mt-2",

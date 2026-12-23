@@ -23,8 +23,8 @@ export function JunctionSearch({ query, onQueryChange, onOpenFirst, matchCount, 
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement
-      if (event.key !== "/" || target.closest("input, textarea, select, [contenteditable]")) return
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return
+      if (event.target instanceof Element && event.target.closest("input, textarea, select, [contenteditable]")) return
       event.preventDefault()
       inputRef.current?.focus()
     }
