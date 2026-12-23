@@ -89,7 +89,11 @@ export function JunctionScene({ hotspot, latest }: { hotspot?: Hotspot; latest: 
                     {/* the star sits on the name's first line */}
                     <StarButton id={hotspot.id} name={hotspot.name} onSign className="-mr-2 sm:mt-1 sm:-mr-3" />
                   </div>
-                  <p className="mt-2 text-[16px] text-white/80 sm:mt-3 sm:text-[18px]">{hotspot.area}</p>
+                  {/* the name again in Gujarati, as on the city's own signs; Overpass has no Gujarati letters */}
+                  <p lang="gu" className="mt-2 text-[22px] leading-snug text-white sm:mt-3 sm:text-[30px]">
+                    {hotspot.name_gu}
+                  </p>
+                  <p className="mt-1.5 text-[16px] text-white/80 sm:mt-2 sm:text-[18px]">{hotspot.area}</p>
                   {/* a guide sign's lower panel, ruled off from the name */}
                   <div className="mt-6 border-t-2 border-white/85 pt-4 text-[15px] sm:mt-8 sm:pt-5 sm:text-[17px]">
                     <SignReading latest={latest} />

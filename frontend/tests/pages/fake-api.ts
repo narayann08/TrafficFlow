@@ -38,18 +38,19 @@ const slotTime = (slot: number, dayStart = MIDNIGHT) => new Date(dayStart + slot
 /** Slowest first, as the API sends them. The names are real, the figures are not. */
 const JUNCTIONS: LiveHotspot[] = (
   [
-    ["iskcon-cross-roads", "ISKCON Cross Roads", "SG Highway", 23.0273, 72.507, 0.31],
-    ["paldi-cross-roads", "Paldi Cross Roads", "Paldi", 23.0126, 72.5611, 0.52],
-    ["shivranjani-cross-roads", "Shivranjani Cross Roads", "Satellite", 23.0229, 72.5311, 0.68],
-    ["income-tax-circle", "Income Tax Circle", "Ashram Road", 23.0436, 72.5706, 0.74],
-    ["thaltej-cross-roads", "Thaltej Cross Roads", "Thaltej", 23.0504, 72.5177, 0.88],
-    ["narol-cross-roads", "Narol Cross Roads", "Narol", 22.9735, 72.5868, 0.93],
-    ["naroda-patiya-circle", "Naroda Patiya Circle", "Naroda", 23.0716, 72.6573, 0.95],
-    ["airport-circle", "Airport Circle", "Hansol", 23.0716, 72.6195, 0.97],
+    ["iskcon-cross-roads", "ISKCON Cross Roads", "ઇસ્કોન ચાર રસ્તા", "SG Highway", 23.0273, 72.507, 0.31],
+    ["paldi-cross-roads", "Paldi Cross Roads", "પાલડી ચાર રસ્તા", "Paldi", 23.0126, 72.5611, 0.52],
+    ["shivranjani-cross-roads", "Shivranjani Cross Roads", "શિવરંજની ચાર રસ્તા", "Satellite", 23.0229, 72.5311, 0.68],
+    ["income-tax-circle", "Income Tax Circle", "ઇન્કમટેક્સ સર્કલ", "Ashram Road", 23.0436, 72.5706, 0.74],
+    ["thaltej-cross-roads", "Thaltej Cross Roads", "થલતેજ ચાર રસ્તા", "Thaltej", 23.0504, 72.5177, 0.88],
+    ["narol-cross-roads", "Narol Cross Roads", "નારોલ ચાર રસ્તા", "Narol", 22.9735, 72.5868, 0.93],
+    ["naroda-patiya-circle", "Naroda Patiya Circle", "નરોડા પાટિયા સર્કલ", "Naroda", 23.0716, 72.6573, 0.95],
+    ["airport-circle", "Airport Circle", "એરપોર્ટ સર્કલ", "Hansol", 23.0716, 72.6195, 0.97],
   ] as const
-).map(([id, name, area, lat, lon, ratio]) => ({
+).map(([id, name, name_gu, area, lat, lon, ratio]) => ({
   id,
   name,
+  name_gu,
   area,
   lat,
   lon,

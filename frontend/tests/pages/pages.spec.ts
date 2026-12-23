@@ -84,6 +84,18 @@ test("a junction page shows the forecast, its note and another day", async ({ pa
   await expect(page.getByText(NOTE)).toBeVisible()
 })
 
+test("a junction has its Gujarati name, and typing it finds the junction", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/hotspots/paldi-cross-roads")
+  await expect(page.getByText("પાલડી ચાર રસ્તા")).toBeVisible()
+
+  await page.goto("/plan")
+  await page.getByPlaceholder("Search a junction or area").fill("નારોલ ચોકડી")
+  await expect(page.getByRole("listbox").getByRole("option")).toHaveCount(1)
+  await page.keyboard.press("Enter")
+  await expect(page.getByRole("list", { name: "Your route, in order" })).toContainText("Narol Cross Roads")
+})
+
 test("an unknown junction says so instead of showing an empty page", async ({ page }) => {
   await fakeApi(page)
   await page.goto("/hotspots/no-such-junction")
