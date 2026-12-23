@@ -1,17 +1,25 @@
-# TrafficFlow — Live Traffic & Forecasts for Ahmedabad
+# TrafficFlow: live traffic and forecasts for Ahmedabad
 
 TrafficFlow tracks real-time congestion across **40 busy Ahmedabad junctions** every 30 minutes, compares current conditions against each junction's typical week, forecasts the next 7 days, and grades its own forecast accuracy against real readings every night.
 
-Every number on screen is real and honestly labelled — no placeholder or simulated traffic figures.
+Every number on the website comes from a real reading, or is labelled as a forecast. Nothing is simulated.
+
+![The home page: Ahmedabad drawn at this hour with the city's state as the headline, above the live map and the list of junctions](.github/images/home.jpg)
+
+| A junction | Planning a trip |
+|---|---|
+| ![The junction page: the name in English and Gujarati on a road sign, the reading against the usual, and a map](.github/images/junction.jpg) | ![The planner: three junctions on the left, the best half hour to leave on a road sign on the right](.github/images/plan.jpg) |
+
+*The figures in these pictures are made up, because TomTom's readings may not be published here. The website itself shows real ones.*
 
 ---
 
 ## Features
 
-- **Live city view (`/`):** Interactive Leaflet map + ranked/searchable junction list (40 junctions), live weather, starred commute junctions stored locally on your device, and today's city-wide traffic curve against a usual day for the same weekday.
+- **Live city view (`/`):** Interactive Leaflet map + ranked junction list you can search in English or Gujarati, live weather, starred commute junctions stored locally on your device, and today's city-wide traffic curve against a usual day for the same weekday.
 - **Junction detail (`/hotspots/[id]`):** Live congestion vs. usual for this weekday and hour, 250 m measured-roads map, slowest-quarter road metric, 24-hour and 7-day history charts, 7-day forecast chart with busiest window and contextual hints, and a 7×24 typical-week heatmap.
-- **Trip planner (`/plan`):** Pick up to 3 junctions in route order (or fill them in from start/end areas), choose a day (today + 6 days) and departure window, and get the freest half hour to leave — accounting for estimated arrival times at later junctions and harmonic travel-time bottlenecks — with shareable links.
-- **How it works & tracked accuracy (`/model`):** Live data collection counts, walk-forward comparison across four models (Baseline, KNN, Random Forest, Gradient Boosting), permutation feature importance, confusion matrix, and nightly "Were we right?" accuracy tracking.
+- **Trip planner (`/plan`):** Pick up to 3 junctions in route order (or fill them in from start/end areas), choose a day (today + 6 days) and departure window, and get the freest half hour to leave. Each junction is counted when you would reach it, and a jammed one weighs as much as the time it costs. Plans have links you can share.
+- **How it works & tracked accuracy (`/model`):** Live data collection counts, walk-forward comparison across four models (Baseline, KNN, Random Forest, Gradient Boosting), what the forecast relies on most, how often each level was predicted right, and nightly "Were we right?" accuracy tracking.
 
 ---
 
