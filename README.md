@@ -103,7 +103,8 @@ Run frontend checks:
 cd frontend
 npm run lint
 npx tsc --noEmit
-npm run build
+npm test
+npm run test:pages   # builds the site, then tests it in your installed Chrome with made-up data
 ```
 
 ### 3. Manual Data & ML Scripts (from `backend/`)
@@ -116,7 +117,10 @@ npm run build
 | Compare all 4 ML models (read-only) | `python -m scripts.train_models --dry-run` |
 | Train & save champion (weekly rule) | `python -m scripts.train_models --weekly` |
 | Snapshot today & score yesterday | `python -m scripts.daily_forecasts` |
+| Back up the whole database (private folder) | `python -m scripts.backup` |
 | List or roll back model versions | `python -m scripts.set_champion --list` |
+
+Scripts that change data stop when `MONGODB_DB` is the live database (`trafficflow`). Add `--production` if you mean it.
 
 ---
 

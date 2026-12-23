@@ -28,8 +28,9 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:3000"
     # per visitor (app/protection.py); a page load is about 10 requests. 0 = no limit
     requests_per_minute: int = Field(default=600, ge=0)
-    # how many proxies stand in front of the API: 0 on your own PC, 1 on Render, 2 when
-    # the website's own server passes the requests on to Render
+    # how many proxies stand in front of the API: 0 on your own PC. On a host, count them
+    # once on the real server (app/protection.py logs what it sees) before setting this:
+    # a number too low makes all visitors share one limit.
     trusted_proxies: int = Field(default=0, ge=0)
     log_level: str = "INFO"
 

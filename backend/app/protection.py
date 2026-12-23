@@ -60,7 +60,7 @@ _warned_about_proxy = False
 def visitor_key(request: Request) -> str | None:
     """Who is asking: an IPv4 address, or an IPv6 /64 (one home or phone has a whole one).
 
-    Behind a host like Render, the direct caller is the host's own proxy. Each proxy
+    On a hosting service, the direct caller is the host's own proxy. Each proxy
     adds the address it was called from at the END of X-Forwarded-For, and anything
     before that can be made up by the caller. So with TRUSTED_PROXIES=1 the last
     address counts, with 2 the one before it.
@@ -79,8 +79,9 @@ def visitor_key(request: Request) -> str | None:
         if not _warned_about_proxy:
             _warned_about_proxy = True
             logger.warning(
-                "Requests arrive through a proxy but TRUSTED_PROXIES is 0: "
-                "the limit per visitor is off."
+                "Requests arrive through a proxy but TRUSTED_PROXIES is 0: the limit "
+                "per visitor is off. This one's X-Forwarded-For has %d address(es).",
+                len(forwarded.split(",")),
             )
         return None
     try:
