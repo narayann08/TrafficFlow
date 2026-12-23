@@ -35,8 +35,14 @@ export function CollectionFacts() {
 
   return (
     <p className="max-w-2xl text-[17px] leading-8 text-soft">
-      So far TrafficFlow reads <Figure failed={!!live.error}>{live.data?.hotspots.length}</Figure> junctions every 30&nbsp;minutes and has collected{" "}
-      <Figure failed={!!model.error}>{days === undefined ? undefined : `${days} ${days === 1 ? "day" : "days"}`}</Figure> of readings.
+      So far TrafficFlow reads <Figure failed={!!live.error}>{live.data?.hotspots.length}</Figure> junctions every 30&nbsp;minutes
+      {days === undefined && model.error ? null : (
+        <>
+          {" "}
+          and has collected <Figure>{days === undefined ? undefined : `${days} full ${days === 1 ? "day" : "days"}`}</Figure> of readings
+        </>
+      )}
+      .
       {updated ? (
         <>
           {" "}

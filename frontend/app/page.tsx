@@ -20,9 +20,11 @@ import { WhatItIs } from "@/components/home/what-it-is"
 import { YourJunctions } from "@/components/home/your-junctions"
 import { EmptyCard } from "@/components/states/empty-card"
 import { ErrorCard } from "@/components/states/error-card"
+import { SlowLoadNote } from "@/components/states/loading-card"
 import { Skeleton } from "@/components/ui/skeleton"
 import { toast } from "@/components/ui/toaster"
 import { useLive } from "@/hooks/use-api"
+import { useJumpToPart } from "@/hooks/use-jump-to-part"
 import { formatIstTime } from "@/lib/format"
 
 /**
@@ -51,6 +53,7 @@ function LoadingLive() {
           <Skeleton className="h-11 w-44 rounded-[8px] bg-background" />
           <Skeleton className="h-11 w-44 rounded-[8px] bg-background" />
         </div>
+        <SlowLoadNote className="text-center" />
       </div>
     </div>
   )
@@ -59,8 +62,9 @@ function LoadingLive() {
 export default function LivePage() {
   const { data, error, isLoading, mutate } = useLive()
   useNewReadingToast(data?.updated_at, data?.fetched_at)
+  useJumpToPart(data !== undefined)
 
-  if (isLoading) return <LoadingLive />
+  if (isLoading && !error) return <LoadingLive />
   // a failed refresh keeps the last reading on screen (the header chip says Offline)
   if (!data) {
     return (

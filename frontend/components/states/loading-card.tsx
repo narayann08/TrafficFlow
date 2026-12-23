@@ -12,7 +12,8 @@ import { cn } from "@/lib/utils"
 
 const SLOW_LOAD_MS = 5_000
 
-export function LoadingCard({ className, lines = 3, bare }: { className?: string; lines?: number; bare?: boolean }) {
+/** Nothing for the first 5 seconds, then why it takes so long. */
+export function SlowLoadNote({ className }: { className?: string }) {
   const [isSlow, setIsSlow] = useState(false)
 
   useEffect(() => {
@@ -20,6 +21,11 @@ export function LoadingCard({ className, lines = 3, bare }: { className?: string
     return () => clearTimeout(timer)
   }, [])
 
+  if (!isSlow) return null
+  return <p className={cn("text-[13px] text-muted-foreground", className)}>The server is waking up. This can take up to a minute.</p>
+}
+
+export function LoadingCard({ className, lines = 3, bare }: { className?: string; lines?: number; bare?: boolean }) {
   return (
     <div className={cn(!bare && "panel p-6", className)} aria-busy="true" aria-label="Loading">
       <div className="space-y-3">
@@ -27,7 +33,7 @@ export function LoadingCard({ className, lines = 3, bare }: { className?: string
           <Skeleton key={index} className={cn("h-3.5", index === 0 ? "w-1/3" : index % 3 === 2 ? "w-2/3" : "w-full")} />
         ))}
       </div>
-      {isSlow && <p className="mt-4 text-[13px] text-muted-foreground">The server is waking up. This can take up to a minute.</p>}
+      <SlowLoadNote className="mt-4" />
     </div>
   )
 }

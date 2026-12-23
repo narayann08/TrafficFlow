@@ -218,7 +218,7 @@ function ConfusionTable({ matrix }: { matrix: number[][] }) {
 
 export function ModelCard() {
   const { data, error, isLoading, mutate } = useModel()
-  if (isLoading) return <LoadingCard lines={6} />
+  if (isLoading && !error) return <LoadingCard lines={6} />
   if (!data) return <ErrorCard error={error} onRetry={() => mutate()} />
   if (data.status === "collecting_data" || !data.champion) return <Progress data={data} />
 
@@ -242,13 +242,14 @@ export function ModelCard() {
           </p>
         )}
         <p className="mt-1 text-[13px] text-muted-foreground">
-          {isAverage ? "Compared" : "Trained"} on {training.days} full days of readings ({formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.rows.toLocaleString("en-IN")} half
-          hours at {training.hotspots} junctions).{" "}
+          {isAverage ? "Compared" : "Trained"} on the readings of {formatIsoDate(training.from)} to {formatIsoDate(training.to)}, {training.days} of them full days:{" "}
+          {training.rows.toLocaleString("en-IN")} half hours at {training.hotspots} junctions.{" "}
           {training.test_windows > 1
             ? `All four models were tested on the newest ${training.test_days} days, in ${training.test_windows} windows one after another; for each window they learned only from the days before it. To be used, a model must beat the baseline by at least 5% on average and in most windows.`
             : `All four models learned from the first ${training.train_days} days and were tested on the newest ${training.test_days}, which none of them had seen. To be used, a model must beat the baseline by at least 5%.`}
         </p>
         <ComparisonTable data={data} />
+        <p className="text-[12px] text-muted-foreground sm:hidden">Swipe the table sideways for the other columns.</p>
         <p className="text-[12px] leading-5 text-muted-foreground">
           Average error is in percentage points of free-flow speed (lower is better); the ± is how much it moved between windows. Level right is how often the predicted level
           (free flow, moderate, slow, jammed) was the real one. Macro-F1 weighs all four levels equally, so rare jams count as much as free roads.

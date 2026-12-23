@@ -86,7 +86,7 @@ export function WhatTrafficFlowDoes({ live }: { live: LiveResponse }) {
           number={3}
           phase="evening"
           title="Forecast the next seven days"
-          description="Forecasts take in the time of day, the weekday, holidays and festivals, and the weather forecast. Pick up to three junctions on your route and TrafficFlow finds the half hour when they're clearest."
+          description="Forecasts come from what each junction did before at the same time on the same kind of day, holidays included. Pick up to three junctions on your route and TrafficFlow finds the half hour when they're clearest."
           href="/plan"
           cta="Plan a trip"
           visual={<RoutePreview live={live} />}

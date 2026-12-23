@@ -17,7 +17,7 @@ import { useAccuracy } from "@/hooks/use-api"
 import { addDays, formatLongDate } from "@/lib/dates"
 import type { AccuracyDay } from "@/lib/types"
 
-const DAYS = 30
+export const ACCURACY_DAYS = 30
 /** One checked day is a single dot: the line needs at least two. */
 const MIN_DAYS_FOR_CHART = 2
 const SHORT_DATE = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", day: "numeric", month: "short" })
@@ -60,10 +60,10 @@ function LegendLine({ dashed, color, label }: { dashed?: boolean; color: string;
 }
 
 export function AccuracyPanel() {
-  const { data, error, isLoading, mutate } = useAccuracy(DAYS)
+  const { data, error, isLoading, mutate } = useAccuracy(ACCURACY_DAYS)
 
   let body: React.ReactNode
-  if (isLoading) body = <LoadingCard bare lines={4} />
+  if (isLoading && !error) body = <LoadingCard bare lines={4} />
   else if (!data) body = <ErrorCard error={error} onRetry={() => mutate()} />
   else if (data.days.length === 0)
     body = (
@@ -196,7 +196,7 @@ export function AccuracyPanel() {
   return (
     <section className="panel space-y-4 p-5 sm:p-6">
       <div>
-        <h3 className="font-semibold">Were we right? Last {DAYS} days</h3>
+        <h3 className="font-semibold">Were we right? Last {ACCURACY_DAYS} days</h3>
         <p className="mt-1 text-[13px] text-muted-foreground">
           How often the forecast level matched what really happened, checked every day on days no model had seen.
         </p>

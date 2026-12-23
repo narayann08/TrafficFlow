@@ -13,6 +13,7 @@ import { ArrowUpRight } from "lucide-react"
 import { PageContainer, PageHeader } from "@/components/layout/page-container"
 import { AccuracyPanel } from "@/components/model/accuracy-panel"
 import { CollectionFacts } from "@/components/model/collection-facts"
+import { JumpToPart } from "@/components/model/jump-to-part"
 import { ModelCard } from "@/components/model/model-card"
 
 export const metadata: Metadata = {
@@ -36,7 +37,7 @@ const STEPS = [
   },
   {
     title: "Forecast",
-    text: "The winner forecasts every half hour of today and the next 6 days, from the time, the day, holidays, festivals and the weather forecast.",
+    text: "The winner forecasts every half hour of today and the next 6 days, from the time, the kind of day and holidays. The trained models also know the festivals and the weather forecast.",
     href: "/plan",
     more: "Plan a trip with it",
   },
@@ -83,7 +84,7 @@ const LIMITS = [
     items: [
       "Forecasts are averages of what usually happens. Accidents, VIP movements, protests and sudden road work can't be foreseen.",
       "With only a few weeks of data, rare days (festivals, heavy rain) have been seen only a few times, so forecasts for them are less sure.",
-      "Weather forecasts can be wrong, and the traffic forecast inherits that.",
+      "Weather forecasts can be wrong, and a trained model that uses them inherits that.",
       "Trip times are for a car, from the first junction you pick to the last. They take the road distance at 30.6\u00a0km/h, Ahmedabad's empty-road speed in TomTom's Traffic Index for 2025, and slow it by the forecast at each junction. The way there and the last stretch home aren't counted.",
     ],
   },
@@ -130,6 +131,7 @@ function Steps() {
 export default function HowItWorksPage() {
   return (
     <PageContainer className="space-y-12">
+      <JumpToPart />
       <div className="space-y-6">
         <PageHeader
           title="How it works"
