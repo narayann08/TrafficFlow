@@ -111,7 +111,7 @@ def get_live_overview() -> dict:
         latest = latest_by_id.get(hotspot["id"])
         if latest is None:
             continue  # no data yet: nothing to show for this junction
-        info = {key: hotspot[key] for key in ("id", "name", "area", "lat", "lon")}
+        info = {key: hotspot[key] for key in ("id", "name", "name_gu", "area", "lat", "lon")}
         live_hotspots.append({**info, **latest})
     # the name is only a tie-breaker so the order is the same on every request
     live_hotspots.sort(key=lambda h: (h["congestion_ratio"], h["name"]))

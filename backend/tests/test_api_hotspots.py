@@ -19,7 +19,14 @@ from tests.conftest import HOTSPOT_ID
 def test_list_has_only_public_fields(client: TestClient) -> None:
     hotspots = client.get("/api/hotspots").json()["hotspots"]
     assert len(hotspots) == 40
-    assert set(hotspots[0]) == {"id", "name", "area", "lat", "lon"}
+    assert set(hotspots[0]) == {"id", "name", "name_gu", "area", "lat", "lon"}
+
+
+def test_every_junction_has_its_own_gujarati_name(client: TestClient) -> None:
+    names = [h["name_gu"] for h in client.get("/api/hotspots").json()["hotspots"]]
+    assert len(set(names)) == 40
+    # only Gujarati letters and spaces: no English left over from copying
+    assert all(char == " " or "\u0a80" <= char <= "\u0aff" for name in names for char in name)
 
 
 def test_detail_has_latest_reading(

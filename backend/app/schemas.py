@@ -17,6 +17,7 @@ Level = Literal["low", "normal", "high", "heavy"]
 class Hotspot(BaseModel):
     id: str
     name: str
+    name_gu: str  # the same name in Gujarati letters
     area: str
     lat: float
     lon: float
@@ -45,6 +46,7 @@ class HotspotDetail(BaseModel):
 class LiveHotspot(LatestReading):
     id: str
     name: str
+    name_gu: str  # the same name in Gujarati letters
     area: str
     lat: float
     lon: float
