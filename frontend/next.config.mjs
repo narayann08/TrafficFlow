@@ -6,18 +6,20 @@ const ownAddresses = Object.values(networkInterfaces())
   .filter((address) => address.family === "IPv4" && !address.internal)
   .map((address) => address.address)
 
+const internalApiUrl = process.env.API_INTERNAL_URL || (process.env.NODE_ENV === "development" ? "http://localhost:8000" : "")
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  images: { unoptimized: true },
   allowedDevOrigins: ownAddresses,
-  // Without NEXT_PUBLIC_API_URL the browser asks this site, which passes it on to the
-  // local API. A phone can't reach "localhost:8000" itself.
   // About became part of How it works: old links still land there, at the same anchors.
   async redirects() {
     return [{ source: "/about", destination: "/model", permanent: false }]
   },
+  // In local dev (without NEXT_PUBLIC_API_URL), proxy /api/* to localhost:8000 so a phone
+  // on the same Wi-Fi can reach the API without needing to know the PC's API port.
   async rewrites() {
-    return [{ source: "/api/:path*", destination: "http://localhost:8000/api/:path*" }]
+    if (!internalApiUrl) return []
+    return [{ source: "/api/:path*", destination: `${internalApiUrl.replace(/\/$/, "")}/api/:path*` }]
   },
 }
 export default nextConfig
