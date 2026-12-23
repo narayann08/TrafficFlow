@@ -19,6 +19,7 @@ import { useOnScreen } from "@/hooks/use-on-screen"
 import { formatIstTime, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { Hotspot, LatestReading } from "@/lib/types"
+import { cn } from "@/lib/utils"
 
 function Breadcrumb({ name }: { name?: string }) {
   return (
@@ -58,6 +59,11 @@ function SignReading({ latest }: { latest: LatestReading | null }) {
       <p className="text-white/75">{formatIstTime(latest.fetched_at)} reading</p>
     </div>
   )
+}
+
+/** One line of the sign before its text is known. */
+function SignBlank({ className }: { className: string }) {
+  return <span className={cn("inline-block h-[0.7em] rounded-[6px] bg-white/15", className)} />
 }
 
 /** `hotspot` is undefined while the junction loads: the sign stands with its panels blank. */
@@ -104,12 +110,24 @@ export function JunctionScene({ hotspot, latest }: { hotspot?: Hotspot; latest: 
                   <h1 id="junction-heading" className="sr-only">
                     Loading the junction
                   </h1>
-                  <div className="space-y-3" aria-hidden>
-                    <div className="h-9 w-3/5 rounded-[8px] bg-white/20 sm:h-12" />
-                    <div className="h-4 w-28 rounded-[6px] bg-white/15" />
-                    <div className="!mt-8 border-t-2 border-white/85 pt-5">
-                      <div className="h-4 w-1/2 rounded-[6px] bg-white/15" />
-                    </div>
+                  {/* the same lines at the same sizes, so the page below doesn't move when the name arrives */}
+                  <div aria-hidden>
+                    <p className="display min-h-10 text-[32px] sm:text-[48px] lg:text-[56px]">
+                      <SignBlank className="w-3/5" />
+                    </p>
+                    <p className="mt-2 text-[22px] leading-snug sm:mt-3 sm:text-[30px]">
+                      <SignBlank className="w-2/5" />
+                    </p>
+                    <p className="mt-1.5 text-[16px] sm:mt-2 sm:text-[18px]">
+                      <SignBlank className="w-28" />
+                    </p>
+                    <p className="mt-6 border-t-2 border-white/85 pt-4 text-[15px] sm:mt-8 sm:pt-5 sm:text-[17px]">
+                      <SignBlank className="w-1/2" />
+                      {/* on phones the time stands on a line of its own */}
+                      <span className="mt-1 block sm:hidden">
+                        <SignBlank className="w-1/3" />
+                      </span>
+                    </p>
                   </div>
                 </>
               )}
