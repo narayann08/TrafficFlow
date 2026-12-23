@@ -43,3 +43,19 @@ jobs:
         env:
           MONGODB_URI: ${{ secrets.MONGODB_URI }}
           MONGODB_DB: ${{ secrets.MONGODB_DB }}
+      # Tell the live API to load a new champion immediately when deployed
+      # (skipped cleanly before BACKEND_URL and ADMIN_TOKEN secrets are set).
+      - name: Reload live API model
+        if: ${{ !cancelled() }}
+        env:
+          BACKEND_URL: ${{ secrets.BACKEND_URL }}
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          if [ -n "$BACKEND_URL" ] && [ -n "$ADMIN_TOKEN" ]; then
+            curl --fail --silent --show-error --max-time 90 \
+              -X POST "${BACKEND_URL%/}/api/admin/reload-model" \
+              -H "X-Admin-Token: $ADMIN_TOKEN"
+            echo ""
+          else
+            echo "BACKEND_URL or ADMIN_TOKEN not set; API will pick up any new champion within 10 minutes."
+          fi
