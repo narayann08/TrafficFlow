@@ -51,6 +51,7 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
   if (!data && error instanceof ApiError && error.status === 404) {
     return (
       <PageContainer className="max-w-xl">
+        <h1 className="sr-only">Junction not found</h1>
         <EmptyCard icon={MapPinOff} title="Junction not found" message={`No monitored junction has the id "${id}". Pick one from the live map.`}>
           <Link href="/#live-map" className="btn btn-secondary mt-5">
             Back to the live map
@@ -63,6 +64,7 @@ export default function JunctionPage({ params }: { params: Promise<{ id: string 
   if (!data) {
     return (
       <PageContainer className="max-w-xl">
+        <h1 className="sr-only">Junction traffic</h1>
         <ErrorCard error={error} onRetry={() => mutate()} />
       </PageContainer>
     )

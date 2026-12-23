@@ -99,6 +99,7 @@ test("a junction has its Gujarati name, and typing it finds the junction", async
 test("an unknown junction says so instead of showing an empty page", async ({ page }) => {
   await fakeApi(page)
   await page.goto("/hotspots/no-such-junction")
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Junction not found")
   await expect(page.getByRole("main")).toContainText(/not found|unknown|doesn't exist|couldn't find/i)
 })
 

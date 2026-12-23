@@ -65,6 +65,7 @@ export default function LivePage() {
   if (!data) {
     return (
       <div className="shell max-w-xl pt-16">
+        <h1 className="sr-only">Live traffic in Ahmedabad</h1>
         <ErrorCard error={error} onRetry={() => mutate()} />
       </div>
     )
@@ -72,6 +73,7 @@ export default function LivePage() {
   if (data.hotspots.length === 0) {
     return (
       <div className="shell max-w-xl pt-16">
+        <h1 className="sr-only">Live traffic in Ahmedabad</h1>
         <EmptyCard icon={Radio} title="No readings yet" message="Traffic readings are saved every 30 minutes. The map fills in after the first one." />
       </div>
     )
