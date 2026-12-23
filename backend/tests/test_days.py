@@ -25,6 +25,14 @@ def test_uttarayan_comes_from_our_csv() -> None:
     assert days.special_day_name(date(2027, 1, 14)) == "Uttarayan"
 
 
+def test_a_holiday_with_a_local_event_names_both() -> None:
+    christmas = date(2026, 12, 25)
+    assert days.is_public_holiday(christmas)
+    assert days.event_name(christmas) == "Kankaria Carnival"
+    assert days.special_day_name(christmas) == "Christmas and Kankaria Carnival"
+    assert days.event_name(date(2027, 1, 14)) is None  # Uttarayan is the holiday itself
+
+
 def test_gujarat_official_dates_beat_the_library() -> None:
     # the library guessed these lunar dates differently from Gujarat's 2027 list
     assert days.is_public_holiday(date(2027, 1, 14))  # Uttarayan

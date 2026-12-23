@@ -66,7 +66,13 @@ def special_day_type(day: date) -> str:
     return _special_days().get(day, {}).get("type", "none")
 
 
+def event_name(day: date) -> str | None:
+    """Name of the local event on this day, or None. A holiday's own row is not an event."""
+    name = _special_days().get(day, {}).get("name")
+    return None if name == _public_holidays().get(day) else name
+
+
 def special_day_name(day: date) -> str | None:
-    """Name of the holiday or local event on this day, or None."""
-    holiday_name = _public_holidays().get(day)
-    return holiday_name or _special_days().get(day, {}).get("name")
+    """Name of the holiday or local event on this day (both, when there are two), or None."""
+    names = [name for name in (_public_holidays().get(day), event_name(day)) if name]
+    return " and ".join(names) or None

@@ -95,6 +95,17 @@ def test_hints_mention_rain_and_holidays(
     assert len(hints) == 2
 
 
+def test_a_holiday_with_an_event_is_not_called_lighter(
+    loaded: None, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(predictor, "actual_ratios", lambda hotspot_id, day: {})
+    hints = predictor.forecast_day(HOTSPOT_ID, date(2026, 12, 25))["hints"]
+    assert hints[0] == (
+        "Special day: Christmas and Kankaria Carnival. "
+        "Traffic can differ from a normal day."
+    )
+
+
 def test_hints_say_when_history_is_thin(
     loaded: None, monkeypatch: pytest.MonkeyPatch
 ) -> None:

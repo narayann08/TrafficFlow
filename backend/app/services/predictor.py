@@ -462,7 +462,8 @@ def make_hints(
     """
     notes = []
     name = days.special_day_name(local_date)
-    if days.is_public_holiday(local_date):
+    # an event brings crowds out even on a holiday, so "lighter" would be wrong
+    if days.is_public_holiday(local_date) and not days.event_name(local_date):
         notes.append(f"Public holiday ({name}). Traffic is usually lighter.")
     elif name:
         notes.append(f"Special day: {name}. Traffic can differ from a normal day.")
