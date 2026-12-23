@@ -4,13 +4,14 @@ config.py: reads all settings from environment variables (or the .env file).
 Why: keeps secrets out of the code and puts every setting in one place.
 """
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
-    mongodb_uri: str
+    mongodb_uri: str = ""
     mongodb_db: str = "trafficflow_dev"
     tomtom_api_key: str = ""
     city_name: str = "Ahmedabad"
@@ -22,6 +23,13 @@ class Settings(BaseSettings):
     admin_token: str = ""
     cors_origins: str = "http://localhost:3000"
     log_level: str = "INFO"
+
+    @field_validator("collect_interval_min")
+    @classmethod
+    def interval_divides_hour(cls, value: int) -> int:
+        if value <= 0 or 60 % value != 0:
+            raise ValueError("collect_interval_min must be a positive divisor of 60")
+        return value
 
 
 settings = Settings()
