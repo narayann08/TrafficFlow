@@ -54,6 +54,8 @@ flowchart LR
 
 ## How Congestion & Forecasts Work
 
+New to the code? [backend/README.md](backend/README.md) says how the backend works and which ten files to read first.
+
 - **Congestion ratio:** Harmonic travel-time ratio across all open main roads within 250 m of each junction (`empty-road travel time / current travel time`). `100%` is free flow; `50%` means the drive takes twice as long.
 - **Levels (single source of truth in `backend/app/levels.py` & `frontend/lib/levels.ts`):**
   - **Free flow (`low`):** ≥ 80%
@@ -166,13 +168,16 @@ TrafficFlow/
 │   ├── app/
 │   │   ├── main.py, config.py, db.py, errors.py, levels.py, hotspots.py, protection.py, schemas.py, timeutil.py
 │   │   ├── routers/        # health, hotspots, traffic, forecast, model, admin
-│   │   ├── services/       # collector, tile_collector, flow_tiles, tomtom, weather, days,
-│   │   │                   # traffic_data, slow_times, predictor, trips, accuracy
-│   │   └── ml/             # dataset, features, baseline, evaluate, train, model_store
+│   │   ├── services/       # collect: collector, tile_collector, flow_tiles, weather
+│   │   │                   # show: traffic_data, city_day, days
+│   │   │                   # forecast: predictor, hints, slow_times, trips, accuracy
+│   │   └── ml/             # dataset, features, baseline, models, splits, train, evaluate,
+│   │                       # champion, model_store
 │   ├── data/               # tile_junctions.json (40 junctions), road_distances.json, special_days.csv,
 │   │                       # hotspots.json (10 for comparing methods)
 │   ├── scripts/            # CLI entry points for GitHub Actions & maintenance
 │   ├── tests/              # pytest suite (mongomock + fixtures, zero external calls)
+│   ├── README.md           # how the backend works and which files to read first
 │   ├── pyproject.toml
 │   └── requirements.txt
 ├── frontend/
