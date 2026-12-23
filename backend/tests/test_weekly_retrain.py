@@ -18,9 +18,12 @@ from tests.ml_data import make_rows
 FIRST_DAY = date(2027, 1, 1)
 
 
-def card(trained_to: date, age_days: float) -> dict:
+def card(
+    trained_to: date, age_days: float, model_name: str = "random_forest"
+) -> dict:
     return {
-        "version": "2027-01-15-random_forest",
+        "version": f"2027-01-15-{model_name}",
+        "model_name": model_name,
         "created_at": datetime.now(UTC) - timedelta(days=age_days),
         "training_data": {"to": trained_to.isoformat()},
     }
@@ -34,7 +37,10 @@ def fake_training(monkeypatch: pytest.MonkeyPatch) -> dict:
         train_models,
         "train_and_compare",
         lambda data, quick, test_from=None: {
-            "results": {"gradient_boosting": {"mae_ratio": 0.07}},
+            "results": {
+                "baseline": {"mae_ratio": 0.09},
+                "gradient_boosting": {"mae_ratio": 0.07},
+            },
             "test_days": 4,
         },
     )
@@ -147,6 +153,20 @@ def test_a_tie_goes_to_the_newer_model(
         current_mae=0.07,
     )
     assert train_models.weekly_retrain() == "promoted"
+
+
+def test_a_baseline_champion_is_judged_as_the_website_runs_it(
+    monkeypatch: pytest.MonkeyPatch, fake_training: dict
+) -> None:
+    # its saved file would score 0.05, but the website refits it daily: 0.09 in this run
+    use(
+        monkeypatch,
+        make_rows(FIRST_DAY, 21),
+        card(date(2027, 1, 14), 7, model_name="baseline"),
+        current_mae=0.05,
+    )
+    assert train_models.weekly_retrain() == "promoted"
+    assert "0.070 vs current 0.090" in fake_training["notes"]
 
 
 def test_a_model_that_lost_last_week_still_waits_a_week(

@@ -215,7 +215,11 @@ def weekly_retrain(quick: bool = False, last_day: date | None = None) -> str:
     picked = pick_and_refit(run, data)
     name = picked[0]
     new_mae = run["results"][name]["mae_ratio"]
-    old_mae = score_on_windows(current_model, run)["mae_ratio"]
+    if current_card["model_name"] == "baseline":
+        # the website refits a baseline champion daily, like the baseline in this run
+        old_mae = run["results"]["baseline"]["mae_ratio"]
+    else:
+        old_mae = score_on_windows(current_model, run)["mae_ratio"]
     promoted = new_mae <= old_mae
     note = (
         f"Weekly retrain: {'promoted' if promoted else 'not promoted'} "
