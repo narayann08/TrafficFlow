@@ -270,7 +270,6 @@ export async function fakeApi(page: Page): Promise<{ isDown: boolean; isTrained:
     (url) => url.hostname !== "localhost",
     (route) => route.abort(),
   )
-  await page.route("**/_vercel/**", (route) => route.fulfill({ status: 200, contentType: "text/javascript", body: "" }))
   await page.route(
     (url) => url.pathname.startsWith("/api/"),
     (route) => {

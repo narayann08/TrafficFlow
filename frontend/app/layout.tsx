@@ -61,7 +61,8 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
         </main>
         <SiteFooter />
         <Toaster />
-        <Analytics />
+        {/* Vercel's visit counter: its script exists only on Vercel, which sets VERCEL */}
+        {process.env.VERCEL && <Analytics />}
       </body>
     </html>
   )

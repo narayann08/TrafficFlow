@@ -15,9 +15,8 @@ const apiOrigin = process.env.NEXT_PUBLIC_API_URL ? new URL(process.env.NEXT_PUB
 // OpenStreetMap's pictures, and TomTom's roads, which traffic-roads.tsx fetches as data.
 const contentSecurityPolicy = [
   "default-src 'self'",
-  // Next.js starts each page with small inline scripts. The dev server also needs eval,
-  // and Vercel's visit counter has its own address there.
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval' https://va.vercel-scripts.com" : ""}`,
+  // Next.js starts each page with small inline scripts. The dev server also needs eval.
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https://tile.openstreetmap.org",
   "font-src 'self'",
