@@ -101,3 +101,18 @@ def test_server_starts_when_mongodb_is_down(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(db, "ping", lambda: False)
     with TestClient(app) as started_client:  # `with` runs the startup code
         assert started_client.get("/api/health").status_code == 503
+
+
+def test_unhandled_500_keeps_cors_header_and_standard_error_shape(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    def boom() -> dict:
+        raise RuntimeError("unexpected crash")
+
+    monkeypatch.setattr("app.services.traffic_data.get_live_overview", boom)
+    response = client.get(
+        "/api/traffic/live", headers={"Origin": "http://localhost:3000"}
+    )
+    assert response.status_code == 500
+    assert response.json()["error"]["code"] == "INTERNAL_ERROR"
+    assert response.headers.get("access-control-allow-origin") == "http://localhost:3000"

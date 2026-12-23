@@ -9,8 +9,9 @@ Needs the header X-Admin-Token. If ADMIN_TOKEN is empty, admin is disabled (alwa
 """
 
 import secrets
+import threading
 
-from fastapi import APIRouter, Header
+from fastapi import APIRouter, Header, Response
 from fastapi.responses import JSONResponse
 
 from app.config import settings
@@ -20,10 +21,13 @@ from app.services.tile_collector import run_tile_collection
 
 router = APIRouter(prefix="/api/admin")
 
+PLACEHOLDER_TOKEN = "change-me-to-a-long-random-string"
+_collect_lock = threading.Lock()
+
 
 def token_is_valid(given_token: str) -> bool:
-    """True only if ADMIN_TOKEN is set and the given token matches it."""
-    if not settings.admin_token:
+    """True only if ADMIN_TOKEN is set (and not the .env.example placeholder) and matches."""
+    if not settings.admin_token or settings.admin_token == PLACEHOLDER_TOKEN:
         return False
     # compare_digest takes the same time for any wrong token (no timing hints)
     return secrets.compare_digest(given_token, settings.admin_token)
@@ -43,12 +47,31 @@ def unauthorized() -> JSONResponse:
 
 
 @router.post("/collect", response_model=None)
-def collect(x_admin_token: str = Header(default="")) -> dict | JSONResponse:
+def collect(
+    response: Response, x_admin_token: str = Header(default="")
+) -> dict | JSONResponse:
     """Run one collection now, tiles included, and return both run summaries."""
     if not token_is_valid(x_admin_token):
         return unauthorized()
-    summary = run_collection("admin-endpoint")
-    return {**summary, "tiles": run_tile_collection(summary["slot_time"])}
+    if not _collect_lock.acquire(blocking=False):
+        return JSONResponse(
+            status_code=409,
+            content={
+                "error": {
+                    "code": "COLLECTION_IN_PROGRESS",
+                    "message": "A collection run is already in progress.",
+                }
+            },
+        )
+    try:
+        summary = run_collection("admin-endpoint")
+        tiles = run_tile_collection(summary["slot_time"])
+    finally:
+        _collect_lock.release()
+    result = {**summary, "tiles": tiles}
+    if tiles["junctions_ok"] == 0:
+        response.status_code = 502
+    return result
 
 
 @router.post("/reload-model", response_model=None)

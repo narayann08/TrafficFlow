@@ -6,6 +6,7 @@ Why it exists:   one place to see whether collecting still works. Rules (see api
                  DB down -> 503 "down"; DB up but stale data -> "degraded"; otherwise "ok".
 """
 
+import logging
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Response
@@ -14,6 +15,7 @@ from app import db
 from app.schemas import HealthResponse
 from app.services import predictor, traffic_data
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
@@ -30,6 +32,10 @@ def health(response: Response) -> dict:
     if not db.ping():
         response.status_code = 503
         return {"status": "down", "time": now, "db": "unreachable"}
+    try:
+        predictor.ensure_current()
+    except Exception as error:  # noqa: BLE001 - health still answers with current state
+        logger.warning("Could not refresh model state on health check: %s", type(error).__name__)
     data = traffic_data.get_data_status()
     return {
         "status": "ok" if data["is_fresh"] else "degraded",
