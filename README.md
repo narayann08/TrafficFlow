@@ -29,7 +29,7 @@ Every number on the website comes from a real reading, or is labelled as a forec
 flowchart LR
     subgraph Actions["GitHub Actions (Scheduled)"]
         C["collect.yml<br/>every 30 min + nightly scoring"]
-        T["train.yml<br/>weekly retrain"]
+        T["train.yml<br/>checks nightly, retrains weekly"]
     end
 
     TT["TomTom<br/>Traffic Tiles"]
@@ -102,7 +102,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 Copy-Item .env.example .env
-# Edit backend/.env with MONGODB_URI, MONGODB_DB=trafficflow_dev, TOMTOM_API_KEY, ADMIN_TOKEN
+# Edit backend/.env with MONGODB_URI, MONGODB_DB=trafficflow_dev, TOMTOM_API_KEY and a long random ADMIN_TOKEN
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -160,21 +160,22 @@ Scripts that change data stop when `MONGODB_DB` is the live database (`trafficfl
 TrafficFlow/
 ├── backend/
 │   ├── app/
-│   │   ├── main.py, config.py, db.py, errors.py, levels.py, hotspots.py, schemas.py, timeutil.py
+│   │   ├── main.py, config.py, db.py, errors.py, levels.py, hotspots.py, protection.py, schemas.py, timeutil.py
 │   │   ├── routers/        # health, hotspots, traffic, forecast, model, admin
 │   │   ├── services/       # collector, tile_collector, flow_tiles, tomtom, weather, days,
-│   │   │                   # traffic_data, predictor, accuracy
+│   │   │                   # traffic_data, slow_times, predictor, accuracy
 │   │   └── ml/             # dataset, features, baseline, evaluate, train, model_store
-│   ├── data/               # tile_junctions.json (40 junctions), hotspots.json, special_days.csv
+│   ├── data/               # tile_junctions.json (40 junctions), special_days.csv, hotspots.json (10 for comparing methods)
 │   ├── scripts/            # CLI entry points for GitHub Actions & maintenance
 │   ├── tests/              # pytest suite (mongomock + fixtures, zero external calls)
 │   ├── pyproject.toml
 │   └── requirements.txt
 ├── frontend/
 │   ├── app/                # Next.js App Router: /, /hotspots/[id], /plan, /model, error/404/SEO/PWA
-│   ├── components/         # home, map, charts, forecast, plan, model, traffic, layout, states, ui
+│   ├── components/         # home, map, charts, forecast, plan, model, traffic, layout, brand, states, ui
 │   ├── hooks/              # SWR data hooks, IST clock hooks, localStorage state
-│   └── lib/                # typed API client, levels, IST formatting, route heuristics
+│   ├── lib/                # typed API client, levels, IST formatting, search, route heuristics
+│   └── tests/              # unit tests, and page tests in Chrome
 ├── .github/workflows/      # ci.yml, collect.yml, train.yml
 ├── render.yaml             # Render backend deployment blueprint
 ├── LICENSE
