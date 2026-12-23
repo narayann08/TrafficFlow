@@ -143,6 +143,17 @@ test("the phone menu opens and leads to the planner", async ({ page }) => {
   await expect(page).toHaveURL(/\/plan$/)
 })
 
+test("the line under the top bar shows only once the page is scrolled", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/model")
+  const bar = page.getByRole("banner")
+  await expect(bar).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)")
+  await page.mouse.wheel(0, 400)
+  await expect(bar).toHaveCSS("border-bottom-color", "rgba(23, 23, 26, 0.08)")
+  await page.mouse.wheel(0, -4000)
+  await expect(bar).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)")
+})
+
 test("every page carries the security headers, and old links still work", async ({ page, request }) => {
   await fakeApi(page)
   const headers = (await request.get("/")).headers()

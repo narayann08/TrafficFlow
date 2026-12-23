@@ -2,13 +2,14 @@
 
 /**
  * site-header.tsx: the logo on the left; the three main links and the data
- * status on the right. On phones the links fold into one menu button.
+ * status on the right. On phones the links fold into one menu button. The line
+ * under it shows only once the page is scrolled, when something passes beneath it.
  */
 
 import { Menu, X } from "lucide-react"
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { Logo } from "@/components/brand/logo"
 import { StatusChip } from "@/components/layout/status-chip"
 import { cn } from "@/lib/utils"
@@ -24,8 +25,19 @@ function isActive(pathname: string, href: string): boolean {
   return href === "/" ? pathname === "/" || pathname.startsWith("/hotspots") : pathname.startsWith(href)
 }
 
+function onScroll(notify: () => void) {
+  window.addEventListener("scroll", notify, { passive: true })
+  return () => window.removeEventListener("scroll", notify)
+}
+
+/** Whether the page has moved from its top. */
+function useIsScrolled(): boolean {
+  return useSyncExternalStore(onScroll, () => window.scrollY > 0, () => false)
+}
+
 export function SiteHeader() {
   const pathname = usePathname()
+  const isScrolled = useIsScrolled()
   const [openedAtPath, setOpenedAtPath] = useState<string | null>(null)
   const menuButtonRef = useRef<HTMLButtonElement>(null)
   const isMenuOpen = openedAtPath === pathname
@@ -48,7 +60,12 @@ export function SiteHeader() {
   }, [isMenuOpen])
 
   return (
-    <header className="sticky top-0 z-[1100] border-b border-border bg-background/85 backdrop-blur-md">
+    <header
+      className={cn(
+        "sticky top-0 z-[1100] border-b bg-background/85 backdrop-blur-md transition-[border-color] duration-150",
+        isScrolled ? "border-border" : "border-transparent",
+      )}
+    >
       <div className="shell flex h-14 items-center gap-2">
         <Link href="/" aria-label="TrafficFlow home" className="-ml-1 rounded-[8px] p-1">
           <Logo />
