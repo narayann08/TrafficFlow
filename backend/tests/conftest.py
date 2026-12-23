@@ -14,6 +14,7 @@ from fastapi.testclient import TestClient
 
 from app import db
 from app.main import app
+from app.protection import limiter
 from app.services import slow_times
 
 HOTSPOT_ID = "paldi-cross-roads"  # a real id from data/hotspots.json
@@ -39,6 +40,7 @@ def fake_db(monkeypatch: pytest.MonkeyPatch) -> mongomock.Database:
 def client(fake_db: mongomock.Database, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     """A test client whose database always answers the ping."""
     monkeypatch.setattr(db, "ping", lambda: True)
+    limiter.reset()
     return TestClient(app)
 
 

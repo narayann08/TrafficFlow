@@ -17,6 +17,7 @@ from pymongo.errors import PyMongoError
 from app.config import settings
 from app.db import close_db, create_indexes
 from app.errors import register_error_handlers
+from app.protection import protect
 from app.routers import admin, forecast, health, hotspots, model, traffic
 from app.services import predictor
 
@@ -73,6 +74,7 @@ async def catch_unexpected_errors(request: Request, call_next):
         )
 
 
+app.middleware("http")(protect)  # inside CORS, so the website can read a 429 too
 app.add_middleware(GZipMiddleware, minimum_size=500)
 app.add_middleware(
     CORSMiddleware,

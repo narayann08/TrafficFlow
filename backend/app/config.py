@@ -4,7 +4,7 @@ config.py: reads all settings from environment variables (or the .env file).
 Why: keeps secrets out of the code and puts every setting in one place.
 """
 
-from pydantic import field_validator
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     min_training_days: int = 14
     admin_token: str = ""
     cors_origins: str = "http://localhost:3000"
+    # per visitor (app/protection.py); a page load is about 10 requests. 0 = no limit
+    requests_per_minute: int = Field(default=600, ge=0)
+    # how many proxies stand in front of the API: 0 on your own PC, 1 on Render, 2 when
+    # the website's own server passes the requests on to Render
+    trusted_proxies: int = Field(default=0, ge=0)
     log_level: str = "INFO"
 
     @field_validator("collect_interval_min")
