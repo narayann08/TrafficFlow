@@ -7,7 +7,7 @@ import type { MetadataRoute } from "next"
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "TrafficFlow — Ahmedabad Live Traffic & Forecasts",
+    name: "TrafficFlow: live traffic and forecasts for Ahmedabad",
     short_name: "TrafficFlow",
     description:
       "Live congestion at 40 Ahmedabad junctions, typical-week patterns, and 7-day forecasts to help pick when to leave.",

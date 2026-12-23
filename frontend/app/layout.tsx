@@ -29,12 +29,12 @@ export const metadata: Metadata = {
     type: "website",
     locale: "en_IN",
     siteName: "TrafficFlow",
-    title: "TrafficFlow — Live traffic & forecasts in Ahmedabad",
+    title: "TrafficFlow: live traffic and forecasts for Ahmedabad",
     description: DESCRIPTION,
   },
   twitter: {
     card: "summary",
-    title: "TrafficFlow — Live traffic & forecasts in Ahmedabad",
+    title: "TrafficFlow: live traffic and forecasts for Ahmedabad",
     description: DESCRIPTION,
   },
 }

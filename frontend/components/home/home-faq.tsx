@@ -24,7 +24,7 @@ const QUESTIONS: FaqItem[] = [
     ),
   },
   {
-    question: "Where do the numbers come from—are any of them made up?",
+    question: "Where do the numbers come from? Are any of them made up?",
     answer: (
       <>
         Every figure is real. Live road travel times come from TomTom&apos;s traffic flow tiles, weather comes from Open-Meteo, and the map is
@@ -50,7 +50,7 @@ const QUESTIONS: FaqItem[] = [
       <>
         TrafficFlow tests four forecasting methods (historical average, KNN, Random Forest, and Gradient Boosting) on unseen days using time
         of day, weekday, holidays, festivals, and weather forecasts. Every night&apos;s forecasts are graded against the next day&apos;s real
-        readings—and accidents or sudden roadwork can never be predicted.{" "}
+        readings. Accidents and sudden roadwork can never be predicted.{" "}
         <Link href="/model" className="link">
           See the model and tracked accuracy
         </Link>
