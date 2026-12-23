@@ -40,7 +40,7 @@ const GROUPS = [
   },
 ]
 
-const LINK = "inline-block rounded-[4px] py-1 leading-5 text-muted-foreground transition-colors hover:text-foreground"
+const LINK = "inline-block rounded-[4px] py-1 leading-5 pointer-coarse:py-2.5 text-muted-foreground transition-colors hover:text-foreground"
 
 function FooterLink({ href, name }: { href: string; name: string }) {
   return href.startsWith("/") ? (

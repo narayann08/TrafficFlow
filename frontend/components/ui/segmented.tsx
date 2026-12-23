@@ -117,7 +117,7 @@ export function Segmented<T extends string | number>({
               tabIndex={isOn ? 0 : -1}
               onClick={() => onChange(option.value)}
               className={cn(
-                "relative z-[1] whitespace-nowrap rounded-[6px] font-medium transition-colors duration-150",
+                "relative z-[1] whitespace-nowrap rounded-[6px] font-medium transition-colors duration-150 pointer-coarse:h-10",
                 size === "sm" ? "h-7 px-3 text-[13px]" : "h-8 px-3.5 text-sm",
                 isOn ? "text-foreground" : "text-muted-foreground hover:text-foreground",
               )}

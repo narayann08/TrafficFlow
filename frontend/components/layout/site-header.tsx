@@ -95,7 +95,7 @@ export function SiteHeader() {
           <button
             ref={menuButtonRef}
             type="button"
-            className="btn btn-ghost btn-icon h-9 w-9 md:hidden"
+            className="btn btn-ghost btn-icon md:hidden"
             aria-expanded={isMenuOpen}
             aria-controls="phone-menu"
             aria-label={isMenuOpen ? "Close menu" : "Open menu"}
@@ -109,7 +109,7 @@ export function SiteHeader() {
       {isMenuOpen && (
         <>
           <div
-            className="fixed inset-x-0 top-14 bottom-0 z-[-1] bg-foreground/15 backdrop-blur-[1px] md:hidden"
+            className="absolute inset-x-0 top-full z-[-1] h-dvh bg-foreground/15 backdrop-blur-[1px] md:hidden"
             aria-hidden
             onClick={() => setOpenedAtPath(null)}
           />

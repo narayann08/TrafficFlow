@@ -99,6 +99,7 @@ export function HotspotList({
   const isCut = !showAll && !isSearching && matches.length > PHONE_ROWS
   const [peek, setPeek] = useState<{ hotspot: LiveHotspot; anchor: DOMRect } | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const sectionRef = useRef<HTMLElement>(null)
   const listRef = useRef<HTMLOListElement>(null)
   const hoveringListRef = useRef(false)
 
@@ -145,10 +146,16 @@ export function HotspotList({
     setPeek(null)
   }
 
+  function toggleAll() {
+    setShowAll(!showAll)
+    // closing takes away the rows above the button: go back to the top of the list
+    if (showAll) sectionRef.current?.scrollIntoView({ behavior: "instant" })
+  }
+
   const hasStarred = matches.some((hotspot) => starredIds.includes(hotspot.id))
   const orderName = order === "az" ? "A to Z" : "slowest first"
   return (
-    <section className="flex min-h-0 flex-col" aria-label={hasStarred ? `Junctions: starred, then ${orderName}` : `Junctions: ${orderName}`}>
+    <section ref={sectionRef} className="flex min-h-0 scroll-mt-20 flex-col" aria-label={hasStarred ? `Junctions: starred, then ${orderName}` : `Junctions: ${orderName}`}>
       <div className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border pr-4 pl-3 text-[12px] text-muted-foreground">
         <Segmented label="Order" options={ORDERS} value={order} onChange={onOrderChange} size="sm" />
         <span className="text-right">{hasStarred ? "Starred on top" : "Speed vs empty road"}</span>
@@ -175,7 +182,7 @@ export function HotspotList({
         <button
           type="button"
           className="btn btn-ghost h-12 w-full rounded-none border-t border-border lg:hidden"
-          onClick={() => setShowAll((was) => !was)}
+          onClick={toggleAll}
         >
           {showAll ? `Show top ${PHONE_ROWS}` : `Show all ${matches.length} junctions`}
         </button>

@@ -98,7 +98,7 @@ export function PatternHeatmap({ cells }: { cells: PatternCell[] }) {
         style={rightFadeMask(hidden.right)}
       >
         <div
-          className="grid min-w-[560px] gap-[3px]"
+          className="grid min-w-[690px] gap-[3px] sm:min-w-[560px]"
           style={{ gridTemplateColumns: "2.5rem repeat(24, minmax(0, 1fr))" }}
           onMouseLeave={() => setHovered(null)}
         >
