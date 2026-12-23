@@ -10,13 +10,14 @@ Why it exists:   to verify hotspots on a map and to catch API problems before
 import argparse
 import json
 import sys
-from datetime import date, timedelta
+from datetime import timedelta
 from pathlib import Path
 
 from app.hotspots import load_point_hotspots
-from app.services import days
+from app.services import days, tomtom
 from app.services.tomtom import TomTomError, fetch_flow
 from app.services.weather import WeatherError, fetch_current_weather
+from app.timeutil import today_local
 
 GEOJSON_FILE = (
     Path(__file__).resolve().parent.parent / "data_exports" / "segments.geojson"
@@ -27,7 +28,8 @@ MAX_UPCOMING_SHOWN = 8
 
 def _ratio(flow: dict) -> float:
     """Current speed divided by free-flow speed (1.0 = empty road)."""
-    return flow["current_speed_kmph"] / flow["free_flow_speed_kmph"]
+    free_flow = flow["free_flow_speed_kmph"]
+    return flow["current_speed_kmph"] / free_flow if free_flow > 0 else 0.0
 
 
 def check_hotspots(hotspots: list[dict]) -> tuple[dict[str, dict], int]:
@@ -35,6 +37,7 @@ def check_hotspots(hotspots: list[dict]) -> tuple[dict[str, dict], int]:
 
     Returns (flows by hotspot id, number of requests made).
     """
+    tomtom.reset_request_count()
     print(f"TomTom: {len(hotspots)} hotspots")
     print(f"{'id':<26}{'frc':<6}{'speed':>6}{'free':>6}{'ratio':>7}{'conf':>6}  closed")
     flows: dict[str, dict] = {}
@@ -51,7 +54,7 @@ def check_hotspots(hotspots: list[dict]) -> tuple[dict[str, dict], int]:
             f"{flow['free_flow_speed_kmph']:>6.1f}{_ratio(flow):>7.3f}"
             f"{flow['confidence']:>6.2f}  {closed}"
         )
-    return flows, len(hotspots)
+    return flows, tomtom.request_count()
 
 
 def print_weather() -> None:
@@ -69,7 +72,7 @@ def print_weather() -> None:
 
 def print_upcoming_special_days() -> None:
     """Print the next few holidays / local events."""
-    today = date.today()
+    today = today_local()
     found = []
     for offset in range(UPCOMING_DAYS_WINDOW):
         day = today + timedelta(days=offset)

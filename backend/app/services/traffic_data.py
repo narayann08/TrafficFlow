@@ -7,6 +7,7 @@ Why it exists:   freshness, worst-first sorting, IST conversion and weekly avera
                  layer. It only reads MongoDB and never calls TomTom.
 """
 
+import threading
 from datetime import UTC, datetime, timedelta
 
 import pandas as pd
@@ -23,6 +24,18 @@ FRESHNESS_SLOTS = 2  # tolerate this many missed slots ...
 FRESHNESS_EXTRA_MIN = 15  # ... plus this much delay (GitHub Actions can start late)
 READINGS = "tile_readings"  # saved by tile_collector.py; speeds are relative, no km/h
 HISTORY_FIELDS = ("slot_time", "fetched_at", "congestion_ratio", "level")
+LATEST_PROJECTION = {
+    "_id": 0,
+    "hotspot_id": 1,
+    "slot_time": 1,
+    "fetched_at": 1,
+    "congestion_ratio": 1,
+    "slowest_ratio": 1,
+    "level": 1,
+    "roads.closed": 1,
+}
+_cache_lock = threading.Lock()
+_days_cache: dict = {"key": None, "value": 0}
 
 
 def freshness_limit_min() -> int:
@@ -40,7 +53,7 @@ def reading_to_latest(reading: dict) -> dict:
         "slowest_ratio": reading["slowest_ratio"],
         "level": reading["level"],
         # a closed stretch is only a note: the level comes from the roads still open
-        "road_closure": any(road["closed"] for road in reading["roads"]),
+        "road_closure": any(road.get("closed") for road in reading.get("roads", [])),
         "is_stale": minutes_since(reading["slot_time"]) > freshness_limit_min(),
     }
 
@@ -48,7 +61,7 @@ def reading_to_latest(reading: dict) -> dict:
 def get_latest_reading(hotspot_id: str) -> dict | None:
     """The newest reading of one hotspot in the API's "latest" shape, or None if it has none."""
     reading = get_db()[READINGS].find_one(
-        {"hotspot_id": hotspot_id}, {"_id": 0}, sort=[("slot_time", -1)]
+        {"hotspot_id": hotspot_id}, LATEST_PROJECTION, sort=[("slot_time", -1)]
     )
     return reading_to_latest(reading) if reading else None
 
@@ -59,7 +72,8 @@ def get_latest_readings(hotspot_ids: list[str]) -> dict[str, dict]:
         [
             {"$match": {"hotspot_id": {"$in": hotspot_ids}}},
             # same order as the (hotspot_id, slot_time) index read backwards, so
-            # MongoDB jumps to each newest reading instead of scanning them all
+            # MongoDB jumps to each newest reading instead of scanning them all.
+            # Any other stage in between (a date limit, a $project) loses that.
             {"$sort": {"hotspot_id": -1, "slot_time": -1}},
             {"$group": {"_id": "$hotspot_id", "reading": {"$first": "$$ROOT"}}},
         ]
@@ -188,24 +202,46 @@ def get_weekly_pattern(hotspot_id: str, weeks: int) -> dict:
     }
 
 
+def _collection_cache_key() -> tuple:
+    """Changes whenever a new reading arrives, the IST day turns, or tests swap DB."""
+    collection = get_db()[READINGS]
+    newest = collection.find_one(sort=[("slot_time", -1)], projection={"slot_time": 1})
+    return (
+        id(collection.database),
+        today_local(),
+        newest["slot_time"] if newest else None,
+        collection.estimated_document_count(),
+    )
+
+
 def count_days_collected() -> int:
     """Complete IST days with data: before today, with at least half their slots.
 
-    The same rule the training uses (ml/dataset.py), so "14 of 14 days" means
-    the models can really be trained.
+    Cached until a new reading arrives or the IST date changes, because /api/health
+    is polled every minute. Uses the same rule as ml/dataset.py, so "14 of 14 days"
+    means the models can really be trained.
     """
+    key = _collection_cache_key()
+    with _cache_lock:
+        if _days_cache["key"] == key:
+            return _days_cache["value"]
     # distinct() returns each slot once (48 a day), not every reading (1,920 a day)
     slot_times = get_db()[READINGS].distinct("slot_time")
     if not slot_times:
-        return 0
-    local_time = pd.to_datetime(pd.Series(slot_times), utc=True).dt.tz_convert(
-        settings.timezone
-    )
-    slots_per_day = local_time.dt.date.value_counts()
-    complete = slots_per_day[
-        (slots_per_day.index < today_local()) & (slots_per_day >= MIN_SLOTS_FOR_A_DAY)
-    ]
-    return len(complete)
+        count = 0
+    else:
+        local_time = pd.to_datetime(pd.Series(slot_times), utc=True).dt.tz_convert(
+            settings.timezone
+        )
+        slots_per_day = local_time.dt.date.value_counts()
+        complete = slots_per_day[
+            (slots_per_day.index < today_local())
+            & (slots_per_day >= MIN_SLOTS_FOR_A_DAY)
+        ]
+        count = len(complete)
+    with _cache_lock:
+        _days_cache.update(key=key, value=count)
+    return count
 
 
 def get_data_status() -> dict:
@@ -278,17 +314,14 @@ def get_city_day() -> dict:
     Kept until a new reading arrives: the answer depends only on the readings and
     the date, and working it out reads 4 weeks of them.
     """
-    collection = get_db()[READINGS]
-    newest = collection.find_one(sort=[("slot_time", -1)], projection={"slot_time": 1})
-    key = (
-        id(collection.database),  # another database (tests) is another answer
-        today_local(),
-        newest["slot_time"] if newest else None,
-        collection.estimated_document_count(),
-    )
-    if _city_day_cache["key"] != key:
-        _city_day_cache.update(key=key, value=build_city_day())
-    return _city_day_cache["value"]
+    key = _collection_cache_key()
+    with _cache_lock:
+        if _city_day_cache["key"] == key:
+            return _city_day_cache["value"]
+    value = build_city_day()
+    with _cache_lock:
+        _city_day_cache.update(key=key, value=value)
+    return value
 
 
 def build_city_day() -> dict:

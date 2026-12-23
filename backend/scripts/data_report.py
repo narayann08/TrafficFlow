@@ -31,11 +31,16 @@ MIN_FILLED_PCT = 80
 
 
 def load_period(
-    database: Database, collection: str, start: datetime, end: datetime
+    database: Database,
+    collection: str,
+    start: datetime,
+    end: datetime,
+    projection: dict | None = None,
 ) -> pd.DataFrame:
     """Documents with start < slot_time <= end, as a DataFrame (without _id)."""
     query = {"slot_time": {"$gt": start, "$lte": end}}
-    return pd.DataFrame(list(database[collection].find(query, {"_id": 0})))
+    fields = {"_id": 0, **(projection or {})}
+    return pd.DataFrame(list(database[collection].find(query, fields)))
 
 
 def hotspot_table(
@@ -113,7 +118,9 @@ def tile_problems(database: Database, start: datetime, end: datetime) -> list[st
     if age > STALE_AFTER:
         hours, minutes = divmod(int(age.total_seconds() // 60), 60)
         problems.append(f"STALE: newest tile reading is {hours}h {minutes}m old")
-    tiles = load_period(database, "tile_readings", start, end)
+    tiles = load_period(
+        database, "tile_readings", start, end, {"hotspot_id": 1, "slot_time": 1}
+    )
     counts = tiles["hotspot_id"].value_counts() if len(tiles) else pd.Series(dtype=int)
     best = int(counts.max()) if len(counts) else 0
     for hotspot in load_hotspots():
@@ -129,7 +136,9 @@ def print_tiles(
     database: Database, start: datetime, end: datetime, expected: int
 ) -> None:
     """One line about the tile readings (what the website and forecasts use)."""
-    tiles = load_period(database, "tile_readings", start, end)
+    tiles = load_period(
+        database, "tile_readings", start, end, {"hotspot_id": 1, "slot_time": 1}
+    )
     junctions = len(load_hotspots())
     filled = len(tiles)
     print(
@@ -149,6 +158,9 @@ def main() -> int:
         help="exit 1 if tile data is over 2 h old or one junction has big gaps",
     )
     args = parser.parse_args()
+    if args.days < 1:
+        print("--days must be at least 1.")
+        return 1
 
     interval_min = settings.collect_interval_min
     end = round_down_to_slot(datetime.now(UTC), interval_min)
