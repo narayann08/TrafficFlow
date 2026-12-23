@@ -69,10 +69,11 @@ def visitor_key(request: Request) -> str | None:
     would share one address, and one busy minute would lock out all visitors.
     """
     global _warned_about_proxy
-    forwarded = request.headers.get("x-forwarded-for")
+    # a caller can send the header too, and then there are two: read them as one list
+    forwarded = ",".join(request.headers.getlist("x-forwarded-for"))
     address = request.client.host if request.client else ""
     if settings.trusted_proxies:
-        hops = [hop.strip() for hop in (forwarded or "").split(",") if hop.strip()]
+        hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
         if len(hops) >= settings.trusted_proxies:
             address = hops[-settings.trusted_proxies]
     elif forwarded:
@@ -88,6 +89,8 @@ def visitor_key(request: Request) -> str | None:
         ip = ipaddress.ip_address(address)
     except ValueError:
         return address
+    if ip.version == 6 and ip.ipv4_mapped:  # ::ffff:203.0.113.5 is that IPv4 address
+        return str(ip.ipv4_mapped)
     if ip.version == 6:
         return str(ipaddress.ip_network(f"{ip}/64", strict=False))
     return str(ip)

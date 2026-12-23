@@ -49,6 +49,18 @@ def test_behind_a_proxy_each_visitor_has_their_own_count(
     assert ask(client, "203.0.113.6") == 200
     # a made-up address in front doesn't help: only the proxy's own entry counts
     assert ask(client, "198.51.100.1, 203.0.113.5") == 429
+    # nor does a header of one's own next to the proxy's
+    two_headers = [("X-Forwarded-For", "198.51.100.1"), ("X-Forwarded-For", "203.0.113.5")]  # fmt: skip
+    assert client.get(URL, headers=two_headers).status_code == 429
+
+
+def test_ipv4_written_as_ipv6_is_still_one_visitor_each(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(settings, "trusted_proxies", 1)
+    assert {ask(client, f"::ffff:203.0.113.{n}") for n in range(8)} == {200}
+    assert [ask(client, "::ffff:203.0.113.9") for _ in range(4)][-1] == 429
+    assert ask(client, "203.0.113.9") == 429  # the same visitor, written the short way
 
 
 def test_one_ipv6_network_is_one_visitor(
