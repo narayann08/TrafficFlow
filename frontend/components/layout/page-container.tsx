@@ -1,6 +1,7 @@
 /**
  * page-container.tsx: the standard width and padding for content pages, and the
- * title block every page starts with (title, one line of lead text, optional actions).
+ * title block every page starts with (title, one line of lead text, optional actions),
+ * and the parts of a text page such as the privacy page.
  */
 
 import { cn } from "@/lib/utils"
@@ -28,5 +29,26 @@ export function PageHeader({
       </div>
       {children}
     </div>
+  )
+}
+
+/** A part of a page: its title on the left, the text on the right, on wide screens. */
+export function PageSection({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
+  return (
+    <section id={id} aria-labelledby={`${id}-title`} className="grid scroll-mt-24 gap-4 border-t border-border pt-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
+      <h2 id={`${id}-title`} className="display text-[24px]">
+        {title}
+      </h2>
+      <div className="max-w-2xl">{children}</div>
+    </section>
+  )
+}
+
+/** A part that is only paragraphs and plain lists. */
+export function TextSection({ children, ...part }: React.ComponentProps<typeof PageSection>) {
+  return (
+    <PageSection {...part}>
+      <div className="space-y-4 text-[15px] leading-7 text-soft">{children}</div>
+    </PageSection>
   )
 }

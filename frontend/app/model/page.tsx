@@ -10,7 +10,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
 import { ArrowUpRight } from "lucide-react"
-import { PageContainer, PageHeader } from "@/components/layout/page-container"
+import { PageContainer, PageHeader, PageSection, TextSection } from "@/components/layout/page-container"
 import { AccuracyPanel } from "@/components/model/accuracy-panel"
 import { CollectionFacts } from "@/components/model/collection-facts"
 import { JumpToPart } from "@/components/model/jump-to-part"
@@ -90,18 +90,6 @@ const LIMITS = [
   },
 ]
 
-/** A part of the page: its title on the left, the text on the right, on wide screens. */
-function Section({ title, id, children }: { title: string; id: string; children: React.ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-title`} className="grid scroll-mt-24 gap-4 border-t border-border pt-10 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
-      <h2 id={`${id}-title`} className="display text-[24px]">
-        {title}
-      </h2>
-      <div className="max-w-2xl">{children}</div>
-    </section>
-  )
-}
-
 /** The four steps as a route: numbered route markers joined by a road's centre line. */
 function Steps() {
   return (
@@ -142,33 +130,31 @@ export default function HowItWorksPage() {
 
       <Steps />
 
-      <Section title="How a reading is made" id="reading">
-        <div className="space-y-4 text-[15px] leading-7 text-soft">
-          <p>
-            For each junction, TrafficFlow takes TomTom&apos;s live traffic map and measures every main road within 250&nbsp;m of it. The
-            percentage is how long those roads take to drive when they are empty, divided by how long they take now. 100% is free-flowing
-            traffic; 50% means the same drive takes twice as long.
-          </p>
-          <p>
-            It compares time rather than average speed, because a jam costs more time than a fast stretch wins back. One jammed approach
-            can still hide in a junction&apos;s total, so its page also shows the slowest quarter of its roads.
-          </p>
-          <p>
-            Each percentage falls in one of four levels, from Free flow to Jammed.{" "}
-            <Link href="/#levels" className="link">
-              What each level means
-            </Link>
-          </p>
-        </div>
-      </Section>
+      <TextSection title="How a reading is made" id="reading">
+        <p>
+          For each junction, TrafficFlow takes TomTom&apos;s live traffic map and measures every main road within 250&nbsp;m of it. The
+          percentage is how long those roads take to drive when they are empty, divided by how long they take now. 100% is free-flowing
+          traffic; 50% means the same drive takes twice as long.
+        </p>
+        <p>
+          It compares time rather than average speed, because a jam costs more time than a fast stretch wins back. One jammed approach
+          can still hide in a junction&apos;s total, so its page also shows the slowest quarter of its roads.
+        </p>
+        <p>
+          Each percentage falls in one of four levels, from Free flow to Jammed.{" "}
+          <Link href="/#levels" className="link">
+            What each level means
+          </Link>
+        </p>
+      </TextSection>
 
-      <Section title="How often it updates" id="updates">
-        <p className="text-[15px] leading-7 text-soft">
+      <TextSection title="How often it updates" id="updates">
+        <p>
           Every 30&nbsp;minutes, TrafficFlow reads how traffic is moving around each junction from TomTom and saves the weather at the same
           time. The site checks for new readings every minute. The header on every page shows the time of the latest reading, and says Delayed
           if a reading is late. All times on the site are Indian time.
         </p>
-      </Section>
+      </TextSection>
 
       <section id="forecasts" aria-labelledby="forecasts-title" className="scroll-mt-24 space-y-6 border-t border-border pt-10">
         <div className="grid gap-4 md:grid-cols-[280px_minmax(0,1fr)] md:gap-10">
@@ -186,7 +172,7 @@ export default function HowItWorksPage() {
         </div>
       </section>
 
-      <Section title="Where the data comes from" id="sources">
+      <PageSection title="Where the data comes from" id="sources">
         <ul className="divide-y divide-border">
           {SOURCES.map((source) => (
             <li key={source.name} className="py-4 first:pt-0">
@@ -199,9 +185,9 @@ export default function HowItWorksPage() {
             </li>
           ))}
         </ul>
-      </Section>
+      </PageSection>
 
-      <Section title="Limits" id="limitations">
+      <PageSection title="Limits" id="limitations">
         <div className="space-y-8">
           {LIMITS.map((group) => (
             <div key={group.of}>
@@ -216,7 +202,7 @@ export default function HowItWorksPage() {
             </div>
           ))}
         </div>
-      </Section>
+      </PageSection>
     </PageContainer>
   )
 }
