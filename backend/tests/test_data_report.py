@@ -1,8 +1,8 @@
 """
 test_data_report.py: checks the fill-rate maths of the data quality report.
 
-Why it exists: the ">= 95% of slots filled" check in Phase 2's Definition of Done
-relies on this table; a wrong count would hide gaps in the training data.
+Why it exists: the models need at least 95% of the slots filled, and this table shows
+it; a wrong count would hide gaps in the training data.
 """
 
 from collections.abc import Callable

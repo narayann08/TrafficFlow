@@ -12,7 +12,7 @@ Why it exists:   the free Atlas cluster keeps no backups. The readings can't be 
 
 Each collection becomes <name>.bson.gz, the format of MongoDB's own mongodump, plus
 backup.json with the counts. Every file is read back and counted before the backup is
-called complete. Backups hold raw TomTom data, which must stay private (D-03): they
+called complete. Backups hold raw TomTom data, which must stay private: they
 go to backend/data_exports/, which git ignores. Never upload them anywhere public.
 backup.log there has one line per run, because the daily run has no window to print in.
 """

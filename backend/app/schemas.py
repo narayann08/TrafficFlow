@@ -3,7 +3,7 @@ schemas.py: Pydantic models that describe every JSON answer of the API.
 
 Who calls this:  the routers (as response_model=...).
 Why it exists:   Swagger (/docs) shows the exact shapes, and FastAPI checks that
-                 our own output matches them. Field names follow docs/reference/api.md.
+                 our own output matches them.
 """
 
 from datetime import datetime

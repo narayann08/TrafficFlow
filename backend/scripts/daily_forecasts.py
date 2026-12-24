@@ -8,7 +8,7 @@ Who calls this:  .github/workflows/collect.yml after every collection (every 30 
                    python -m scripts.daily_forecasts                     whatever is due
                    python -m scripts.daily_forecasts --score 2027-01-20  re-score one day
                    python -m scripts.daily_forecasts --snapshot 2027-01-21
-Why it exists:   tracked accuracy (Phase 7) without relying on GitHub's own cron,
+Why it exists:   tracked accuracy without relying on GitHub's own cron,
                  which rarely fires for this repo; the collector run is reliable.
 """
 

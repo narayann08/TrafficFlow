@@ -40,7 +40,7 @@ const securityHeaders = [
 const nextConfig = {
   allowedDevOrigins: ownAddresses,
   poweredByHeader: false,
-  // Two features that would write an AGENTS.md of their own into the project
+  // Keeps Next.js from writing extra files of its own into the project
   agentRules: false,
   experimental: { agentUpgrade: false },
   async headers() {

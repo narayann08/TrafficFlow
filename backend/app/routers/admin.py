@@ -35,7 +35,7 @@ def token_is_valid(given_token: str) -> bool:
 
 
 def unauthorized() -> JSONResponse:
-    """The 401 answer in our standard error shape (see api.md: Errors)."""
+    """The 401 answer in our standard error shape (see app/errors.py)."""
     return JSONResponse(
         status_code=401,
         content={

@@ -2,7 +2,7 @@
  * types.ts: TypeScript shapes of every API answer the website uses.
  *
  * Why it exists: the compiler then checks that components only read fields the
- * API really sends. Field names mirror docs/reference/api.md and backend/app/schemas.py.
+ * API really sends. Field names mirror backend/app/schemas.py.
  * Timestamps are ISO-8601 strings in UTC ("2027-01-20T12:30:00Z").
  */
 

@@ -1,6 +1,6 @@
 /**
- * use-api.ts: SWR hooks, one per endpoint, with the refresh intervals from
- * docs/reference/frontend-design.md (live data every minute, history every 10 min).
+ * use-api.ts: SWR hooks, one per endpoint, each with its own refresh interval
+ * (live data every minute, history every 10 min).
  *
  * Why it exists: components ask for data with one line and get loading / error /
  * data states, automatic refresh and automatic retries for free.

@@ -11,7 +11,7 @@
 # hours late, so it is only a backup (a double run in one slot is safe: the second
 # replaces the first).
 # The cron-job.org token is a fine-grained GitHub token and EXPIRES ON 2027-12-11:
-# renew it before then or collection stops (see docs/guides/runbook.md).
+# renew it before then or collection stops.
 name: Collect traffic data
 
 on:

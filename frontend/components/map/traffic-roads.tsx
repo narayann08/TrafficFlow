@@ -4,7 +4,7 @@
  * traffic-roads.tsx: colours the city's main roads by how slow they are right now.
  *
  * The browser loads TomTom's traffic tiles directly and nothing is saved, because
- * their terms don't allow storing or re-serving them (docs: decisions-log.md, D-03).
+ * their terms don't allow storing or re-serving them.
  * Roads are drawn as SVG so they use our level colours and follow the theme.
  */
 

@@ -159,7 +159,7 @@ def storage_problem(used_mb: float | None) -> str | None:
     share = 100 * used_mb / STORAGE_LIMIT_MB
     return (
         f"STORAGE: {used_mb:.0f} of {STORAGE_LIMIT_MB} MB used ({share:.0f}%). "
-        "See 'Atlas storage is getting full' in the runbook."
+        "Make a backup, then drop `roads` from tile readings older than 6 months."
     )
 
 

@@ -8,7 +8,7 @@ Who calls this:  you, by hand (run from backend/):
                    python -m scripts.train_models --dry-run --last-day 2026-12-22
                                                   stop at that IST day (any mode)
                  and .github/workflows/train.yml every night with --weekly.
-Why it exists:   one command for the whole ML pipeline (docs/specs/phase-5, phase-7).
+Why it exists:   one command for the whole ML pipeline.
 
 --weekly does nothing until it is due, so it is safe to run every night:
   - no champion yet: trains the first one once there are 14 days of data ("first");

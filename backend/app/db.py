@@ -30,7 +30,7 @@ def get_db() -> Database:
         if _database is None:
             if not settings.mongodb_uri:
                 raise RuntimeError("MONGODB_URI is not configured.")
-            # tz_aware=True -> datetimes come back with timezone info (UTC). See data-model.md §1.
+            # tz_aware=True -> datetimes come back with timezone info (UTC).
             _client = MongoClient(
                 settings.mongodb_uri,
                 serverSelectionTimeoutMS=5000,

@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     timezone: str = "Asia/Kolkata"
     collect_interval_min: int = 30
     # The first way of measuring (one TomTom request per junction, 10 junctions). The
-    # website and forecasts use the map tiles instead (D-16); set to true only to
+    # website and forecasts use the map tiles instead; set to true only to
     # compare the two again with scripts/compare_methods.py.
     collect_point_readings: bool = False
     min_training_days: int = 14
