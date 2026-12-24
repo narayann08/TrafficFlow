@@ -68,8 +68,9 @@ export default function JunctionMapInner({ lat, lon, level, name }: JunctionMapP
       />
       {ROADS_KEY && <TrafficRoads apiKey={ROADS_KEY} onStatusChange={NOOP} />}
       <WheelZoomAfterClick />
-      <Polygon positions={mask} pathOptions={{ className: "tf-mask", interactive: false }} />
-      <Circle center={[lat, lon]} radius={RADIUS_M} pathOptions={{ className: "tf-radius", interactive: false }} />
+      {/* className as its own prop: inside pathOptions it comes after the shape is drawn, too late to count */}
+      <Polygon positions={mask} className="tf-mask" interactive={false} />
+      <Circle center={[lat, lon]} radius={RADIUS_M} className="tf-radius" interactive={false} />
       <Marker position={[lat, lon]} icon={icon} interactive={false} />
     </MapContainer>
   )

@@ -112,6 +112,14 @@ test("a junction has its Gujarati name, and typing it finds the junction", async
   await expect(page.getByRole("list", { name: "Your route, in order" })).toContainText("Narol Cross Roads")
 })
 
+test("the junction map dims everything outside the 250 m circle", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/hotspots/paldi-cross-roads")
+  const map = page.getByRole("region", { name: /250 metre area/ })
+  await expect(map.locator("path.tf-mask")).toHaveCSS("fill", "rgb(247, 247, 248)")
+  await expect(map.locator("path.tf-radius")).toHaveCSS("stroke", "rgb(31, 74, 201)")
+})
+
 test("an unknown junction says so instead of showing an empty page", async ({ page }) => {
   await fakeApi(page)
   await page.goto("/hotspots/no-such-junction")
