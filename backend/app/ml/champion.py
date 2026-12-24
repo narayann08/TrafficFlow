@@ -33,7 +33,7 @@ from app.services import days
 logger = logging.getLogger(__name__)
 
 MIN_IMPROVEMENT_PCT = 5.0  # an ML model must beat the baseline by this much
-MAX_MODEL_MB = 50  # Render's free server has 512 MB of memory
+MAX_MODEL_MB = 50  # the server on Heroku has 512 MB of memory
 TOP_FEATURES = 10
 
 

@@ -2,7 +2,7 @@
 model_store.py: saves and loads trained models in MongoDB (GridFS bucket "models").
 
 Who calls this:  scripts/train_models.py, scripts/set_champion.py, services/predictor.py
-Why not files on disk: Render's free server forgets its disk on every redeploy,
+Why not files on disk: the server on Heroku forgets its disk at every restart,
 and model files don't belong in git. The card (scores, dates) goes to model_registry.
 """
 

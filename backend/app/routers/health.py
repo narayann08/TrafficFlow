@@ -1,7 +1,7 @@
 """
 health.py: GET /api/health: "is the backend alive, can it reach the database, is the data fresh?"
 
-Who calls this:  the website's status badge, the keep-alive pinger and Render's health check.
+Who calls this:  the website's status badge, and you, to check the backend after a deploy.
 Why it exists:   one place to see whether collecting still works. Rules:
                  DB down -> 503 "down"; DB up but stale data -> "degraded"; otherwise "ok".
 """

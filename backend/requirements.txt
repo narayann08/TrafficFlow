@@ -1,4 +1,4 @@
-# These versions are pinned, so local, GitHub Actions and Render use the same ones. (What
+# These versions are pinned, so local, GitHub Actions and Heroku use the same ones. (What
 # they bring along themselves, such as starlette, can be newer in a later install.)
 # (A model saved with one scikit-learn version may not load with another.)
 # Python 3.12.
