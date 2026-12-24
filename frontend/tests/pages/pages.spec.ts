@@ -7,7 +7,7 @@
 import { expect, test, type Page } from "@playwright/test"
 import { fakeApi, NOTE, NOW } from "./fake-api"
 
-const PAGES = ["/", "/plan", "/model", "/hotspots/paldi-cross-roads"]
+const PAGES = ["/", "/plan", "/model", "/hotspots/paldi-cross-roads", "/privacy", "/terms"]
 const PHONE = { width: 375, height: 740 }
 
 /** Collects what must never happen on a page: errors, including what the security headers block. */
@@ -256,6 +256,18 @@ test("the footer credits the data and its links reach their parts", async ({ pag
   await expect(page.locator("#levels")).toBeInViewport()
   await footer.getByRole("link", { name: "Were we right?" }).click()
   await expect(page.locator("#check")).toBeInViewport()
+})
+
+test("the footer leads to privacy and terms, and all three show the email address", async ({ page }) => {
+  await fakeApi(page)
+  await page.goto("/plan")
+  const footer = page.getByRole("contentinfo")
+  await expect(footer.getByRole("link", { name: "trafficflow@darbar.me" })).toHaveAttribute("href", "mailto:trafficflow@darbar.me")
+  for (const name of ["Privacy", "Terms"]) {
+    await footer.getByRole("link", { name, exact: true }).click()
+    await expect(page.getByRole("heading", { level: 1, name })).toBeVisible()
+    await expect(page.locator("main").getByRole("link", { name: "trafficflow@darbar.me" }).first()).toHaveAttribute("href", "mailto:trafficflow@darbar.me")
+  }
 })
 
 test("every page carries the security headers, and old links still work", async ({ page, request }) => {

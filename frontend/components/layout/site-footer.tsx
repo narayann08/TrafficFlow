@@ -1,12 +1,13 @@
 /**
- * site-footer.tsx: the foot of every page. What the site is, links to its parts, and
- * the REQUIRED data credits (TomTom terms, Open-Meteo CC BY 4.0, OpenStreetMap ODbL)
- * with the safety note. Under them stands the name in big letters, with a road
- * winding through it (components/layout/road-wordmark.tsx).
+ * site-footer.tsx: the foot of every page. What the site is, the contact address, links
+ * to its parts, and the REQUIRED data credits (TomTom terms, Open-Meteo CC BY 4.0,
+ * OpenStreetMap ODbL) with the safety note. Under them stands the name in big letters,
+ * with a road winding through it (components/layout/road-wordmark.tsx).
  */
 
 import Link from "next/link"
 import { Logo } from "@/components/brand/logo"
+import { EmailLink } from "@/components/layout/email-link"
 import { RoadWordmark } from "@/components/layout/road-wordmark"
 
 const GROUPS = [
@@ -64,7 +65,14 @@ export function SiteFooter() {
             Live congestion at 40 Ahmedabad junctions, read every 30&nbsp;minutes. All times are Indian time.
           </p>
           <p className="font-semibold">Forecasts are estimates. Don&apos;t use this app while driving.</p>
-          <p className="text-[13px] text-muted-foreground">© 2026 TrafficFlow</p>
+          <p className="text-muted-foreground">
+            Found a mistake or have a question? Write to <EmailLink />
+          </p>
+          <p className="flex flex-wrap items-center gap-x-5 text-[13px] text-muted-foreground">
+            © 2026 TrafficFlow
+            <FooterLink href="/privacy" name="Privacy" />
+            <FooterLink href="/terms" name="Terms" />
+          </p>
         </div>
         <nav aria-label="Footer" className="grid grid-cols-2 gap-x-6 gap-y-10 sm:grid-cols-3 sm:gap-x-10 lg:gap-x-16">
           {GROUPS.map((group) => (
