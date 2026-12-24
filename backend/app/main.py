@@ -51,7 +51,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     close_db()
 
 
-app = FastAPI(title="TrafficFlow API", version="2.0.0", lifespan=lifespan)
+app = FastAPI(title="TrafficFlow API", version="2.1.0", lifespan=lifespan)
 register_error_handlers(app)
 
 
