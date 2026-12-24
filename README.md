@@ -10,6 +10,11 @@
 </p>
 
 <p align="center">
+  <a href="https://traffic-flow-drab.vercel.app"><b>Open the website: traffic-flow-drab.vercel.app</b></a><br>
+  <sub>After a quiet half hour the server is asleep, so the first numbers can take some seconds to appear.</sub>
+</p>
+
+<p align="center">
   <a href="https://github.com/narayann08/TrafficFlow/actions/workflows/ci.yml"><img src="https://github.com/narayann08/TrafficFlow/actions/workflows/ci.yml/badge.svg?branch=main" alt="Status of the tests"></a>
   <a href="https://github.com/narayann08/TrafficFlow/actions/workflows/collect.yml"><img src="https://github.com/narayann08/TrafficFlow/actions/workflows/collect.yml/badge.svg?branch=main" alt="Status of the traffic collector"></a>
   <a href="https://github.com/narayann08/TrafficFlow/actions/workflows/train.yml"><img src="https://github.com/narayann08/TrafficFlow/actions/workflows/train.yml/badge.svg?branch=main" alt="Status of the model training"></a>
