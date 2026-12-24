@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <a href="https://traffic-flow-drab.vercel.app"><b>Open the website: traffic-flow-drab.vercel.app</b></a><br>
+  <a href="https://trafficflow.darbar.me"><b>Open the website: trafficflow.darbar.me</b></a><br>
   <sub>After a quiet half hour the server is asleep, so the first numbers can take some seconds to appear.</sub>
 </p>
 
@@ -237,8 +237,7 @@ TrafficFlow/
 │   ├── lib/                # the API client, levels, times, search
 │   └── tests/              # unit tests, and page tests in Chrome
 ├── .github/workflows/      # tests, collecting, training
-├── DEPLOYMENT.md           # putting it online
-└── render.yaml             # the fallback host for the backend
+└── DEPLOYMENT.md           # putting it online
 ```
 
 </details>
