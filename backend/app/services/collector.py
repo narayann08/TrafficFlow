@@ -39,8 +39,12 @@ def save_weather(database: Database, slot_time: datetime) -> bool:
             {"slot_time": slot_time}, {"$set": document}, upsert=True
         )
         return True
-    except Exception as error:  # noqa: BLE001 - weather is nice to have; readings still count
+    except weather.WeatherError as error:
         logger.warning("Weather failed: %s", error)
+        return False
+    except Exception as error:  # noqa: BLE001 - weather is nice to have; readings still count
+        # Only the type: a MongoDB message contains the cluster address, and the logs are public.
+        logger.warning("Weather failed: %s", type(error).__name__)
         return False
 
 

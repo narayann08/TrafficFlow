@@ -16,7 +16,7 @@ from datetime import UTC, datetime, timedelta
 
 import pandas as pd
 from pymongo.database import Database
-from pymongo.errors import OperationFailure
+from pymongo.errors import OperationFailure, PyMongoError
 
 from app.config import settings
 from app.db import get_db
@@ -163,22 +163,8 @@ def storage_problem(used_mb: float | None) -> str | None:
     )
 
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description="Data quality report.")
-    parser.add_argument(
-        "--days", type=int, default=7, help="how many days back to check"
-    )
-    parser.add_argument(
-        "--fail-if-stale",
-        action="store_true",
-        help="exit 1 if tile data is over 2 h old, one junction has big gaps, "
-        "or the database is nearly full",
-    )
-    args = parser.parse_args()
-    if args.days < 1:
-        print("--days must be at least 1.")
-        return 1
-
+def print_report(args: argparse.Namespace) -> int:
+    """The whole report. Returns the exit code: 1 when --fail-if-stale found a problem."""
     interval_min = settings.collect_interval_min
     end = round_down_to_slot(datetime.now(UTC), interval_min)
     start = end - timedelta(days=args.days)
@@ -222,6 +208,30 @@ def main() -> int:
     for problem in problems:
         print(problem)
     return 1 if problems else 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Data quality report.")
+    parser.add_argument(
+        "--days", type=int, default=7, help="how many days back to check"
+    )
+    parser.add_argument(
+        "--fail-if-stale",
+        action="store_true",
+        help="exit 1 if tile data is over 2 h old, one junction has big gaps, "
+        "or the database is nearly full",
+    )
+    args = parser.parse_args()
+    if args.days < 1:
+        print("--days must be at least 1.")
+        return 1
+    try:
+        return print_report(args)
+    except PyMongoError as error:
+        # Only the type: the full message contains the cluster address, and GitHub's
+        # logs are public.
+        print(f"MongoDB error ({type(error).__name__})")
+        return 1
 
 
 if __name__ == "__main__":

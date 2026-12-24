@@ -172,6 +172,23 @@ def test_weather_failure_is_recorded(
     assert summary["hotspots_failed"] == 0
 
 
+def test_a_database_error_is_logged_without_the_cluster_address(
+    fake_db: mongomock.Database,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    def unreachable(*args: object, **kwargs: object) -> None:
+        raise ServerSelectionTimeoutError("cluster0.abcde.mongodb.net:27017: timed out")
+
+    monkeypatch.setattr(fake_db["weather"], "update_one", unreachable)
+    monkeypatch.setattr(fake_db["readings"], "update_one", unreachable)
+    assert collector.save_weather(fake_db, SLOT) is False
+    _, errors = point_collector.save_hotspots(fake_db, SLOT)
+    assert {error["error"] for error in errors} == {"ServerSelectionTimeoutError"}
+    assert "Weather failed: ServerSelectionTimeoutError" in caplog.text
+    assert "mongodb.net" not in caplog.text
+
+
 def run_script(monkeypatch: pytest.MonkeyPatch) -> int:
     monkeypatch.setattr(sys, "argv", ["collect_once", "--trigger", "manual"])
     return collect_once.main()

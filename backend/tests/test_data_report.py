@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 import mongomock
 import pandas as pd
 import pytest
+from pymongo.errors import ServerSelectionTimeoutError
 
 from app.hotspots import load_hotspots
 from scripts import data_report
@@ -122,3 +123,17 @@ def test_full_database_warns_early_and_fails_late(
     printed = capsys.readouterr().out
     assert ("::warning::STORAGE" in printed) is warned
     assert f"database space: {used_mb or 'unknown'} of 512 MB" in printed
+
+
+def test_a_database_error_is_printed_without_the_cluster_address(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture
+) -> None:
+    def unreachable() -> None:
+        raise ServerSelectionTimeoutError("cluster0.abcde.mongodb.net:27017: timed out")
+
+    monkeypatch.setattr(data_report, "get_db", unreachable)
+    monkeypatch.setattr("sys.argv", ["data_report", "--fail-if-stale"])
+    assert data_report.main() == 1  # still a red run and an email
+    printed = capsys.readouterr()
+    assert "MongoDB error (ServerSelectionTimeoutError)" in printed.out
+    assert "mongodb.net" not in printed.out + printed.err

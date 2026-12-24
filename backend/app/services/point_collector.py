@@ -67,6 +67,10 @@ def save_hotspots(database: Database, slot_time: datetime) -> tuple[int, list[di
                 upsert=True,
             )
         except Exception as error:  # noqa: BLE001 - one bad hotspot must not stop the others
-            errors.append({"hotspot_id": hotspot["id"], "error": str(error)})
-            logger.warning("Hotspot %s failed: %s", hotspot["id"], error)
+            # Only the type, unless it is TomTom's: a MongoDB message contains the cluster
+            # address, and the logs are public.
+            is_safe = isinstance(error, tomtom.TomTomError)
+            reason = str(error) if is_safe else type(error).__name__
+            errors.append({"hotspot_id": hotspot["id"], "error": reason})
+            logger.warning("Hotspot %s failed: %s", hotspot["id"], reason)
     return len(hotspots), errors
