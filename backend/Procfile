@@ -1,0 +1,2 @@
+# Heroku runs this line. One worker on purpose: Heroku would start two, and each needs about 200 MB of its 512 MB.
+web: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
