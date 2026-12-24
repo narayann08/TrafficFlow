@@ -19,7 +19,7 @@ import { FitToHotspots } from "@/components/map/fit-to-hotspots"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
 import { LevelTag } from "@/components/ui/lamp"
-import { formatPercent } from "@/lib/format"
+import { escapeHtml, formatPercent } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { LiveHotspot } from "@/lib/types"
 
@@ -41,7 +41,7 @@ function markerIcon(hotspot: LiveHotspot, isFocused: boolean, isLabelled: boolea
   const { fill, label } = LEVELS[hotspot.level]
   const percent = formatPercent(hotspot.congestion_ratio)
   // Leaflet makes the marker a button; this is its name for screen readers
-  const spoken = `<span class="sr-only">${hotspot.name}: ${label}, ${percent}</span>`
+  const spoken = `<span class="sr-only">${escapeHtml(hotspot.name)}: ${label}, ${percent}</span>`
   const state = `style="--c:${fill}" data-stale="${hotspot.is_stale}" data-focused="${isFocused}"`
   return L.divIcon({
     className: "",

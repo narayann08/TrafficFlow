@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import { addDays, dayChipLabel, nextSlotTime } from "../lib/dates.ts"
-import { clock, clockRange, formatPercent } from "../lib/format.ts"
+import { clock, clockRange, escapeHtml, formatPercent } from "../lib/format.ts"
 import { levelMaxRatio, levelOf, routeNow } from "../lib/levels.ts"
 import { areaCentres, junctionsOnTheWay } from "../lib/route-guess.ts"
 import { matchesSearch } from "../lib/search.ts"
@@ -38,6 +38,11 @@ test("format helpers keep 12-hour clock and floor percentages", () => {
   // Floors so 59.8% never renders as "60%" beside Moderate/Slow boundary
   assert.equal(formatPercent(0.598), "59%")
   assert.equal(formatPercent(0.57), "57%")
+})
+
+test("text put into a map marker's HTML can't add its own tags", () => {
+  assert.equal(escapeHtml('<img src="x"> & co'), "&lt;img src=&quot;x&quot;&gt; &amp; co")
+  assert.equal(escapeHtml("Paldi Cross Roads"), "Paldi Cross Roads")
 })
 
 test("IST date helpers round up to half-hour slots and add days safely", () => {

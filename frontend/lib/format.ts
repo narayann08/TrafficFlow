@@ -77,3 +77,8 @@ export function wholePercent(ratio: number): number {
 export function formatPercent(ratio: number): string {
   return `${wholePercent(ratio)}%`
 }
+
+/** Makes a text safe inside HTML we write ourselves (Leaflet's markers). React does this by itself. */
+export function escapeHtml(text: string): string {
+  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
+}

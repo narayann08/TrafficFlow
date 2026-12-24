@@ -13,6 +13,7 @@ import { useMemo } from "react"
 import { Circle, MapContainer, Marker, Polygon, TileLayer } from "react-leaflet"
 import { TrafficRoads } from "@/components/map/traffic-roads"
 import { WheelZoomAfterClick } from "@/components/map/wheel-zoom-after-click"
+import { escapeHtml } from "@/lib/format"
 import { LEVELS } from "@/lib/levels"
 import type { Level } from "@/lib/types"
 
@@ -27,10 +28,6 @@ export interface JunctionMapProps {
   lon: number
   level: Level | null
   name: string
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;")
 }
 
 /** A rectangle around the junction with the 250 m circle cut out: the dimmed outside. */
