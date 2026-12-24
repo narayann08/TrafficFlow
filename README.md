@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://trafficflow.darbar.me"><b>Open the website: trafficflow.darbar.me</b></a><br>
-  <sub>After a quiet half hour the server is asleep, so the first numbers can take some seconds to appear.</sub>
+  <sub>After a quiet half hour the server is asleep, so the first numbers take about 20 seconds to appear.</sub>
 </p>
 
 <p align="center">
