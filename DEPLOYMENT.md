@@ -13,7 +13,7 @@ Four parts, set up once: the backend, the website, the secrets for GitHub Action
 
 One Eco web dyno and nothing else: no worker, database or other paid add-on. The dyno sleeps after 30 minutes without visitors, and the next visitor waits while it starts.
 
-1. Subscribe to the **Eco dynos plan** on Heroku's Billing page **first**. Without it, the first deploy starts a Basic dyno, which costs more.
+1. Subscribe to the **Eco dynos plan** on Heroku's Billing page **first**. Even then, the first deploy can start a Basic dyno, which costs more. The `ps:scale` line in step 3 changes it to Eco.
 2. Create an app in the Europe region. Under Settings > Config Vars, set:
 
    | Name | Value |
@@ -32,6 +32,12 @@ One Eco web dyno and nothing else: no worker, database or other paid add-on. The
    git subtree push --prefix backend heroku main
    heroku ps:scale web=1:eco
    heroku ps        # must show one web dyno, of type Eco
+   ```
+
+   If the push stops with `Authentication failed` although `heroku login` worked, Git is not using that login. Let the Heroku CLI hand it over:
+
+   ```powershell
+   git -c credential.helper= -c "credential.https://git.heroku.com.helper=!heroku git:credentials" subtree push --prefix backend heroku main
    ```
 
 4. Open `https://<your-app>.herokuapp.com/api/health`. It should say `"status":"ok"` and `"db":"connected"`.
